@@ -75,8 +75,21 @@ const STEPS: {
 ];
 
 export default class TrackBuilderPanel extends Phaser.Scene {
+  private step = 0;
+  private choices: number[] = [];   // option index per step
   private hasFeature = false;
   private hasClip = false;
+
+  get totalCost(): number {
+    let cost = this.choices.reduce((acc: number, optIdx: number, stepIdx: number) => acc + STEPS[stepIdx].options[optIdx].cost, 0);
+    if (this.hasFeature) cost += 40;
+    if (this.hasClip) cost += 60;
+    return cost;
+  }
+
+  get totalEnergy(): number {
+    return this.choices.reduce((acc: number, optIdx: number, stepIdx: number) => acc + STEPS[stepIdx].options[optIdx].energyCost, 0);
+  }
 
   constructor() {
     super('TrackBuilderPanel');
@@ -85,8 +98,6 @@ export default class TrackBuilderPanel extends Phaser.Scene {
   init() {
     this.step = 0;
     this.choices = [];
-    this.totalCost = 0;
-    this.totalEnergy = 0;
     this.hasFeature = false;
     this.hasClip = false;
   }
@@ -97,7 +108,6 @@ export default class TrackBuilderPanel extends Phaser.Scene {
 
   private renderStep() {
     this.children.removeAll(true);
-    this.buttonObjects = [];
 
     const { width, height } = this.cameras.main;
     const state = GameStateManager.getInstance().getState();
@@ -128,7 +138,7 @@ export default class TrackBuilderPanel extends Phaser.Scene {
 
     // Cost tracker at bottom
     this.add.rectangle(width / 2, height - 28, width, 36, 0x111122).setOrigin(0.5);
-    this.costText = this.add.text(width / 2, height - 28,
+    this.add.text(width / 2, height - 28,
       `Бюджет: -$${this.totalCost} / Энергия: -${this.totalEnergy}⚡ | Деньги: $${state.money} | Энергия: ${state.energy}`,
       { font: '11px monospace', color: '#aaa' }
     ).setOrigin(0.5);
@@ -192,18 +202,39 @@ export default class TrackBuilderPanel extends Phaser.Scene {
         bg.setInteractive();
         bg.on('pointerover', () => bg.setStrokeStyle(2, 0xff8844));
         bg.on('pointerout', () => bg.setStrokeStyle(2, 0x445566));
-        bg.on('pointerdown', () => this.selectOption(i, opt));
+        bg.on('pointerdown', () => this.selectOption(i));
       }
     });
 
-    // Cancel
-    const cancel = this.add.text(20, height - 50, '← Отмена', {
-      font: '14px Arial', color: '#ff4444'
-    }).setInteractive();
-    cancel.on('pointerdown', () => {
-      this.scene.stop();
-      this.scene.resume('HubScene');
-    });
+    // Cancel & Back
+    const cancelY = height - 50;
+    
+    if (this.step > 0) {
+      const back = this.add.text(20, cancelY, '← Назад', {
+        font: '14px Arial', color: '#aaa'
+      }).setInteractive();
+      back.on('pointerdown', () => {
+        this.step--;
+        this.choices.pop();
+        this.renderStep();
+      });
+      
+      const cancel = this.add.text(width / 2, cancelY, 'Отмена', {
+        font: '14px Arial', color: '#ff4444'
+      }).setOrigin(0.5, 0).setInteractive();
+      cancel.on('pointerdown', () => {
+        this.scene.stop();
+        this.scene.resume('HubScene');
+      });
+    } else {
+      const cancel = this.add.text(20, cancelY, '← Отмена', {
+        font: '14px Arial', color: '#ff4444'
+      }).setInteractive();
+      cancel.on('pointerdown', () => {
+        this.scene.stop();
+        this.scene.resume('HubScene');
+      });
+    }
   }
 
   private renderExtrasStep(width: number, height: number, state: ReturnType<typeof GameStateManager.prototype.getState>) {
@@ -224,7 +255,8 @@ export default class TrackBuilderPanel extends Phaser.Scene {
         font: 'bold 13px Arial', color: active ? '#00ff88' : '#666'
       }).setOrigin(1, 0);
       bg.on('pointerdown', () => {
-        if (!active && state.money < cost + this.totalCost) return;
+        const extraCost = label.includes('артист') ? 40 : 60;
+        if (!active && state.money < this.totalCost + extraCost) return;
         onToggle();
         this.renderStep(); // re-render
       });
@@ -232,12 +264,10 @@ export default class TrackBuilderPanel extends Phaser.Scene {
 
     makeToggle('🎙️ Приглашённый артист', 40, 'Буст качества. Его фанаты тоже услышат.', 120, this.hasFeature, () => {
       this.hasFeature = !this.hasFeature;
-      this.totalCost += this.hasFeature ? 40 : -40;
     });
 
     makeToggle('🎬 Видеоклип', 60, '+25% просмотров при размещении.', 235, this.hasClip, () => {
       this.hasClip = !this.hasClip;
-      this.totalCost += this.hasClip ? 60 : -60;
     });
 
     // Release button
@@ -267,10 +297,8 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     });
   }
 
-  private selectOption(idx: number, opt: StepOption) {
+  private selectOption(idx: number) {
     this.choices.push(idx);
-    this.totalCost += opt.cost;
-    this.totalEnergy += opt.energyCost;
     this.step++;
     this.renderStep();
   }
