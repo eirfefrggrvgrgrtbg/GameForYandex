@@ -1,0 +1,142 @@
+import Phaser from 'phaser';
+
+interface StoryOverlayData {
+  title: string;
+  lines: string[];
+  nextScene?: string;
+  resumeScene?: string;
+}
+
+export default class StoryOverlayScene extends Phaser.Scene {
+  private title = '';
+  private lines: string[] = [];
+  private nextScene?: string;
+  private resumeScene?: string;
+
+  private lineIndex = 0;
+  private isTyping = false;
+  private fullLine = '';
+  private currentTyped = '';
+  private typingEvent?: Phaser.Time.TimerEvent;
+
+  private bodyText?: Phaser.GameObjects.Text;
+
+  constructor() {
+    super('StoryOverlayScene');
+  }
+
+  init(data: StoryOverlayData) {
+    this.title = data.title;
+    this.lines = data.lines;
+    this.nextScene = data.nextScene;
+    this.resumeScene = data.resumeScene;
+    this.lineIndex = 0;
+    this.isTyping = false;
+    this.fullLine = '';
+    this.currentTyped = '';
+    this.typingEvent?.remove(false);
+    this.typingEvent = undefined;
+  }
+
+  create() {
+    const { width, height } = this.cameras.main;
+
+    this.add.rectangle(0, 0, width, height, 0x000000, 0.97).setOrigin(0).setInteractive();
+
+    this.add.text(width / 2, Math.round(height * 0.12), this.title, {
+      fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.042), 18, 34)}px`,
+      color: '#e0aaff',
+      fontStyle: 'bold',
+      align: 'center',
+    }).setOrigin(0.5);
+
+    this.bodyText = this.add.text(width / 2, Math.round(height * 0.26), '', {
+      fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.03), 16, 26)}px`,
+      color: '#d7d7ea',
+      align: 'left',
+      lineSpacing: 8,
+      wordWrap: { width: Math.min(width * 0.86, 920) },
+    }).setOrigin(0.5, 0);
+
+    this.add.text(width / 2, height - Math.round(height * 0.08), 'Нажми в любом месте, чтобы продолжить', {
+      fontFamily: 'Arial',
+      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.024), 12, 18)}px`,
+      color: '#8a84a5',
+      align: 'center',
+    }).setOrigin(0.5);
+
+    this.input.on('pointerdown', this.onAdvance, this);
+    this.input.keyboard?.on('keydown-SPACE', this.onAdvance, this);
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.typingEvent?.remove(false);
+      this.input.off('pointerdown', this.onAdvance, this);
+      this.input.keyboard?.off('keydown-SPACE', this.onAdvance, this);
+    });
+
+    this.typeCurrentLine();
+  }
+
+  private typeCurrentLine() {
+    if (!this.bodyText) return;
+
+    this.fullLine = this.lines[this.lineIndex] || '';
+    this.currentTyped = '';
+    this.bodyText.setText('');
+    this.isTyping = true;
+
+    let charIndex = 0;
+    this.typingEvent?.remove(false);
+    this.typingEvent = this.time.addEvent({
+      delay: 24,
+      loop: true,
+      callback: () => {
+        if (!this.bodyText) return;
+        if (charIndex >= this.fullLine.length) {
+          this.finishTyping();
+          return;
+        }
+        this.currentTyped += this.fullLine[charIndex];
+        charIndex += 1;
+        this.bodyText.setText(this.currentTyped);
+      },
+    });
+  }
+
+  private finishTyping() {
+    if (!this.bodyText) return;
+    this.typingEvent?.remove(false);
+    this.typingEvent = undefined;
+    this.isTyping = false;
+    this.currentTyped = this.fullLine;
+    this.bodyText.setText(this.fullLine);
+  }
+
+  private onAdvance() {
+    if (this.isTyping) {
+      this.finishTyping();
+      return;
+    }
+
+    this.lineIndex += 1;
+    if (this.lineIndex < this.lines.length) {
+      this.typeCurrentLine();
+      return;
+    }
+
+    this.completeAndClose();
+  }
+
+  private completeAndClose() {
+    if (this.nextScene) {
+      this.scene.start(this.nextScene);
+      return;
+    }
+
+    const resumeTarget = this.resumeScene || 'HubScene';
+    this.scene.stop();
+    this.scene.resume(resumeTarget);
+  }
+}

@@ -15,6 +15,8 @@ export interface TrackComponents {
 
 export interface TrackReleaseResult {
   quality: number;         // 0–100, weighted quality
+  criticScore: number;     // 5-50 (sum of 5 categories, each 1-10)
+  criticBreakdown: CriticBreakdown;
   viralHit: boolean;       // bonus event
   views: number;
   fanGain: number;
@@ -22,7 +24,16 @@ export interface TrackReleaseResult {
   popularityGain: number;
   revenue: number;         // in currency
   grade: 'S' | 'A' | 'B' | 'C' | 'F';
+  status: 'flop' | 'norm' | 'hit';
   summary: string;         // short human-readable result
+}
+
+export interface CriticBreakdown {
+  rhymesImagery: number;
+  structureRhythm: number;
+  styleImplementation: number;
+  individualityCharisma: number;
+  atmosphereVibe: number;
 }
 
 // ----- Component weights -----
@@ -45,8 +56,8 @@ export const VIRAL_CHANCE: Record<string, number> = {
 
 // ----- Promo multiplier on views -----
 export function getPromoMultiplier(promoScore: number): number {
-  // 0.5 at no promo, 2.5 at max promo
-  return 0.5 + (promoScore / 100) * 2.0;
+  // 0.75 at no promo, 2.20 at max promo
+  return 0.75 + (promoScore / 100) * 1.45;
 }
 
 // ----- Clip multiplier -----
@@ -56,15 +67,40 @@ export const CLIP_BONUS = 1.25;
 export const FEATURE_QUALITY_BONUS = 8; // adds to quality
 
 // ----- Base views formula -----
-export function calcBaseViews(quality: number, popularity: number, viralHit: boolean): number {
-  const base = quality * 120 + popularity * 30;
-  const viral = viralHit ? 4.5 + Math.random() * 5 : 1;
-  const noise = 0.7 + Math.random() * 0.6;
-  return Math.round(base * viral * noise);
+export function calcBaseViews(
+  quality: number,
+  popularity: number,
+  stage: number,
+  promotionSkill: number,
+  viralHit: boolean
+): number {
+  const stageLevel = Math.max(1, Math.min(5, stage));
+  const stageBase = [0, 20, 65, 140, 260, 500][stageLevel];
+
+  const qualityImpact = Math.max(0, quality - 20) * 2.8;
+  const promoImpact = promotionSkill * 2.2;
+  const popularityImpact = popularity * 1.5;
+
+  let views = stageBase + qualityImpact + promoImpact + popularityImpact;
+  const noise = 0.82 + Math.random() * 0.38;
+  views *= noise;
+
+  if (viralHit) {
+    const viralMult = 1.28 + stageLevel * 0.14 + Math.random() * 0.35;
+    views *= viralMult;
+  }
+
+  // Phase 1 is intentionally brutal.
+  if (stageLevel === 1) {
+    const hardCap = viralHit ? 180 : 110;
+    views = Math.min(views, hardCap);
+  }
+
+  return Math.max(5, Math.round(views));
 }
 
-// ----- Revenue: roughly $0.006 per view -----
-export const REVENUE_PER_VIEW = 0.006;
+// ----- Revenue: small at the beginning, meaningful later via scale -----
+export const REVENUE_PER_VIEW = 0.001;
 
 // ----- Grade thresholds -----
 export function getGrade(quality: number): TrackReleaseResult['grade'] {
@@ -73,6 +109,13 @@ export function getGrade(quality: number): TrackReleaseResult['grade'] {
   if (quality >= 52) return 'B';
   if (quality >= 35) return 'C';
   return 'F';
+}
+
+export function getTrackStatus(grade: TrackReleaseResult['grade'], views: number): TrackReleaseResult['status'] {
+  if (views >= 100000) return 'hit';
+  if ((grade === 'S' || grade === 'A') && views >= 100) return 'hit';
+  if (grade === 'F' || views < 80) return 'flop';
+  return 'norm';
 }
 
 // ----- Summary strings (Russian) -----

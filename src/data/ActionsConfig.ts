@@ -3,77 +3,72 @@ import { PlayerState, TimePhase } from '../core/PlayerState';
 export interface ActionDef {
   id: string;
   name: string;
+  shortName?: string;
   description: string;
   energyCost: number;
   allowedPhases: TimePhase[];
   minStage: number;
+  minMoney?: number;
+  minSkills?: Partial<Record<keyof PlayerState['skills'], number>>;
   effect: Partial<PlayerState>;
-  skillExp?: Partial<Record<keyof PlayerState['skills'], number>>; // e.g. { text: 50, flow: 20 }
-  minigameLaunch?: string; // If set, launches this scene instead of direct resolve
+  skillExp?: Partial<Record<keyof PlayerState['skills'], number>>;
+  minigameLaunch?: string;
   panel: string;
+  feedback?: string; // Flavor text after executing the action
 }
 
 export const ActionsConfig: ActionDef[] = [
   {
     id: 'do_homework',
-    name: 'Сделать домашку',
-    description: 'Скучно, но нужно. Повышает готовность к учебе, повышает стресс.',
+    name: 'Домашка',
+    shortName: 'Домашка',
+    description: 'Поднять готовность к срезу и финалам.',
     energyCost: 20,
-    allowedPhases: ['Day', 'Evening'],
+    allowedPhases: ['Morning', 'Day', 'Evening'],
     minStage: 1,
-    effect: { studyReadiness: +20, stress: +5 },
-    panel: 'SchoolPanel'
+    effect: { studyReadiness: +20, stress: +10 },
+    skillExp: { schoolStudy: 20 },
+    panel: 'SchoolPanel',
+    feedback: 'Ты закрыл половину тестов. Голова гудит от формул.'
   },
   {
     id: 'hire_tutor',
-    name: 'Занятие с репетитором',
-    description: 'Сильно повышает готовность, но бьет по кошельку.',
+    name: 'Репетитор',
+    shortName: 'Репетитор',
+    description: 'Быстрый буст подготовки за деньги.',
     energyCost: 30,
-    allowedPhases: ['Evening'],
+    allowedPhases: ['Morning', 'Evening'],
     minStage: 1,
+    minMoney: 20,
     effect: { studyReadiness: +40, money: -20, stress: +5 },
-    panel: 'SchoolPanel'
+    skillExp: { schoolStudy: 35 },
+    panel: 'SchoolPanel',
+    feedback: 'Минус деньги, зато препод разжевал самую сложную тему.'
   },
   {
     id: 'write_lyrics',
-    name: 'Писать тексты',
-    description: 'Качаешь скилл "Текст", улучшаешь настроение.',
+    name: 'Писать текст',
+    shortName: 'Текст',
+    description: 'Выплеснуть накопившуюся злость и хандру в рифмы. Качает "Текст".',
     energyCost: 15,
     allowedPhases: ['Day', 'Evening'],
     minStage: 1,
-    effect: { mood: +5 },
+    effect: { mood: +10 },
     skillExp: { text: 20 },
-    panel: 'StudioPanel'
+    panel: 'StudioPanel',
+    feedback: 'Написан мощный куплет. Кажется, в этом есть потенциал.'
   },
   {
     id: 'make_beat',
-    name: 'Писать бит',
-    description: 'Открываешь FL Studio. Качаешь скилл "Биты".',
+    name: 'Делать бит',
+    shortName: 'Бит',
+    description: 'Экспериментировать с драм-партиями и сэмплами до боли в спине.',
     energyCost: 20,
     allowedPhases: ['Day', 'Evening'],
     minStage: 1,
-    effect: {},
+    effect: { stress: +5 },
     skillExp: { beatmaking: 20 },
-    panel: 'StudioPanel'
-  },
-  {
-    id: 'part_time_job',
-    name: 'Подработка',
-    description: 'Разносить листовки, чтобы купить микрофон.',
-    energyCost: 40,
-    allowedPhases: ['Day', 'Evening'],
-    minStage: 1,
-    effect: { money: +40, mood: -15, stress: +20 },
-    panel: 'WorkPanel'
-  },
-  {
-    id: 'rest_at_home',
-    name: 'Отдых (YouTube / Видеоигры)',
-    description: 'Восстановить энергию и снизить стресс.',
-    energyCost: -30, 
-    allowedPhases: ['Morning', 'Day', 'Evening'],
-    minStage: 1,
-    effect: { mood: +20, stress: -20 },
-    panel: 'Hub' 
+    panel: 'StudioPanel',
+    feedback: 'Крутой бас. Главное теперь не забросить этот проект.'
   }
 ];

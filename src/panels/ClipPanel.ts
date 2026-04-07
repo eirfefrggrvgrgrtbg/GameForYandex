@@ -1,18 +1,166 @@
 import BasePanel from './BasePanel';
+import { TrackManager } from '../core/TrackManager';
+import { GameStateManager } from '../core/GameStateManager';
 
 export default class ClipPanel extends BasePanel {
+
+  private getClipCostMultiplier(stage: number): number {
+    const stageLevel = Math.max(1, Math.min(5, stage));
+    const table: Record<number, number> = {
+      1: 1,
+      2: 1.2,
+      3: 1.95,
+      4: 3.25,
+      5: 5.6,
+    };
+    return table[stageLevel] ?? 5.6;
+  }
+
+  private getClipCost(baseCost: number, stage: number): number {
+    if (baseCost <= 0) {
+      return 0;
+    }
+    return Math.round((baseCost * this.getClipCostMultiplier(stage)) / 10) * 10;
+  }
+
   constructor() {
-    super('ClipPanel', 'Клипы');
+    super('ClipPanel', 'Съёмка Клипа');
   }
 
   create() {
+    super.create();
+    this.buildUI();
+  }
+
+  private buildUI() {
+    const width = this.cameras.main.width;
+    const tracks = TrackManager.getInstance().getAllTracks().filter(t => !t.hasShotClip && !!t.result);
+
+    this.add.text(width / 2, 82, 'КЛИПЫ', {
+      font: 'bold 22px Arial', color: '#ffffff'
+    }).setOrigin(0.5);
+
+    if (tracks.length === 0) {
+      this.add.text(width / 2, 188, 'Нет треков с готовым ревью для клипа.', {
+        font: '16px Arial', color: '#888', align: 'center'
+      }).setOrigin(0.5);
+
+      this.add.text(width / 2, 250, 'Сними и выпусти трек, затем возвращайся в «Клипы».', {
+        font: '13px Arial', color: '#a3a3b8', align: 'center'
+      }).setOrigin(0.5);
+      return;
+    }
+
+    let selectedTrackId = tracks[tracks.length - 1].id;
+    let selectedTrackName = tracks[tracks.length - 1].name;
+
+    const ctaBtn = this.add.text(width / 2, 146, 'СНЯТЬ КЛИП', {
+      font: 'bold 24px Arial',
+      color: '#0b0b0b',
+      backgroundColor: '#ffd166',
+      padding: { x: 30, y: 14 }
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+
+    const selectedTrackText = this.add.text(width / 2, 198, `Выбран трек: "${selectedTrackName}"`, {
+      font: '13px Arial', color: '#c9d2ff', align: 'center', wordWrap: { width: width * 0.84 }
+    }).setOrigin(0.5);
+
+    ctaBtn.on('pointerdown', () => this.showClipOptions(selectedTrackId, selectedTrackName));
+
+    this.add.text(width / 2, 234, 'Или выбери другой трек ниже:', {
+      font: '13px Arial', color: '#aaa'
+    }).setOrigin(0.5);
+
+    let startY = 264;
+    tracks.slice(-5).reverse().forEach(track => {
+      const bg = this.add.rectangle(width / 2, startY, width * 0.8, 30, 0x333344).setInteractive();
+      this.add.text(width / 2, startY, track.name, { font: '16px Arial', color: '#fff' }).setOrigin(0.5);
+      
+      bg.on('pointerdown', () => {
+        selectedTrackId = track.id;
+        selectedTrackName = track.name;
+        selectedTrackText.setText(`Выбран трек: "${selectedTrackName}"`);
+      });
+
+      startY += 40;
+    });
+  }
+
+  private showClipOptions(trackId: string, trackName: string) {
+    this.children.removeAll();
+    super.create(); // Restore bg and close button
+
+    const width = this.cameras.main.width;
+    const stage = GameStateManager.getInstance().getState().stage;
+    const homeCost = this.getClipCost(50, stage);
+    const decentCost = this.getClipCost(200, stage);
+    const proCost = this.getClipCost(1000, stage);
+    this.add.text(width / 2, 80, `Снять Клип: "${trackName}"`, { font: 'bold 20px Arial', color: '#fff' }).setOrigin(0.5);
+
+    const createOpt = (y: number, title: string, costStr: string, optKey: 'home' | 'decent' | 'pro', moneyCost: number, energyCost: number) => {
+      const bg = this.add.rectangle(width / 2, y, width * 0.8, 60, 0x223344).setInteractive();
+      this.add.text(width / 2, y - 10, title, { font: 'bold 16px Arial', color: '#fff' }).setOrigin(0.5);
+      this.add.text(width / 2, y + 15, costStr, { font: '14px Arial', color: '#aaa' }).setOrigin(0.5);
+
+      bg.on('pointerdown', () => this.shootClip(trackId, optKey, moneyCost, energyCost));
+    };
+
+    createOpt(150, '🎬 Домашний клип', `💰 $${homeCost} | ⚡ 20`, 'home', homeCost, 20);
+    createOpt(230, '🎥 Студийный клип', `💰 $${decentCost} | ⚡ 30`, 'decent', decentCost, 30);
+    createOpt(310, '🌟 Проф. продакшн', `💰 $${proCost} | ⚡ 50`, 'pro', proCost, 50);
+  }
+
+  private shootClip(trackId: string, type: 'home' | 'decent' | 'pro', moneyCost: number, energyCost: number) {
+    const mgr = GameStateManager.getInstance();
+    const state = mgr.getState();
+
+    if (state.money < moneyCost) {
+      this.showToast('Недостаточно денег!');
+      return;
+    }
+    if (state.energy < energyCost) {
+      this.showToast('Недостаточно энергии!');
+      return;
+    }
+
+    mgr.applyActionEffects(energyCost, { money: -moneyCost });
+
+    const result = TrackManager.getInstance().shootClip(trackId, type, state.popularity, state.skills.visual.level);
+    
+    if (result.success) {
+      mgr.addFans(result.fansGained);
+    }
+
+    // Replace screen with summary
+    this.children.removeAll();
     super.create();
     
     const width = this.cameras.main.width;
     const height = this.cameras.main.height;
 
-    this.add.text(width / 2, height / 2, 'Снимай клипы для треков.', {
-      font: '16px Arial', color: '#ccc'
+    this.add.text(width / 2, height / 2 - 40, 'РЕЛИЗ КЛИПА', { font: 'bold 24px Arial', color: '#00ff88' }).setOrigin(0.5);
+    this.add.text(width / 2, height / 2, result.message, { font: '16px Arial', color: '#fff', wordWrap: { width: width * 0.8 }, align: 'center' }).setOrigin(0.5);
+    
+    if (result.fansGained > 0) {
+      this.add.text(width / 2, height / 2 + 50, `+${result.fansGained} Фанатов`, { font: 'bold 18px Arial', color: '#ffcc00' }).setOrigin(0.5);
+    }
+
+    // Add back to overview button manually since we removed children
+    const backBtn = this.add.text(width / 2, height - 70, 'Назад', {
+      font: '18px Arial', color: '#fff', backgroundColor: '#444', padding: { x:20, y:10 }
+    }).setOrigin(0.5).setInteractive();
+    
+    backBtn.on('pointerdown', () => {
+      this.children.removeAll();
+      super.create();
+      this.buildUI();
+    });
+  }
+
+  private showToast(msg: string) {
+    const txt = this.add.text(this.cameras.main.width / 2, this.cameras.main.height - 120, msg, {
+      font: '14px Arial', color: '#ffaaaa', backgroundColor: '#440000', padding: { x: 10, y: 5 }
     }).setOrigin(0.5);
+    this.time.delayedCall(2000, () => txt.destroy());
   }
 }

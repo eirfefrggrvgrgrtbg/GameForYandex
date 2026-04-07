@@ -1,9 +1,14 @@
 import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
 import { ActionsConfig } from '../data/ActionsConfig';
+import { UIFactory } from '../ui/UIFactory';
+import type { PlayerState } from '../core/PlayerState';
 
 export default class BasePanel extends Phaser.Scene {
   protected panelTitle: string;
+  protected isActionsAutoRendered: boolean = true;
+  private resizeBound = false;
+
   constructor(key: string, title: string) {
     super(key);
     this.panelTitle = title;
@@ -13,98 +18,218 @@ export default class BasePanel extends Phaser.Scene {
     const width = this.cameras.main.width;
     const height = this.cameras.main.height;
 
-    // Dimmed background
-    const bg = this.add.rectangle(0, 0, width, height, 0x000000, 0.8).setOrigin(0);
-    bg.setInteractive(); // Block clicks through to hub
+    if (!this.resizeBound) {
+      this.resizeBound = true;
+      this.scale.on('resize', this.handleResize, this);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+        this.scale.off('resize', this.handleResize, this);
+        this.resizeBound = false;
+      });
+    }
 
-    // Panel Window
-    const pWidth = width * 0.9;
-    const pHeight = height * 0.8;
-    this.add.rectangle(width / 2, height / 2, pWidth, pHeight, 0x222233).setOrigin(0.5);
+    const bg = this.add.graphics();
+    bg.fillGradientStyle(0x070911, 0x120a1f, 0x1f1233, 0x09070f, 1);
+    bg.fillRect(0, 0, width, height);
 
-    // Title
-    this.add.text(width / 2, height * 0.15, this.panelTitle, {
-      font: '24px Arial', color: '#fff'
-    }).setOrigin(0.5);
+    this.add.rectangle(0, 0, width, height, 0x000000, 0.32).setOrigin(0);
+    this.add.rectangle(width / 2, 0, width, 4, 0x9d4edd, 0.95).setOrigin(0.5, 0);
 
-    // Render Actions
-    this.renderActions(width, height);
+    const glow = this.add.graphics();
+    glow.fillStyle(0x7b2cbf, 0.08);
+    glow.fillCircle(width * 0.2, height * 0.26, Math.min(180, width * 0.3));
+    glow.fillStyle(0x3a86ff, 0.06);
+    glow.fillCircle(width * 0.82, height * 0.72, Math.min(220, width * 0.35));
 
-    // Close button
-    const closeBtn = this.add.text(width / 2, height * 0.8, '✕ ЗАКРЫТЬ', {
-      font: '20px Arial', color: '#f00', backgroundColor: '#333', padding: { x: 15, y: 5 }
-    }).setOrigin(0.5).setInteractive();
+    UIFactory.createHeader(this, this.panelTitle, width);
 
-    closeBtn.on('pointerdown', () => {
+    if (this.isActionsAutoRendered) {
+      this.renderActions(width, height);
+    }
+
+    UIFactory.createCloseButton(this, width, height, 'НАЗАД', () => {
       this.scene.stop();
       this.scene.resume('HubScene');
     });
   }
 
-  private renderActions(width: number, height: number) {
-    // Dynamically render actions for this panel using the action registry
-    const panelKey = this.scene.key; // e.g., 'SchoolPanel'
-    const actionsForPanel = ActionsConfig.filter(a => a.panel === panelKey);
+  private handleResize() {
+    this.scene.restart();
+  }
 
-    let startY = height * 0.3;
-    const gap = 80;
+  protected actionStartY: number = 0.16;
 
+  private resolveActionStartY(height: number): number {
+    if (this.actionStartY <= 1) {
+      return Math.round(height * this.actionStartY);
+    }
+    return this.actionStartY;
+  }
+
+  protected renderActions(width: number, height: number) {
+    const panelKey = this.scene.key; 
     const state = GameStateManager.getInstance().getState();
-
-    actionsForPanel.forEach((action, i) => {
-      const isAllowed = action.allowedPhases.includes(state.phase) && state.stage >= action.minStage;
-      const isAffordable = state.energy >= action.energyCost;
-      const canExecute = isAllowed && isAffordable;
-      
-      const bgColor = canExecute ? '#444' : '#222';
-      const textColor = canExecute ? '#fff' : '#666';
-
-      const btn = this.add.text(width / 2, startY + gap * i, action.name + ` (-${action.energyCost}⚡)`, {
-        font: '18px Arial',
-        color: textColor,
-        backgroundColor: bgColor,
-        padding: { x: 10, y: 10 },
-        fixedWidth: width * 0.7,
-        align: 'center',
-        wordWrap: { width: width * 0.65 }
-      }).setOrigin(0.5);
-
-      if (canExecute) {
-        btn.setInteractive();
-        btn.on('pointerdown', () => {
-          this.executeAction(action.id);
-        });
-      } else {
-        // Render a reason tooltip text below button
-        let reason = '';
-        if (!isAllowed) reason = `Недоступно в это время`;
-        if (!isAffordable) reason = `Мало энергии`;
-        
-        this.add.text(width / 2, startY + gap * i + 25, reason, {
-          font: '12px Arial', color: '#ff5555'
-        }).setOrigin(0.5);
-      }
+    const actionsForPanel = ActionsConfig.filter((action) => {
+      if (action.panel !== panelKey) return false;
+      // Hide actions that are irrelevant for current phase/stage.
+      const isRelevantPhase = action.allowedPhases.includes(state.phase);
+      const isRelevantStage = state.stage >= action.minStage;
+      return isRelevantPhase && isRelevantStage;
     });
+
+    const startY = this.resolveActionStartY(height);
+    const cardHeight = Phaser.Math.Clamp(Math.round(height * 0.12), 92, 118);
+    const rowGap = Math.max(10, Math.round(height * 0.013));
+
+    if (actionsForPanel.length === 0) {
+      this.add.text(width / 2, startY + 50, 'Сейчас здесь нет релевантных действий.', {
+        fontFamily: 'Arial', fontSize: '13px', color: '#8a84a5', align: 'center'
+      }).setOrigin(0.5);
+      return;
+    }
+
+    const scrollContainer = this.add.container(0, startY);
+    let currentY = 0;
+
+    actionsForPanel.forEach((action) => {
+      const blockers = this.getActionBlockers(action, state);
+      const canExecute = blockers.length === 0;
+      
+      let effectText = ``;
+      if (action.energyCost) effectText += `⚡ -${action.energyCost} `;
+      if (action.effect.money !== undefined) effectText += `💰 ${(action.effect.money > 0 ? '+' : '')}${action.effect.money} `;
+      if (action.effect.stress !== undefined) effectText += `😰 ${(action.effect.stress > 0 ? '+' : '')}${action.effect.stress} `;
+      if (action.effect.mood !== undefined) effectText += `😊 ${(action.effect.mood > 0 ? '+' : '')}${action.effect.mood} `;
+
+      const cw = Math.min(width - 30, 600);
+      const cx = (width - cw) / 2;
+      const card = UIFactory.createActionCard(
+        this, cx, currentY, cw, cardHeight,
+        '⚡', action.shortName || action.name, action.description, effectText,
+        !canExecute,
+        () => {
+          this.executeAction(action.id);
+        }
+      );
+
+      scrollContainer.add(card);
+
+      if (!canExecute) {
+        const reason = blockers[0];
+        
+        const rTxt = this.add.text(width / 2, currentY + cardHeight - 18, reason, {
+          fontFamily: 'Arial', fontSize: '10px', color: '#ff5555'
+        }).setOrigin(0.5);
+        scrollContainer.add(rTxt);
+      }
+
+      currentY += cardHeight + rowGap;
+    });
+    
+    // Quick scrolling setup
+    const maskRect = this.make.graphics();
+    maskRect.fillStyle(0xffffff);
+    maskRect.fillRect(0, startY, width, height - startY - 84);
+    scrollContainer.setMask(maskRect.createGeometryMask());
+
+    const dragZone = this.add.zone(width / 2, height / 2, width, height).setInteractive();
+    let dragStartY = 0;
+    let cardStartY = 0;
+    
+    dragZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      dragStartY = pointer.y;
+      cardStartY = scrollContainer.y;
+    });
+
+    dragZone.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (!pointer.isDown) return;
+      let dy = pointer.y - dragStartY;
+      let newY = cardStartY + dy;
+      
+      if (newY > startY) newY = startY;
+      const minY = startY - Math.max(0, currentY - (height - startY - 84));
+      if (newY < minY) newY = minY; 
+      
+      scrollContainer.y = newY;
+    });
+  }
+
+  private getActionBlockers(action: (typeof ActionsConfig)[number], state: PlayerState): string[] {
+    const blockers: string[] = [];
+
+    if (state.energy < action.energyCost) {
+      blockers.push(`Нужно энергии ${action.energyCost}`);
+    }
+
+    const requiredMoney = action.minMoney ?? Math.max(0, -(action.effect.money ?? 0));
+    if (requiredMoney > 0 && state.money < requiredMoney) {
+      blockers.push(`Нужно $${requiredMoney}`);
+    }
+
+    if (action.minSkills) {
+      Object.entries(action.minSkills).forEach(([skillKey, neededLevel]) => {
+        if (!neededLevel || neededLevel <= 0) return;
+        const level = state.skills[skillKey as keyof PlayerState['skills']]?.level ?? 0;
+        if (level < neededLevel) {
+          blockers.push(`Нужен ${this.getSkillName(skillKey as keyof PlayerState['skills'])} ур. ${neededLevel}`);
+        }
+      });
+    }
+
+    return blockers;
+  }
+
+  private getSkillName(skillKey: keyof PlayerState['skills']): string {
+    const skillNames: Record<keyof PlayerState['skills'], string> = {
+      text: 'Текст',
+      flow: 'Флоу',
+      beatmaking: 'Биты',
+      mixing: 'Сведение',
+      visual: 'Визуал',
+      promotion: 'Промо',
+      performance: 'Перфоманс',
+      schoolStudy: 'Учёба',
+    };
+    return skillNames[skillKey];
   }
 
   private executeAction(actionId: string) {
     const action = ActionsConfig.find(a => a.id === actionId);
     if (!action) return;
+    const state = GameStateManager.getInstance().getState();
+    const blockers = this.getActionBlockers(action, state);
+    if (blockers.length > 0) {
+      UIFactory.createFeedbackToast(
+        this,
+        this.cameras.main.width / 2,
+        this.cameras.main.height - 100,
+        'Действие недоступно',
+        blockers[0],
+        true,
+      );
+      return;
+    }
     
     const gsm = GameStateManager.getInstance();
     gsm.applyActionEffects(action.energyCost, action.effect);
     
-    // Apply skill XP if specified
     if (action.skillExp) {
       for (const [key, xp] of Object.entries(action.skillExp)) {
         if (xp && xp > 0) {
-          gsm.addSkillExp(key as any, xp);
+          // Add skill xp
+          gsm.addSkillExp(key as keyof import('../core/PlayerState').PlayerState['skills'], xp);
         }
       }
     }
+
+    let toastText = `Успешно: ${action.name}`;
+    let subText = action.feedback || 'Действие выполнено.';
     
-    // After executing, close panel because player spent their phase time
-    this.scene.stop();
-    this.scene.resume('HubScene');
+    UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.cameras.main.height - 100, toastText, subText);
+    
+    this.time.delayedCall(800, () => {
+      // Re-render
+      this.children.removeAll();
+      this.create();
+    });
   }
 }

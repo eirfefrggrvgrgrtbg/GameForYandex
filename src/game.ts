@@ -3,6 +3,7 @@ import BootScene from './scenes/BootScene';
 import PreloadScene from './scenes/PreloadScene';
 import MainMenuScene from './scenes/MainMenuScene';
 import HubScene from './scenes/HubScene';
+import StoryOverlayScene from './scenes/StoryOverlayScene';
 
 // Panels
 import SchoolPanel from './panels/SchoolPanel';
@@ -22,7 +23,17 @@ import GraduationPanel from './panels/GraduationPanel';
 import SkillsPanel from './panels/SkillsPanel';
 import TrackBuilderPanel from './panels/TrackBuilderPanel';
 import TrackReleasePanel from './panels/TrackReleasePanel';
+import TrackReviewPanel from './panels/TrackReviewPanel';
 import TrackHistoryPanel from './panels/TrackHistoryPanel';
+import EventModal from './panels/EventModal';
+import EventHistoryPanel from './panels/EventHistoryPanel';
+import StageUnlockModal from './panels/StageUnlockModal';
+import RetirementChoiceModal from './panels/RetirementChoiceModal';
+import CareerSummaryPanel from './panels/CareerSummaryPanel';
+import PremiumShopPanel from './panels/PremiumShopPanel';
+
+// Scenes
+import EndingScene from './scenes/EndingScene';
 
 // Minigames
 import TapGame from './minigames/TapGame';
@@ -32,18 +43,28 @@ import SequenceGame from './minigames/SequenceGame';
 
 export const GameConfig: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
-  width: 360,
-  height: 640,
+  width: 390,
+  height: 844,
   parent: 'game-container',
   backgroundColor: '#1a1a2e',
   scale: {
-    mode: Phaser.Scale.FIT,
+    mode: Phaser.Scale.RESIZE,
     autoCenter: Phaser.Scale.CENTER_BOTH,
+    expandParent: true,
+    min: {
+      width: 320,
+      height: 560,
+    },
+    max: {
+      width: 1920,
+      height: 1280,
+    },
   },
   scene: [
     BootScene,
     PreloadScene,
     MainMenuScene,
+    StoryOverlayScene,
     HubScene,
     SchoolPanel,
     StudioPanel,
@@ -62,7 +83,15 @@ export const GameConfig: Phaser.Types.Core.GameConfig = {
     SkillsPanel,
     TrackBuilderPanel,
     TrackReleasePanel,
+    TrackReviewPanel,
     TrackHistoryPanel,
+    EventModal,
+    EventHistoryPanel,
+    StageUnlockModal,
+    RetirementChoiceModal,
+    CareerSummaryPanel,
+    PremiumShopPanel,
+    EndingScene,
     TapGame,
     TimingGame,
     HoldZoneGame,

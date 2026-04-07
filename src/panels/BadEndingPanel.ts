@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { GameStateManager } from '../core/GameStateManager';
 
 export default class BadEndingPanel extends Phaser.Scene {
   constructor() {
@@ -9,6 +10,8 @@ export default class BadEndingPanel extends Phaser.Scene {
     const width = this.cameras.main.width;
     const height = this.cameras.main.height;
 
+    GameStateManager.getInstance().resetForNewGame();
+
     this.add.rectangle(0, 0, width, height, 0x000000).setOrigin(0);
 
     const txt = 'Твои родители забрали компьютер за плохие оценки.\n\nПрощай, Musicloud.\nЗдравствуй, завод.';
@@ -16,6 +19,17 @@ export default class BadEndingPanel extends Phaser.Scene {
       font: '20px Arial', color: '#ff5555', align: 'center', wordWrap: { width: width * 0.8 }
     }).setOrigin(0.5);
 
-    // No close button, game over.
+    const toMenu = this.add.text(width / 2, height - 70, 'В ГЛАВНОЕ МЕНЮ', {
+      font: 'bold 16px Arial',
+      color: '#ffffff',
+      backgroundColor: '#332244',
+      padding: { x: 18, y: 10 },
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+
+    toMenu.on('pointerdown', () => {
+      this.scene.start('MainMenuScene');
+    });
+
+    // No return to gameplay from bad ending.
   }
 }

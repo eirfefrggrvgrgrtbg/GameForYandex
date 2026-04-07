@@ -9,6 +9,18 @@ const GRADE_COLORS: Record<TrackReleaseResult['grade'], string> = {
   S: '#FFD700', A: '#00FF88', B: '#88CCFF', C: '#FFAA00', F: '#FF4444'
 };
 
+const STATUS_LABELS: Record<TrackReleaseResult['status'], string> = {
+  flop: 'ПРОВАЛ',
+  norm: 'НОРМА',
+  hit: 'ХИТ',
+};
+
+const STATUS_COLORS: Record<TrackReleaseResult['status'], string> = {
+  flop: '#ff5d73',
+  norm: '#9fb3c8',
+  hit: '#00ff88',
+};
+
 export default class TrackHistoryPanel extends Phaser.Scene {
   constructor() {
     super('TrackHistoryPanel');
@@ -16,13 +28,17 @@ export default class TrackHistoryPanel extends Phaser.Scene {
 
   create() {
     const { width, height } = this.cameras.main;
+    const cw = Math.min(width - 16, 600);
+    const cx = (width - cw) / 2;
     const tm = TrackManager.getInstance();
     const tracks = tm.getAllTracks().slice().reverse(); // newest first
     const best = tm.getBestTrack();
 
     // Background
-    this.add.rectangle(0, 0, width, height, 0x050510).setOrigin(0);
-    this.add.rectangle(width / 2, 0, width, 4, 0x8844ff).setOrigin(0.5, 0);
+    this.add.rectangle(0, 0, width, height, 0x050510, 0.8).setOrigin(0);
+    const bg = this.add.graphics();
+    bg.fillGradientStyle(0x0a0510, 0x1f0f33, 0x180b29, 0x05020a, 1);
+    bg.fillRect(0, 0, width, height);
 
     // Header
     this.add.text(width / 2, 22, '📋 МОИ ТРЕКИ', {
@@ -30,7 +46,7 @@ export default class TrackHistoryPanel extends Phaser.Scene {
     }).setOrigin(0.5);
 
     // Close
-    const close = this.add.text(width - 16, 14, '✕', {
+    const close = this.add.text(cx + cw - 16, 14, '✕', {
       font: 'bold 22px Arial', color: '#555'
     }).setOrigin(1, 0).setInteractive();
     close.on('pointerdown', () => {
@@ -39,13 +55,14 @@ export default class TrackHistoryPanel extends Phaser.Scene {
     });
 
     // Best track banner
-    if (best) {
-      const bColor = GRADE_COLORS[best.result.grade];
-      this.add.rectangle(width / 2, 56, width - 16, 44, 0x111122).setOrigin(0.5)
+    if (best?.result) {
+      const bestResult = best.result;
+      const bColor = GRADE_COLORS[bestResult.grade];
+      this.add.rectangle(width / 2, 56, cw, 44, 0x111122).setOrigin(0.5)
         .setStrokeStyle(2, 0xffd700);
       this.add.text(16, 44, '🏆 ЛУЧШИЙ ТРЕК:', { font: '11px Arial', color: '#aaa' });
       this.add.text(16, 58, `"${best.name}"`, { font: 'bold 14px Arial', color: bColor });
-      this.add.text(width - 16, 58, `${best.result.grade} | 👁${(best.result.views/1000).toFixed(1)}K`, {
+      this.add.text(cx + cw - 8, 58, `${bestResult.grade} | Кач. ${best.quality} | ${STATUS_LABELS[bestResult.status]}`, {
         font: 'bold 13px Arial', color: bColor
       }).setOrigin(1, 0);
     }
@@ -64,16 +81,16 @@ export default class TrackHistoryPanel extends Phaser.Scene {
     tracks.slice(0, visibleRows).forEach((track, i) => {
       const y = startY + i * rowH;
       const r = track.result;
-      const gc = GRADE_COLORS[r.grade];
+      const gc = r ? GRADE_COLORS[r.grade] : '#9fb3c8';
       const isBest = track.id === tm.getBestTrack()?.id;
 
       // Row bg
-      this.add.rectangle(width / 2, y + rowH / 2 - 4, width - 16, rowH - 6,
+      this.add.rectangle(width / 2, y + rowH / 2 - 4, cw, rowH - 6,
         isBest ? 0x111100 : 0x0d0d1e
       ).setOrigin(0.5).setStrokeStyle(1, isBest ? 0xffd700 : 0x222233);
 
       // Grade badge
-      this.add.text(26, y + 8, r.grade, {
+      this.add.text(26, y + 8, r ? r.grade : '…', {
         font: 'bold 28px Arial', color: gc
       }).setOrigin(0.5);
 
@@ -83,11 +100,17 @@ export default class TrackHistoryPanel extends Phaser.Scene {
 
       // Stats
       const fmtV = (v: number) => v >= 1000000 ? `${(v/1000000).toFixed(1)}M` : v >= 1000 ? `${(v/1000).toFixed(1)}K` : String(v);
-      this.add.text(width - 14, y + 8, `👁 ${fmtV(r.views)}`, { font: '12px Arial', color: '#88CCFF' }).setOrigin(1, 0);
-      this.add.text(width - 14, y + 26, `👥 +${fmtV(r.fanGain)}`, { font: '12px Arial', color: '#00FF88' }).setOrigin(1, 0);
-      this.add.text(width - 14, y + 46, `💵 +$${r.revenue}`, { font: '11px Arial', color: '#aaffaa' }).setOrigin(1, 0);
+      if (r) {
+        this.add.text(cx + cw - 6, y + 8, `👁 ${fmtV(r.views)}`, { font: '12px Arial', color: '#88CCFF' }).setOrigin(1, 0);
+        this.add.text(cx + cw - 6, y + 26, `Кач. ${track.quality} | ${STATUS_LABELS[r.status]}`, { font: '12px Arial', color: STATUS_COLORS[r.status] }).setOrigin(1, 0);
+        this.add.text(cx + cw - 6, y + 46, `💵 +$${r.revenue} | 👥 +${fmtV(r.fanGain)}`, { font: '11px Arial', color: '#aaffaa' }).setOrigin(1, 0);
+      } else {
+        this.add.text(cx + cw - 6, y + 8, `👁 ${fmtV(track.currentViews)}`, { font: '12px Arial', color: '#88CCFF' }).setOrigin(1, 0);
+        this.add.text(cx + cw - 6, y + 26, `ДРОП | ревью на дне ${track.reviewDueDay}`, { font: '12px Arial', color: '#ffcc88' }).setOrigin(1, 0);
+        this.add.text(cx + cw - 6, y + 46, `Критики еще не выставили оценку`, { font: '11px Arial', color: '#9999aa' }).setOrigin(1, 0);
+      }
 
-      if (r.viralHit) {
+      if (r?.viralHit) {
         this.add.text(48, y + 46, '🔥 ВИРУС', { font: '11px Arial', color: '#ff4488' });
       }
     });

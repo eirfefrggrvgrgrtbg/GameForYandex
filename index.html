@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>Musicloud Rapper Simulator</title>
+    <title>Musicloud: Симулятор рэпера</title>
     <style>
       body, html {
         margin: 0;
@@ -18,11 +18,9 @@
         overflow: hidden;
       }
       #game-container {
-        width: 100%;
-        height: 100%;
-        max-width: 480px;
-        max-height: 853px;
-        aspect-ratio: 9/16;
+        width: min(100vw, 1600px);
+        height: 100dvh;
+        max-height: 100vh;
         box-shadow: 0px 0px 50px rgba(0,0,0,0.8);
         border-radius: 8px;
         overflow: hidden;
@@ -30,6 +28,16 @@
         justify-content: center;
         align-items: center;
       }
+
+      @media (orientation: portrait) {
+        #game-container {
+          width: 100vw;
+          height: 100dvh;
+          border-radius: 0;
+          box-shadow: none;
+        }
+      }
+
       canvas {
         display: block;
       }

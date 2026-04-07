@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
+import { CutsceneManager } from '../narrative/CutsceneManager';
 
 export default class SchoolExamPanel extends Phaser.Scene {
   constructor() {
@@ -13,6 +14,11 @@ export default class SchoolExamPanel extends Phaser.Scene {
     this.add.rectangle(0, 0, width, height, 0x880000, 0.95).setOrigin(0);
 
     const state = GameStateManager.getInstance().getState();
+
+    if (state.studyReadiness <= 0) {
+      this.playSchoolFailCutscene();
+      return;
+    }
 
     this.add.text(width / 2, height * 0.15, 'ВЫПУСКНЫЕ ЭКЗАМЕНЫ!', {
       font: '28px Arial', color: '#ffffff'
@@ -34,8 +40,7 @@ export default class SchoolExamPanel extends Phaser.Scene {
         // Success
         mgr.applyActionEffects(0, { examsPassed: +1 }); // manually manipulate state
         if (state.examsPassed + 1 >= 2) { // Passed 2 exams
-          state.stage = 2; // graduation
-          mgr.save();
+          mgr.setStage(2); // graduation + monetization unlock checks
           this.scene.stop();
           this.scene.launch('GraduationPanel');
         } else {
@@ -50,10 +55,8 @@ export default class SchoolExamPanel extends Phaser.Scene {
         // Fail
         state.examAttemptsLeft -= 1;
         mgr.save();
-        if (state.examAttemptsLeft <= 0) {
-          // Game Over
-          this.scene.stop();
-          this.scene.launch('BadEndingPanel');
+        if (state.examAttemptsLeft <= 0 || state.studyReadiness <= 0) {
+          this.playSchoolFailCutscene();
         } else {
           // Need to study more today
           alert('Провал! Осталось попыток: ' + state.examAttemptsLeft);
@@ -64,9 +67,19 @@ export default class SchoolExamPanel extends Phaser.Scene {
     });
 
     if (state.examAttemptsLeft <= 0) {
-        // backup trigger
-        this.scene.stop();
-        this.scene.launch('BadEndingPanel');
+      // backup trigger
+      this.playSchoolFailCutscene();
     }
+  }
+
+  private playSchoolFailCutscene() {
+    const mgr = GameStateManager.getInstance();
+    const state = mgr.getState();
+    state.examAttemptsLeft = 0;
+    mgr.save();
+
+    this.scene.stop('HubScene');
+    CutsceneManager.playOverlay(this, CutsceneManager.schoolFailEnding('BadEndingPanel'));
+    this.scene.stop();
   }
 }

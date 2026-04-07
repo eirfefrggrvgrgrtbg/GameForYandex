@@ -7,6 +7,7 @@ export interface SkillData {
 
 export interface PlayerState {
   // Core
+  playerName: string;
   money: number;
   energy: number;
   day: number;
@@ -21,6 +22,8 @@ export interface PlayerState {
   popularity: number;
   fans: number;
   stage: number;
+  monetizationUnlocked: boolean;
+  pendingAdminMessage: string | null;
   
   // School
   studyReadiness: number;
@@ -36,5 +39,35 @@ export interface PlayerState {
     visual: SkillData;
     promotion: SkillData;
     performance: SkillData;
+    schoolStudy: SkillData;
   };
+
+  // Event system
+  pendingEventId: string | null;
+  eventCooldowns: Record<string, number>; // eventId -> last day it fired
+  eventHistory: string[]; // log of "Day X: [title] - [outcome]"
+
+  // Career tracking for score calculation
+  totalReleases: number;
+  totalConcerts: number;
+  totalTours: number;
+  legendaryMoments: number;
+  retiredToThailand: boolean;
+
+  // Placeholder ad monetization hooks
+  skillAdLastDay: number;
+  gearAdsUsedInStage: number;
+  gearAdsStage: number;
+
+  // Premium shop permanent upgrades
+  premiumUpgrades: {
+    royaltyManager: boolean;
+    autoHustle: boolean;
+    musicloudPro: boolean;
+  };
+  premiumNotifications: string[];
+
+  // Weekly economy pressure
+  livingCostDebt: number;
+  creativeDebtLock: boolean;
 }

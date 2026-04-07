@@ -18,7 +18,7 @@ export default class PreloadScene extends Phaser.Scene {
     const loadingText = this.make.text({
         x: width / 2,
         y: height / 2 - 50,
-        text: 'Loading...',
+      text: 'Загрузка...',
         style: {
             font: '20px monospace',
             color: '#ffffff'
@@ -43,6 +43,8 @@ export default class PreloadScene extends Phaser.Scene {
     this.load.image('hub_bg', 'assets/images/hub_bg.png');
     this.load.image('school_bg', 'assets/images/school_bg.png');
     this.load.image('studio_bg', 'assets/images/studio_bg.png');
+    this.load.image('bg_studio_phase1', 'assets/images/bg_studio_phase1.png');
+    this.load.image('floating_icons', 'assets/images/floating_icons.png');
     this.load.image('work_bg', 'assets/images/work_bg.png');
   }
 }

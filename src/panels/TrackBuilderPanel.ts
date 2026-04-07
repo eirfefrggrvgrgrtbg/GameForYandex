@@ -1,94 +1,137 @@
 /**
- * TrackBuilderPanel — 6-step wizard for creating a track.
- * Steps: Lyrics → Beat → Recording → Mixing → Promo → Extras (feature, clip)
+ * TrackBuilderPanel — explicit 5-step studio pipeline.
+ * 1) Lyrics -> 2) Beat -> 3) Vocals -> 4) Mix&Master -> 5) Release/Promo
  */
 import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
+import type { PlayerState } from '../core/PlayerState';
 import { TrackComponents } from '../data/TrackConfig';
 import { TrackManager } from '../core/TrackManager';
+import { UIFactory } from '../ui/UIFactory';
 
 interface StepOption {
   label: string;
   cost: number;
-  quality: number;
   energyCost: number;
+  baseQuality: number;
   desc: string;
+  minSkillLevel?: number;
 }
 
-const STEPS: {
+interface BuildStep {
   title: string;
-  skill: string;
   icon: string;
+  skillKey?: keyof PlayerState['skills'];
   options: StepOption[];
-}[] = [
+}
+
+const SKILL_LABELS: Record<keyof PlayerState['skills'], string> = {
+  text: 'Текст',
+  flow: 'Флоу',
+  beatmaking: 'Биты',
+  mixing: 'Сведение',
+  visual: 'Визуал',
+  promotion: 'Промо',
+  performance: 'Лайв',
+  schoolStudy: 'Учёба',
+};
+
+const STEPS: BuildStep[] = [
   {
-    title: 'ТЕКСТ',
-    skill: 'text',
+    title: 'НАПИСАТЬ ТЕКСТ',
     icon: '✍️',
+    skillKey: 'text',
     options: [
-      { label: 'Сам пишу', cost: 0,   quality: 0,  energyCost: 20, desc: 'Качество от уровня скилла "Текст"' },
-      { label: 'Аутсорс (дешёвый)', cost: 30, quality: 45, energyCost: 5, desc: 'Стабильное среднее качество' },
-      { label: 'Профи-автор', cost: 100, quality: 75, energyCost: 5, desc: 'Высокое качество, дорого' },
+      { label: 'Черновик сам', cost: 0, energyCost: 16, baseQuality: 0, desc: 'Сильно зависит от твоего навыка текста.' },
+      { label: 'Доработка с референсами', cost: 18, energyCost: 22, baseQuality: 24, desc: 'Чуть стабильнее, но уходит больше времени.' },
+      { label: 'Гострайтер', cost: 85, energyCost: 6, baseQuality: 68, desc: 'Быстрый и качественный текст, но дорого.' },
     ],
   },
   {
-    title: 'БИТ',
-    skill: 'beatmaking',
+    title: 'СДЕЛАТЬ / КУПИТЬ БИТ',
     icon: '🎹',
+    skillKey: 'beatmaking',
     options: [
-      { label: 'Самодельный', cost: 0,  quality: 0,  energyCost: 25, desc: 'Качество от скилла "Биты"' },
-      { label: 'Купить бит (дешёвый)', cost: 20, quality: 40, energyCost: 5, desc: 'Простой лупхоп бит' },
-      { label: 'Купить хит-бит', cost: 80, quality: 70, energyCost: 5, desc: 'Крутой минус, дорого' },
+      { label: 'Сделать бит самому', cost: 0, energyCost: 22, baseQuality: 0, desc: 'Качество зависит от навыка битмейкинга.' },
+      { label: 'Купить лизинг', cost: 25, energyCost: 6, baseQuality: 48, desc: 'Базовый бит. Для школьника это уже ощутимо.' },
+      { label: 'Эксклюзивный бит', cost: 100, energyCost: 6, baseQuality: 80, desc: 'Серьёзный звук за серьёзные деньги.' },
     ],
   },
   {
-    title: 'ЗАПИСЬ',
-    skill: '',
+    title: 'ЗАПИСАТЬ ВОКАЛ',
     icon: '🎤',
+    skillKey: 'flow',
     options: [
-      { label: 'Дома (телефон)', cost: 0,  quality: 30, energyCost: 15, desc: 'Бесплатно, но слышно кухню' },
-      { label: 'Дома (норм микр.)', cost: 0, quality: 55, energyCost: 15, desc: 'Требует наличия микрофона' },
-      { label: 'В профи-студии', cost: 60, quality: 85, energyCost: 10, desc: 'Идеальное звучание' },
+      { label: 'Домашний дубль', cost: 0, energyCost: 18, baseQuality: 0, desc: 'Качество читки зависит от твоего флоу.' },
+      { label: 'Аренда будки', cost: 45, energyCost: 12, baseQuality: 60, desc: 'Чище звук, меньше ошибок.' },
+      { label: 'Профи-студия', cost: 130, energyCost: 10, baseQuality: 84, desc: 'Топовый вокал и контроль дублей.', minSkillLevel: 3 },
     ],
   },
   {
-    title: 'СВЕДЕНИЕ',
-    skill: 'mixing',
+    title: 'СВЕДЕНИЕ И МАСТЕРИНГ',
     icon: '🎚️',
+    skillKey: 'mixing',
     options: [
-      { label: 'Сам свожу', cost: 0,  quality: 0,  energyCost: 20, desc: 'Качество от скилла "Сведение"' },
-      { label: 'Онлайн-сервис', cost: 15, quality: 45, energyCost: 0, desc: 'Быстро и достаточно' },
-      { label: 'Профи-звукорежиссёр', cost: 90, quality: 80, energyCost: 0, desc: 'Лучшее качество сведения' },
+      { label: 'Свести самому', cost: 0, energyCost: 20, baseQuality: 0, desc: 'Качество зависит от навыка сведения.' },
+      { label: 'Онлайн мастеринг', cost: 30, energyCost: 5, baseQuality: 48, desc: 'Быстрое компромиссное качество.' },
+      { label: 'Инженер по сведению', cost: 110, energyCost: 0, baseQuality: 80, desc: 'Лучший финальный звук.' },
     ],
   },
   {
-    title: 'ПРОМОУШН',
-    skill: 'promotion',
+    title: 'РЕЛИЗ / ПРОМО',
     icon: '📣',
+    skillKey: 'promotion',
     options: [
-      { label: 'Без рекламы', cost: 0,   quality: 10, energyCost: 0,  desc: 'Только органика' },
-      { label: 'Соцсети сам', cost: 0,   quality: 30, energyCost: 20, desc: 'Лично постишь и продвигаешь' },
-      { label: 'Платная реклама', cost: 50, quality: 60, energyCost: 0, desc: 'Хороший охват' },
-      { label: 'Массовое промо', cost: 150, quality: 90, energyCost: 0, desc: 'Максимальный разгон' },
+      { label: 'Органика', cost: 0, energyCost: 0, baseQuality: 15, desc: 'Без бюджета: только алгоритмы и фанаты.' },
+      { label: 'Продвижение руками', cost: 0, energyCost: 16, baseQuality: 35, desc: 'Посты, шорты, комьюнити, много времени.' },
+      { label: 'Таргет-реклама', cost: 70, energyCost: 0, baseQuality: 62, desc: 'Стабильный прирост охвата и просмотров.' },
+      { label: 'Промо-агентство', cost: 190, energyCost: 0, baseQuality: 90, desc: 'Максимальный рывок на старте релиза.', minSkillLevel: 2 },
     ],
   },
 ];
 
 export default class TrackBuilderPanel extends Phaser.Scene {
   private step = 0;
-  private choices: number[] = [];   // option index per step
-  private hasFeature = false;
-  private hasClip = false;
+  private choices: number[] = [];
+  private trackNameDraft = '';
+  private isEditingTrackName = false;
+  private nameError = '';
+  private resizeBound = false;
 
   get totalCost(): number {
-    let cost = this.choices.reduce((acc: number, optIdx: number, stepIdx: number) => acc + STEPS[stepIdx].options[optIdx].cost, 0);
-    if (this.hasFeature) cost += 40;
-    if (this.hasClip) cost += 60;
-    return cost;
+    const stage = GameStateManager.getInstance().getState().stage;
+    return this.getTotalCostForStage(stage);
   }
 
   get totalEnergy(): number {
-    return this.choices.reduce((acc: number, optIdx: number, stepIdx: number) => acc + STEPS[stepIdx].options[optIdx].energyCost, 0);
+    return this.choices.reduce((sum, optionIdx, stepIdx) => sum + STEPS[stepIdx].options[optionIdx].energyCost, 0);
+  }
+
+  private getStageCostMultiplier(stage: number): number {
+    const stageLevel = Math.max(1, Math.min(5, stage));
+    const multipliers: Record<number, number> = {
+      1: 1,
+      2: 1.08,
+      3: 1.75,
+      4: 2.7,
+      5: 4.2,
+    };
+    return multipliers[stageLevel] ?? 4.2;
+  }
+
+  private getOptionCostForStage(baseCost: number, stage: number): number {
+    if (baseCost <= 0) {
+      return 0;
+    }
+    const scaled = baseCost * this.getStageCostMultiplier(stage);
+    return Math.max(1, Math.round(scaled / 5) * 5);
+  }
+
+  private getTotalCostForStage(stage: number): number {
+    return this.choices.reduce((sum, optionIdx, stepIdx) => {
+      const baseCost = STEPS[stepIdx].options[optionIdx].cost;
+      return sum + this.getOptionCostForStage(baseCost, stage);
+    }, 0);
   }
 
   constructor() {
@@ -98,11 +141,82 @@ export default class TrackBuilderPanel extends Phaser.Scene {
   init() {
     this.step = 0;
     this.choices = [];
-    this.hasFeature = false;
-    this.hasClip = false;
+    this.trackNameDraft = TrackManager.getInstance().generateTrackName();
+    this.isEditingTrackName = false;
+    this.nameError = '';
+    this.resizeBound = false;
   }
 
   create() {
+    const debt = GameStateManager.getInstance().getCreativeDebtSnapshot();
+    if (debt.blocked) {
+      UIFactory.createFeedbackToast(
+        this,
+        this.cameras.main.width / 2,
+        this.cameras.main.height - 95,
+        'ТВОРЧЕСТВО ЗАБЛОКИРОВАНО',
+        `Сначала погаси долг за жильё: $${debt.debt}.`,
+        true,
+      );
+      this.time.delayedCall(800, () => this.closeToStudio());
+      return;
+    }
+
+    if (!this.resizeBound) {
+      this.resizeBound = true;
+      this.input.keyboard?.on('keydown', this.onTrackNameKeyDown, this);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+        this.input.keyboard?.off('keydown', this.onTrackNameKeyDown, this);
+        this.resizeBound = false;
+      });
+    }
+
+    this.renderStep();
+  }
+
+  private onTrackNameKeyDown(event: KeyboardEvent) {
+    if (this.step !== STEPS.length || !this.isEditingTrackName) {
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      this.isEditingTrackName = false;
+      this.renderStep();
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      this.isEditingTrackName = false;
+      this.renderStep();
+      return;
+    }
+
+    if (event.key === 'Backspace') {
+      this.trackNameDraft = this.trackNameDraft.slice(0, -1);
+      this.renderStep();
+      return;
+    }
+
+    if (event.ctrlKey || event.altKey || event.metaKey) {
+      return;
+    }
+
+    if (event.key.length === 1 && this.trackNameDraft.length < 30) {
+      this.trackNameDraft += event.key;
+      this.renderStep();
+    }
+  }
+
+  private normalizeTrackName(value: string): string {
+    return value.replace(/\s+/g, ' ').trim().slice(0, 30);
+  }
+
+  private openNativeNamePrompt() {
+    const typed = window.prompt('Введите название трека', this.trackNameDraft);
+    if (typed === null) {
+      return;
+    }
+    this.trackNameDraft = this.normalizeTrackName(typed);
     this.renderStep();
   }
 
@@ -112,248 +226,357 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     const { width, height } = this.cameras.main;
     const state = GameStateManager.getInstance().getState();
 
-    // Background
-    this.add.rectangle(0, 0, width, height, 0x000000, 0.9).setOrigin(0);
+    this.add.rectangle(0, 0, width, height, 0x000000, 0.92).setOrigin(0);
     this.add.rectangle(width / 2, 0, width, 4, 0xff8844).setOrigin(0.5, 0);
 
-    // Header
-    this.add.text(width / 2, 18, '🎵 СОЗДАНИЕ ТРЕКА', {
+    this.add.text(width / 2, 18, '🎵 СТУДИЙНАЯ СЕССИЯ', {
       font: 'bold 18px Arial', color: '#ff8844'
     }).setOrigin(0.5);
 
-    // Step progress dots
-    const totalSteps = STEPS.length + 1; // +1 for extras
-    for (let i = 0; i < totalSteps; i++) {
+    const totalDots = STEPS.length + 1;
+    for (let i = 0; i < totalDots; i++) {
       const done = i < this.step;
       const active = i === this.step;
-      const c = done ? 0x00ff88 : active ? 0xff8844 : 0x333355;
-      this.add.circle(width / 2 - (totalSteps - 1) * 18 + i * 36, 44, 8, c);
+      const color = done ? 0x00e676 : active ? 0xff8844 : 0x333355;
+      this.add.circle(width / 2 - (totalDots - 1) * 16 + i * 32, 44, 7, color);
     }
 
     if (this.step < STEPS.length) {
       this.renderChoiceStep(width, height, state);
     } else {
-      this.renderExtrasStep(width, height, state);
+      this.renderConfirmStep(width, height, state);
     }
 
-    // Cost tracker at bottom
     this.add.rectangle(width / 2, height - 28, width, 36, 0x111122).setOrigin(0.5);
-    this.add.text(width / 2, height - 28,
-      `Бюджет: -$${this.totalCost} / Энергия: -${this.totalEnergy}⚡ | Деньги: $${state.money} | Энергия: ${state.energy}`,
-      { font: '11px monospace', color: '#aaa' }
+    this.add.text(
+      width / 2,
+      height - 28,
+      `План: -$${this.totalCost} | -${this.totalEnergy}⚡   ||   Сейчас: $${state.money} | ${state.energy}⚡`,
+      { font: '11px monospace', color: '#aaaacc' }
     ).setOrigin(0.5);
   }
 
   private renderChoiceStep(width: number, height: number, state: ReturnType<typeof GameStateManager.prototype.getState>) {
     const stepData = STEPS[this.step];
-    const skill = stepData.skill ? state.skills[stepData.skill as keyof typeof state.skills] : null;
+    const stage = state.stage;
+    const cw = Math.min(width - 20, 640);
+    const cx = (width - cw) / 2;
 
-    // Step title
-    this.add.text(width / 2, 66, `ШАГ ${this.step + 1}: ${stepData.icon} ${stepData.title}`, {
-      font: 'bold 20px Arial', color: '#fff'
+    this.add.text(width / 2, 68, `ШАГ ${this.step + 1}/5: ${stepData.icon} ${stepData.title}`, {
+      font: 'bold 20px Arial', color: '#ffffff'
     }).setOrigin(0.5);
 
-    if (skill) {
-      this.add.text(width / 2, 90, `Твой скилл: Ур. ${skill.level}`, {
-        font: '13px Arial', color: '#8888cc'
+    if (stepData.skillKey) {
+      const level = state.skills[stepData.skillKey].level;
+      this.add.text(width / 2, 92, `${SKILL_LABELS[stepData.skillKey]} ур. ${level}`, {
+        font: '13px Arial', color: '#8fb8ff'
       }).setOrigin(0.5);
     }
 
     const startY = 120;
-    const rowH = 105;
+    const rowH = 98;
 
-    stepData.options.forEach((opt, i) => {
-      const y = startY + i * rowH;
-      const canAfford = state.money >= opt.cost + this.totalCost;
-      const canEnergy = state.energy >= opt.energyCost + this.totalEnergy;
-      const canDo = canAfford && canEnergy;
+    stepData.options.forEach((opt, index) => {
+      const y = startY + index * rowH;
+      const blockers = this.getOptionBlockers(opt, stepData.skillKey, state, this.step, stage);
+      const canPick = blockers.length === 0;
+      const scaledCost = this.getOptionCostForStage(opt.cost, stage);
 
-      // Option bg
-      const bg = this.add.rectangle(width / 2, y + 40, width - 20, rowH - 8, canDo ? 0x1a1a2e : 0x111111)
+      const card = this.add.rectangle(width / 2, y + 40, cw, rowH - 8, canPick ? 0x1a1a2e : 0x111111)
         .setOrigin(0.5)
-        .setStrokeStyle(2, canDo ? 0x445566 : 0x222222);
+        .setStrokeStyle(2, canPick ? 0x445566 : 0x2a2a2a);
 
-      // Label
-      this.add.text(18, y + 10, opt.label, {
-        font: `bold 15px Arial`, color: canDo ? '#ffffff' : '#445544'
+      this.add.text(cx + 12, y + 10, opt.label, {
+        font: 'bold 15px Arial', color: canPick ? '#ffffff' : '#6d6d6d'
       });
 
-      // Quality star or skill
-      const qualDisplay = opt.quality === 0 && stepData.skill
-        ? `★ Зависит от скилла (Ур.${skill?.level ?? '?'})`
-        : `★ Качество: ${opt.quality}`;
-      this.add.text(18, y + 32, qualDisplay, {
-        font: '12px Arial', color: canDo ? '#aaffaa' : '#335533'
+      const qualityLabel = opt.baseQuality > 0
+        ? `База качества: ${opt.baseQuality}`
+        : `Скилл-зависимо: ${stepData.skillKey ? SKILL_LABELS[stepData.skillKey] : 'навык'}`;
+      this.add.text(cx + 12, y + 32, qualityLabel, {
+        font: '12px Arial', color: canPick ? '#9ee493' : '#5b5b5b'
       });
 
-      // Description
-      this.add.text(18, y + 52, opt.desc, {
-        font: '11px Arial', color: canDo ? '#888' : '#444'
+      this.add.text(cx + 12, y + 50, opt.desc, {
+        font: '11px Arial', color: canPick ? '#8b8ba8' : '#4f4f4f'
       });
 
-      // Cost badge
-      const costStr = opt.cost > 0 ? `-$${opt.cost}` : 'Бесплатно';
-      const energyStr = opt.energyCost > 0 ? ` | -${opt.energyCost}⚡` : '';
-      this.add.text(width - 18, y + 10, costStr + energyStr, {
-        font: '12px Arial', color: canDo ? '#ffcc44' : '#555533'
+      const costLabel = `${scaledCost > 0 ? `-$${scaledCost}` : 'Бесплатно'}${opt.energyCost > 0 ? ` | -${opt.energyCost}⚡` : ''}`;
+      this.add.text(cx + cw - 10, y + 10, costLabel, {
+        font: '12px Arial', color: canPick ? '#ffcc44' : '#6f6740'
       }).setOrigin(1, 0);
 
-      if (canDo) {
-        bg.setInteractive();
-        bg.on('pointerover', () => bg.setStrokeStyle(2, 0xff8844));
-        bg.on('pointerout', () => bg.setStrokeStyle(2, 0x445566));
-        bg.on('pointerdown', () => this.selectOption(i));
+      if (!canPick) {
+        this.add.text(cx + cw - 10, y + 52, blockers[0], {
+          font: '11px Arial', color: '#ff6688', align: 'right'
+        }).setOrigin(1, 0);
+      }
+
+      if (canPick) {
+        card.setInteractive({ useHandCursor: true });
+        card.on('pointerover', () => card.setStrokeStyle(2, 0xff8844));
+        card.on('pointerout', () => card.setStrokeStyle(2, 0x445566));
+        card.on('pointerdown', () => {
+          this.choices.push(index);
+          this.step += 1;
+          this.renderStep();
+        });
       }
     });
 
-    // Cancel & Back
-    const cancelY = height - 50;
-    
-    if (this.step > 0) {
-      const back = this.add.text(20, cancelY, '← Назад', {
-        font: '14px Arial', color: '#aaa'
-      }).setInteractive();
-      back.on('pointerdown', () => {
-        this.step--;
-        this.choices.pop();
-        this.renderStep();
-      });
-      
-      const cancel = this.add.text(width / 2, cancelY, 'Отмена', {
-        font: '14px Arial', color: '#ff4444'
-      }).setOrigin(0.5, 0).setInteractive();
-      cancel.on('pointerdown', () => {
-        this.scene.stop();
-        this.scene.resume('HubScene');
-      });
-    } else {
-      const cancel = this.add.text(20, cancelY, '← Отмена', {
-        font: '14px Arial', color: '#ff4444'
-      }).setInteractive();
-      cancel.on('pointerdown', () => {
-        this.scene.stop();
-        this.scene.resume('HubScene');
-      });
-    }
+    this.renderFooterNav(width, height);
   }
 
-  private renderExtrasStep(width: number, height: number, state: ReturnType<typeof GameStateManager.prototype.getState>) {
-    this.add.text(width / 2, 66, 'ШАГ 6: 🌟 ДОПОЛНЕНИЯ', {
-      font: 'bold 20px Arial', color: '#fff'
-    }).setOrigin(0.5);
-    this.add.text(width / 2, 90, 'Необязательно, но помогает', {
-      font: '13px Arial', color: '#888'
+  private renderConfirmStep(width: number, height: number, state: ReturnType<typeof GameStateManager.prototype.getState>) {
+    const cw = Math.min(width - 20, 640);
+    const cx = (width - cw) / 2;
+    const stage = state.stage;
+    const totalCost = this.getTotalCostForStage(stage);
+
+    this.add.text(width / 2, 66, 'ШАГ 5/5: ✅ ПОДТВЕРДИТЬ РЕЛИЗ', {
+      font: 'bold 20px Arial', color: '#ffffff'
     }).setOrigin(0.5);
 
-    const makeToggle = (label: string, cost: number, desc: string, yPos: number, active: boolean, onToggle: () => void) => {
-      const bg = this.add.rectangle(width / 2, yPos + 45, width - 20, 90, active ? 0x1a2a1a : 0x1a1a1a)
-        .setOrigin(0.5).setStrokeStyle(2, active ? 0x00ff88 : 0x444444).setInteractive();
-      this.add.text(18, yPos + 14, label, { font: 'bold 15px Arial', color: active ? '#00ff88' : '#fff' });
-      this.add.text(18, yPos + 36, desc, { font: '12px Arial', color: '#777' });
-      this.add.text(width - 18, yPos + 14, `-$${cost}`, { font: '13px Arial', color: '#ffcc44' }).setOrigin(1, 0);
-      this.add.text(width - 18, yPos + 58, active ? '✅ ВКЛ' : '⬜ ВЫКЛ', {
-        font: 'bold 13px Arial', color: active ? '#00ff88' : '#666'
-      }).setOrigin(1, 0);
-      bg.on('pointerdown', () => {
-        const extraCost = label.includes('артист') ? 40 : 60;
-        if (!active && state.money < this.totalCost + extraCost) return;
-        onToggle();
-        this.renderStep(); // re-render
+    this.add.rectangle(width / 2, 220, cw, 300, 0x121224, 0.95)
+      .setOrigin(0.5)
+      .setStrokeStyle(1.5, 0x3f3f66, 0.9);
+
+    this.add.text(cx + 16, 92, 'Выбранная цепочка:', {
+      font: 'bold 14px Arial', color: '#b6b6df'
+    });
+
+    STEPS.forEach((stepData, idx) => {
+      const selected = stepData.options[this.choices[idx]];
+      const y = 126 + idx * 45;
+      const scaledCost = this.getOptionCostForStage(selected.cost, stage);
+      this.add.text(cx + 16, y, `${idx + 1}. ${stepData.icon} ${selected.label}`, {
+        font: '13px Arial', color: '#ffffff'
       });
-    };
-
-    makeToggle('🎙️ Приглашённый артист', 40, 'Буст качества. Его фанаты тоже услышат.', 120, this.hasFeature, () => {
-      this.hasFeature = !this.hasFeature;
+      this.add.text(cx + cw - 14, y, `-$${scaledCost} | -${selected.energyCost}⚡`, {
+        font: '12px monospace', color: '#ffcc66'
+      }).setOrigin(1, 0);
     });
 
-    makeToggle('🎬 Видеоклип', 60, '+25% просмотров при размещении.', 235, this.hasClip, () => {
-      this.hasClip = !this.hasClip;
+    const normalizedName = this.normalizeTrackName(this.trackNameDraft);
+    const canRelease = state.money >= totalCost && state.energy >= this.totalEnergy && normalizedName.length > 0;
+
+    this.add.text(cx + 16, 322, 'Название трека (обязательно):', {
+      font: '12px Arial', color: '#b6b6df'
     });
 
-    // Release button
-    const relBtn = this.add.text(width / 2, 380, '🚀 ВЫПУСТИТЬ ТРЕК', {
-      font: 'bold 20px Arial', color: '#000',
-      backgroundColor: '#ff8844',
-      padding: { x: 30, y: 16 }
-    }).setOrigin(0.5).setInteractive();
-    relBtn.on('pointerdown', () => this.releaseTrack());
+    const nameField = this.add.rectangle(width / 2, 350, cw - 32, 40, 0x0c0c18, 0.95)
+      .setOrigin(0.5)
+      .setStrokeStyle(2, this.isEditingTrackName ? 0xff8844 : 0x3f3f66, 1);
 
-    // Back
-    const back = this.add.text(20, height - 50, '← Назад', {
-      font: '14px Arial', color: '#aaa'
-    }).setInteractive();
-    back.on('pointerdown', () => {
-      this.step--;
-      this.choices.pop();
+    const caret = this.isEditingTrackName && Math.floor(this.time.now / 350) % 2 === 0 ? '|' : '';
+    const shownName = (normalizedName || 'Нажми, чтобы ввести название') + caret;
+    this.add.text(cx + 20, 350, shownName, {
+      font: '14px Arial',
+      color: normalizedName ? '#ffffff' : '#6f6f84',
+    }).setOrigin(0, 0.5);
+
+    nameField.setInteractive({ useHandCursor: true });
+    nameField.on('pointerdown', () => {
+      this.isEditingTrackName = true;
+      this.nameError = '';
       this.renderStep();
     });
 
-    const cancel = this.add.text(width - 20, height - 50, 'Отмена', {
-      font: '14px Arial', color: '#ff4444'
-    }).setOrigin(1, 0).setInteractive();
-    cancel.on('pointerdown', () => {
-      this.scene.stop();
-      this.scene.resume('HubScene');
-    });
+    const mobileInputBtn = this.add.text(cx + cw - 18, 350, 'Ввод', {
+      font: '12px Arial',
+      color: '#0b0b0b',
+      backgroundColor: '#ffb26b',
+      padding: { x: 10, y: 6 },
+    }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
+    mobileInputBtn.on('pointerdown', () => this.openNativeNamePrompt());
+
+    const releaseBtn = this.add.text(width / 2, 405, '🚀 ВЫПУСТИТЬ ТРЕК', {
+      font: 'bold 20px Arial',
+      color: canRelease ? '#0b0b0b' : '#5c5c5c',
+      backgroundColor: canRelease ? '#ff8844' : '#2f2f2f',
+      padding: { x: 30, y: 16 },
+    }).setOrigin(0.5);
+
+    if (canRelease) {
+      releaseBtn.setInteractive({ useHandCursor: true });
+      releaseBtn.on('pointerdown', () => this.releaseTrack(normalizedName));
+    } else {
+      const reason = normalizedName.length === 0
+        ? 'Введи название трека'
+        : state.money < totalCost
+          ? `Нужно $${totalCost}`
+          : `Нужно ${this.totalEnergy}⚡`;
+      this.add.text(width / 2, 448, reason, {
+        font: '12px Arial', color: '#ff6688'
+      }).setOrigin(0.5);
+    }
+
+    if (this.nameError) {
+      this.add.text(width / 2, 470, this.nameError, {
+        font: '12px Arial', color: '#ff6688'
+      }).setOrigin(0.5);
+    }
+
+    this.renderFooterNav(width, height);
   }
 
-  private selectOption(idx: number) {
-    this.choices.push(idx);
-    this.step++;
-    this.renderStep();
+  private renderFooterNav(width: number, height: number) {
+    if (this.step > 0) {
+      const back = this.add.text(20, height - 50, '← Назад', {
+        font: '14px Arial', color: '#aaaaaa'
+      }).setInteractive({ useHandCursor: true });
+      back.on('pointerdown', () => {
+        this.step -= 1;
+        this.choices.pop();
+        this.renderStep();
+      });
+
+      const cancel = this.add.text(width / 2, height - 50, 'Отмена', {
+        font: '14px Arial', color: '#ff5555'
+      }).setOrigin(0.5, 0).setInteractive({ useHandCursor: true });
+      cancel.on('pointerdown', () => this.closeToStudio());
+      return;
+    }
+
+    const cancel = this.add.text(20, height - 50, '← Отмена', {
+      font: '14px Arial', color: '#ff5555'
+    }).setInteractive({ useHandCursor: true });
+    cancel.on('pointerdown', () => this.closeToStudio());
   }
 
-  private releaseTrack() {
-    const state = GameStateManager.getInstance().getState();
+  private closeToStudio() {
+    this.scene.stop();
+    this.scene.launch('StudioPanel');
+  }
+
+  private getOptionBlockers(
+    option: StepOption,
+    skillKey: keyof PlayerState['skills'] | undefined,
+    state: ReturnType<typeof GameStateManager.prototype.getState>,
+    stepIndex: number,
+    stage: number,
+  ): string[] {
+    const blockers: string[] = [];
+    const selectedBeforeStep = this.choices.reduce((sum, optionIdx, idx) => {
+      if (idx >= stepIndex) {
+        return sum;
+      }
+      const baseCost = STEPS[idx].options[optionIdx].cost;
+      return sum + this.getOptionCostForStage(baseCost, stage);
+    }, 0);
+    const optionCost = this.getOptionCostForStage(option.cost, stage);
+
+    if (state.money < selectedBeforeStep + optionCost) {
+      blockers.push(`Нужно $${selectedBeforeStep + optionCost}`);
+    }
+    if (state.energy < this.totalEnergy + option.energyCost) {
+      blockers.push(`Нужно ${this.totalEnergy + option.energyCost}⚡`);
+    }
+    if (option.minSkillLevel && skillKey) {
+      const level = state.skills[skillKey].level;
+      if (level < option.minSkillLevel) {
+        blockers.push(`Нужен ${SKILL_LABELS[skillKey]} ур. ${option.minSkillLevel}`);
+      }
+    }
+
+    return blockers;
+  }
+
+  private scoreFromStep(stepIndex: number, state: ReturnType<typeof GameStateManager.prototype.getState>): number {
+    const stepData = STEPS[stepIndex];
+    const selectedOption = stepData.options[this.choices[stepIndex]];
+    const skillLevel = stepData.skillKey ? state.skills[stepData.skillKey].level : 1;
+
+    const base = selectedOption.baseQuality > 0 ? selectedOption.baseQuality : 18;
+    const skillMultiplier = selectedOption.baseQuality > 0 ? 1.9 : 6.8;
+    const variance = Phaser.Math.Between(-6, 10);
+    const value = Math.round(base + skillLevel * skillMultiplier + variance);
+    return Phaser.Math.Clamp(value, 1, 100);
+  }
+
+  private scorePromo(stepIndex: number, state: ReturnType<typeof GameStateManager.prototype.getState>): number {
+    const stepData = STEPS[stepIndex];
+    const selectedOption = stepData.options[this.choices[stepIndex]];
+    const promoSkill = state.skills.promotion.level;
+    const variance = Phaser.Math.Between(-5, 8);
+    const value = Math.round(selectedOption.baseQuality + promoSkill * 3.2 + variance);
+    return Phaser.Math.Clamp(value, 5, 100);
+  }
+
+  private releaseTrack(trackName: string) {
     const gsm = GameStateManager.getInstance();
-    const tm = TrackManager.getInstance();
+    const state = gsm.getState();
+    const normalizedName = this.normalizeTrackName(trackName);
+    const totalCost = this.getTotalCostForStage(state.stage);
 
-    // Deduct costs
-    gsm.applyActionEffects(this.totalEnergy, { money: -this.totalCost });
+    if (!gsm.canDoCreativeActions()) {
+      const debt = gsm.getCreativeDebtSnapshot();
+      UIFactory.createFeedbackToast(
+        this,
+        this.cameras.main.width / 2,
+        this.cameras.main.height - 95,
+        'ТВОРЧЕСТВО ЗАБЛОКИРОВАНО',
+        `Погаси долг за жильё: $${debt.debt}.`,
+        true,
+      );
+      return;
+    }
 
-    // Build component object
-    const buildQuality = (stepIdx: number): number => {
-      const stepData = STEPS[stepIdx];
-      const optIdx = this.choices[stepIdx];
-      const opt = stepData.options[optIdx];
-      if (opt.quality > 0) return opt.quality;
-      // Skill-based
-      const skill = stepData.skill ? state.skills[stepData.skill as keyof typeof state.skills] : null;
-      const level = skill?.level ?? 1;
-      return Math.min(100, level * 5 + 20 + Math.random() * 15);
-    };
+    if (!normalizedName) {
+      this.nameError = 'Название не может быть пустым.';
+      this.renderStep();
+      return;
+    }
+
+    if (state.money < totalCost || state.energy < this.totalEnergy) {
+      UIFactory.createFeedbackToast(
+        this,
+        this.cameras.main.width / 2,
+        this.cameras.main.height - 95,
+        'Недостаточно ресурсов',
+        'Проверь бюджет и энергию перед релизом.',
+        true,
+      );
+      return;
+    }
+
+    gsm.applyActionEffects(this.totalEnergy, { money: -totalCost });
 
     const components: TrackComponents = {
-      lyricsQuality: buildQuality(0),
-      beatQuality: buildQuality(1),
-      recordingQuality: buildQuality(2),
-      mixingQuality: buildQuality(3),
-      promoScore: buildQuality(4),
-      hasFeature: this.hasFeature,
-      hasClip: this.hasClip,
+      lyricsQuality: this.scoreFromStep(0, state),
+      beatQuality: this.scoreFromStep(1, state),
+      recordingQuality: this.scoreFromStep(2, state),
+      mixingQuality: this.scoreFromStep(3, state),
+      promoScore: this.scorePromo(4, state),
+      hasFeature: false,
+      hasClip: false,
     };
 
     const skillLevels = {
       text: state.skills.text.level,
       beatmaking: state.skills.beatmaking.level,
+      flow: state.skills.flow.level,
       mixing: state.skills.mixing.level,
+      promotion: state.skills.promotion.level,
     };
 
-    const trackName = tm.generateTrackName();
-    const { track, result } = tm.releaseTrack(
-      trackName, state.day, components, skillLevels, state.popularity
+    const trackManager = TrackManager.getInstance();
+    const { track, dropViews, reviewDueDay } = trackManager.releaseTrack(
+      normalizedName,
+      state.day,
+      components,
+      skillLevels,
+      state.popularity,
+      state.stage,
+      state.premiumUpgrades.musicloudPro,
     );
 
-    // Apply result to game state
     gsm.applyActionEffects(0, {
-      mood: Math.max(-20, Math.min(20, result.moodBoost)),
-      money: result.revenue,
+      mood: 2,
     });
-    gsm.addFans(result.fanGain);
-    gsm.addPopularity(result.popularityGain);
+    gsm.incrementReleases();
 
-    // Launch result screen
     this.scene.stop();
-    this.scene.launch('TrackReleasePanel', { track, result });
+    this.scene.launch('TrackReleasePanel', { track, dropViews, reviewDueDay });
   }
 }
