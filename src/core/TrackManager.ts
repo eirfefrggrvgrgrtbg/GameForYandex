@@ -17,6 +17,7 @@ import {
   getTrackStatus,
   GRADE_SUMMARIES,
 } from '../data/TrackConfig';
+import type { SetupSkillKey } from '../data/EquipmentConfig';
 export type { TrackReleaseResult } from '../data/TrackConfig';
 
 export interface ReleasedTrack {
@@ -47,6 +48,7 @@ export interface ReviewContext {
     mixing: number;
     promotion: number;
   };
+  setupBonuses: Record<SetupSkillKey, number>;
 }
 
 export interface ReviewTickResult {
@@ -222,12 +224,18 @@ export class TrackManager {
    */
   calculateQuality(
     components: TrackComponents,
-    skills: { text: number; beatmaking: number; flow: number; mixing: number }
+    skills: { text: number; beatmaking: number; flow: number; mixing: number },
+    setupBonuses: Partial<Record<SetupSkillKey, number>> = {}
   ): number {
-    const lyricsEff = Math.min(100, components.lyricsQuality + skills.text * 0.5);
-    const beatEff = Math.min(100, components.beatQuality + skills.beatmaking * 0.5);
-    const recEff = Math.min(100, components.recordingQuality + skills.flow * 0.55);
-    const mixEff = Math.min(100, components.mixingQuality + skills.mixing * 0.5);
+    const textEffSkill = skills.text + (setupBonuses.text ?? 0);
+    const beatEffSkill = skills.beatmaking + (setupBonuses.beatmaking ?? 0);
+    const flowEffSkill = skills.flow + (setupBonuses.flow ?? 0);
+    const mixEffSkill = skills.mixing + (setupBonuses.mixing ?? 0);
+
+    const lyricsEff = Math.min(100, components.lyricsQuality + textEffSkill * 0.5);
+    const beatEff = Math.min(100, components.beatQuality + beatEffSkill * 0.5);
+    const recEff = Math.min(100, components.recordingQuality + flowEffSkill * 0.55);
+    const mixEff = Math.min(100, components.mixingQuality + mixEffSkill * 0.5);
 
     let q = (
       lyricsEff * QUALITY_WEIGHTS.lyrics +
@@ -254,10 +262,11 @@ export class TrackManager {
     skillLevels: { text: number; beatmaking: number; flow: number; mixing: number; promotion: number },
     popularity: number,
     stage: number,
-    musicloudPro: boolean = false
+    musicloudPro: boolean = false,
+    setupBonuses: Partial<Record<SetupSkillKey, number>> = {}
   ): { track: ReleasedTrack; dropViews: number; reviewDueDay: number } {
     const stageLevel = Math.max(1, Math.min(5, stage));
-    const quality = this.calculateQuality(components, skillLevels);
+    const quality = this.calculateQuality(components, skillLevels, setupBonuses);
     let dropViews = this.calcDropBaselineViews(quality, popularity, stageLevel);
     if (musicloudPro) {
       dropViews = Math.max(dropViews + 1, Math.round(dropViews * 1.5));
@@ -278,6 +287,26 @@ export class TrackManager {
     this.tracks.push(track);
 
     return { track, dropViews, reviewDueDay };
+  }
+
+  finalizeTrackReviewNow(trackId: string, ctx: ReviewContext): ReleasedTrack | null {
+    const track = this.getTrackById(trackId);
+    if (!track) {
+      return null;
+    }
+
+    if (!track.result) {
+      const result = this.resolveReview(track, ctx);
+      track.result = result;
+      track.reviewedDay = ctx.day;
+      track.reviewDueDay = ctx.day;
+      track.currentViews = result.views;
+    }
+
+    // Immediate flow does not need delayed Hub notifications.
+    this.reviewNotifications = this.reviewNotifications.filter((id) => id !== track.id);
+    this.recomputeBestTrack();
+    return track;
   }
 
   advanceDay(ctx: ReviewContext): ReviewTickResult {
@@ -354,7 +383,7 @@ export class TrackManager {
 
   private resolveReview(track: ReleasedTrack, ctx: ReviewContext): TrackReleaseResult {
     const quality = track.quality;
-    const critics = this.calcCriticBreakdown(quality, ctx);
+    const critics = this.calcCriticBreakdown(track.components, quality, ctx);
     const criticScore =
       critics.rhymesImagery +
       critics.structureRhythm +
@@ -377,7 +406,7 @@ export class TrackManager {
       viralHit,
     );
     const promoMult = getPromoMultiplier(track.components.promoScore);
-    const criticMultiplier = Phaser.Math.Clamp(0.55 + criticScore / 28, 0.7, 2.75);
+    const criticMultiplier = Phaser.Math.Clamp(0.25 + criticScore / 22, 0.35, 2.6);
     const phaseMultiplier = getPhaseMultiplier(ctx.stage);
     const adBoostMultiplier = track.adBoosted ? 1.2 : 1;
     const viralMultiplier = viralHit
@@ -427,14 +456,30 @@ export class TrackManager {
     };
   }
 
-  private calcCriticBreakdown(quality: number, ctx: ReviewContext): CriticBreakdown {
-    const styleSkill = (ctx.skills.beatmaking + ctx.skills.mixing) / 2;
+  private calcCriticBreakdown(components: TrackComponents, quality: number, ctx: ReviewContext): CriticBreakdown {
+    const textEff = ctx.skills.text + (ctx.setupBonuses.text ?? 0);
+    const beatEff = ctx.skills.beatmaking + (ctx.setupBonuses.beatmaking ?? 0);
+    const flowEff = ctx.skills.flow + (ctx.setupBonuses.flow ?? 0);
+    const mixEff = ctx.skills.mixing + (ctx.setupBonuses.mixing ?? 0);
+    const stageEff = Math.max(1, ctx.stage);
+    const gearEff =
+      (ctx.setupBonuses.text ?? 0) +
+      (ctx.setupBonuses.beatmaking ?? 0) +
+      (ctx.setupBonuses.flow ?? 0) +
+      (ctx.setupBonuses.mixing ?? 0) +
+      (ctx.setupBonuses.promotion ?? 0) +
+      (ctx.setupBonuses.visual ?? 0) +
+      (ctx.setupBonuses.performance ?? 0);
 
-    const rhymesImagery = this.toCriticCell(2 + ctx.skills.text * 0.75 + quality * 0.03 + Phaser.Math.Between(-1, 2));
-    const structureRhythm = this.toCriticCell(2 + ctx.skills.flow * 0.72 + quality * 0.025 + Phaser.Math.Between(-1, 2));
-    const styleImplementation = this.toCriticCell(2 + styleSkill * 0.78 + quality * 0.02 + Phaser.Math.Between(-1, 2));
-    const individualityCharisma = this.toCriticCell(1 + ctx.stage * 1.05 + Phaser.Math.Between(0, 6));
-    const atmosphereVibe = this.toCriticCell(1 + quality * 0.08 + Phaser.Math.Between(-1, 1));
+    const qualityPressure = Phaser.Math.Clamp((quality - 30) / 70, 0, 1);
+    const beatPressure = Phaser.Math.Clamp((components.beatQuality - 35) / 65, 0, 1);
+    const setupPressure = Phaser.Math.Clamp(gearEff / 30, 0, 1);
+
+    const rhymesImagery = this.calcHarshCategory(textEff, qualityPressure, beatPressure * 0.45, setupPressure * 0.35, 0.9);
+    const structureRhythm = this.calcHarshCategory(flowEff, qualityPressure * 0.9, beatPressure, setupPressure * 0.25, 0.88);
+    const styleImplementation = this.calcHarshCategory((beatEff + mixEff) / 2, qualityPressure, beatPressure * 0.85, setupPressure * 0.3, 0.84);
+    const individualityCharisma = this.calcHarshCategory((textEff + flowEff + stageEff) / 3, qualityPressure * 0.75, beatPressure * 0.4, setupPressure * 0.2, 0.72);
+    const atmosphereVibe = this.calcHarshCategory((beatEff + mixEff) / 2, qualityPressure * 0.65, beatPressure, setupPressure * 0.4, 0.82);
 
     return {
       rhymesImagery,
@@ -443,6 +488,22 @@ export class TrackManager {
       individualityCharisma,
       atmosphereVibe,
     };
+  }
+
+  private calcHarshCategory(skillEffective: number, qualityPressure: number, beatPressure: number, setupPressure: number, flavorNoise: number): number {
+    const skillPressure = Phaser.Math.Clamp((skillEffective - 1) / 11, 0, 1);
+    const hardFloor = 1 + Math.random() * 1.2;
+    const baseGrowth =
+      skillPressure * 4.8 +
+      qualityPressure * 2.2 +
+      beatPressure * 1.6 +
+      setupPressure * 1.4;
+
+    const eliteGate = Math.min(skillPressure, qualityPressure, Math.min(1, beatPressure + setupPressure * 0.45));
+    const eliteBonus = eliteGate * 2.5;
+    const noise = (Math.random() - 0.5) * flavorNoise;
+
+    return this.toCriticCell(hardFloor + baseGrowth + eliteBonus + noise);
   }
 
   private toCriticCell(value: number): number {
@@ -461,6 +522,23 @@ export class TrackManager {
     const noise = 0.995 + Math.random() * 0.02;
     const growthRate = 1 + stageGrowth + criticGrowth + adGrowth;
     const next = Math.round(track.currentViews * growthRate * noise);
+
+    // Apply diminishing returns to prevent exponential explosion
+    // Cap growth at 5% per day once views exceed 1M
+    const viewCap = 1000000;
+    if (track.currentViews > viewCap) {
+      const maxDailyGrowth = Math.round(track.currentViews * 0.05);
+      const actualGrowth = next - track.currentViews;
+      if (actualGrowth > maxDailyGrowth) {
+        const cappedNext = track.currentViews + maxDailyGrowth;
+        if (!musicloudPro) {
+          return Math.max(track.currentViews + 1, cappedNext);
+        }
+        const growth = Math.max(1, cappedNext - track.currentViews);
+        return track.currentViews + Math.round(growth * 1.5);
+      }
+    }
+
     if (!musicloudPro) {
       return Math.max(track.currentViews + 1, next);
     }

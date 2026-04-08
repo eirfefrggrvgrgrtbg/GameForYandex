@@ -5,11 +5,10 @@
  */
 import Phaser from 'phaser';
 import { calcResult, MinigameConfig, GRADE_COLORS } from './MinigameManager';
-import { GameStateManager } from '../core/GameStateManager';
 
 const DURATION = 10000;
-const ZONE_TOP = 0.30;
-const ZONE_BOT = 0.65;
+const ZONE_TOP = 0.24;
+const ZONE_BOT = 0.72;
 
 export default class HoldZoneGame extends Phaser.Scene {
   private config!: MinigameConfig;
@@ -108,7 +107,7 @@ export default class HoldZoneGame extends Phaser.Scene {
     this.totalTime += 50;
 
     // Physics: hold pushes up, gravity pulls down
-    const drift = this.isHolding ? -0.025 : 0.018;
+    const drift = this.isHolding ? -0.02 : 0.012;
     this.cursorY = Phaser.Math.Clamp(this.cursorY + drift, 0, 1);
 
     // Check if in zone
@@ -142,14 +141,13 @@ export default class HoldZoneGame extends Phaser.Scene {
     this.add.text(width / 2, height / 2 - 10, result.grade, {
       font: 'bold 100px Arial', color: GRADE_COLORS[result.grade]
     }).setOrigin(0.5);
-    this.add.text(width / 2, height / 2 + 60, `+${result.expGained} опыта`, { font: '18px Arial', color: '#ccc' }).setOrigin(0.5);
+    this.add.text(width / 2, height / 2 + 60, 'База: +1 очко навыка', { font: '18px Arial', color: '#ccc' }).setOrigin(0.5);
 
     const cont = this.add.text(width / 2, height / 2 + 110, '[ Продолжить ]', {
       font: '18px Arial', color: '#aa88ff', backgroundColor: '#110022', padding: { x: 20, y: 10 }
     }).setOrigin(0.5).setInteractive();
 
     cont.on('pointerdown', () => {
-      GameStateManager.getInstance().addSkillExp(this.config.targetSkill, result.expGained);
       this.scene.stop();
       this.onComplete(result.expGained, result.grade);
     });

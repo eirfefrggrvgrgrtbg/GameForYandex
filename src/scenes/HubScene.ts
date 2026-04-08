@@ -5,6 +5,8 @@ import { ActionsConfig } from '../data/ActionsConfig';
 import { StageProgression } from '../logic/StageProgression';
 import { UIFactory } from '../ui/UIFactory';
 import { CutsceneManager } from '../narrative/CutsceneManager';
+import { getDaysUntilNextStage1Control, getDaysUntilStage1Final } from '../data/SchoolTimeline';
+import type { PlayerState } from '../core/PlayerState';
 
 type TabKey = 'home' | 'music' | 'work' | 'career' | 'skills';
 
@@ -12,7 +14,8 @@ export default class HubScene extends Phaser.Scene {
   private currentTab: TabKey = 'home';
   private resizeBound = false;
   private navHeight = 72;
-  
+  private notificationsShownThisResume = false; // Prevent notification spam
+
   // Text elements
   private TopPhaseStageText!: Phaser.GameObjects.Text;
   private moneyText!: Phaser.GameObjects.Text;
@@ -35,6 +38,7 @@ export default class HubScene extends Phaser.Scene {
   init(data: { tab?: TabKey } = {}) {
     this.currentTab = data.tab ?? this.currentTab;
     this.resizeBound = false;
+    this.notificationsShownThisResume = false; // Reset on init
   }
 
   create() {
@@ -53,7 +57,7 @@ export default class HubScene extends Phaser.Scene {
 
     this.createAtmosphere(width, height);
     const hudBottomY = this.createHUD(width, height);
-    this.createPremiumShopButton(width);
+    this.createPremiumShopButton(width, height);
     
     this.cardsContainer = this.add.container(0, hudBottomY + Math.round(height * 0.02));
     this.navContainer = this.add.container(0, height - this.navHeight);
@@ -103,17 +107,22 @@ export default class HubScene extends Phaser.Scene {
 
     this.events.on('resume', () => {
       this.updateAll();
-      const hasPendingEvent = this.checkForPendingEvent();
-      if (!hasPendingEvent) {
-        const hasAdminMessage = this.checkForAdminMessage();
-        if (!hasAdminMessage) {
-          this.showPremiumNotifications();
-          this.checkForTrackReviews();
+      // Only show notifications once per resume cycle
+      if (!this.notificationsShownThisResume) {
+        this.notificationsShownThisResume = true;
+        const hasPendingEvent = this.checkForPendingEvent();
+        if (!hasPendingEvent) {
+          const hasAdminMessage = this.checkForAdminMessage();
+          if (!hasAdminMessage) {
+            this.showPremiumNotifications();
+            this.checkForTrackReviews();
+          }
         }
       }
     });
     this.events.on('wake', () => {
       this.updateAll();
+      this.notificationsShownThisResume = false; // Reset on wake
       const hasPendingEvent = this.checkForPendingEvent();
       if (!hasPendingEvent) {
         const hasAdminMessage = this.checkForAdminMessage();
@@ -155,6 +164,7 @@ export default class HubScene extends Phaser.Scene {
     const panelW = width - panelX * 2;
     const panelY = Math.round(height * 0.015);
     const panelH = Phaser.Math.Clamp(Math.round(height * 0.2), 124, 190);
+    const isMobileNarrow = width < 480;
 
     const bg = this.add.graphics();
     bg.fillStyle(0x1a1525, 0.9);
@@ -171,12 +181,12 @@ export default class HubScene extends Phaser.Scene {
 
     this.TopPhaseStageText = this.add.text(width / 2, titleY, '', {
       fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
-      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.02), 13, 21)}px`, color: '#e0aaff', fontStyle: 'bold'
+      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.018), isMobileNarrow ? 10 : 12, 21)}px`, color: '#e0aaff', fontStyle: 'bold'
     }).setOrigin(0.5);
 
     const style = {
       fontFamily: 'monospace',
-      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.018), 12, 18)}px`,
+      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.017), isMobileNarrow ? 10 : 12, 17)}px`,
       color: '#fff',
     };
     
@@ -189,40 +199,61 @@ export default class HubScene extends Phaser.Scene {
     this.popText = this.add.text(rightX, row3Y, '', style);
 
     this.messageText = this.add.text(width / 2, panelY + panelH - Math.round(panelH * 0.12), '', {
-      fontFamily: 'Arial', fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.015), 10, 14)}px`, color: '#ffaaaa', fontStyle: 'bold'
+      fontFamily: 'Arial', fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.014), isMobileNarrow ? 9 : 10, 14)}px`, color: '#ffaaaa', fontStyle: 'bold'
     }).setOrigin(0.5);
 
     return panelY + panelH;
   }
 
-  private createPremiumShopButton(width: number) {
-    const chipFontSize = Phaser.Math.Clamp(Math.round(width * 0.022), 10, 13);
-    const chipPadX = Phaser.Math.Clamp(Math.round(width * 0.014), 8, 12);
-    const chipPadY = 6;
+  private createPremiumShopButton(width: number, height: number) {
+    const panelX = Math.round(width * 0.02);
+    const panelW = width - panelX * 2;
+    const panelY = Math.round(height * 0.015);
+    const panelH = Phaser.Math.Clamp(Math.round(height * 0.2), 124, 190);
+    const isMobileNarrow = width < 480;
 
-    const journalChip = this.add.text(width - 16, 14, '📜 ЖУРНАЛ', {
-      fontFamily: 'Arial',
-      fontSize: `${chipFontSize}px`,
-      color: '#c9d2ff',
-      backgroundColor: '#22314f',
-      padding: { x: chipPadX, y: chipPadY },
-    }).setOrigin(1, 0).setDepth(20).setInteractive({ useHandCursor: true });
+    const iconRadius = Phaser.Math.Clamp(Math.round(width * 0.016), isMobileNarrow ? 10 : 12, 17);
+    const journalX = panelX + panelW - iconRadius - 10;
+    const journalY = panelY + iconRadius + (isMobileNarrow ? 4 : 8);
+    const shopX = journalX - iconRadius * 2 - 10;
+    const shopY = journalY;
 
-    const shopChip = this.add.text(width - 16, 46, '🛒 МАГАЗИН', {
-      fontFamily: 'Arial',
-      fontSize: `${chipFontSize}px`,
-      color: '#ffe08a',
-      backgroundColor: '#3a0ca3',
-      padding: { x: chipPadX, y: chipPadY },
-    }).setOrigin(1, 0).setDepth(20).setInteractive({ useHandCursor: true });
+    const journalBg = this.add.circle(journalX, journalY, iconRadius, 0x22314f, 0.95)
+      .setStrokeStyle(1.2, 0x6d84bb, 0.8)
+      .setDepth(20)
+      .setInteractive({ useHandCursor: true });
+    const journalIcon = this.add.text(journalX, journalY, '📜', {
+      fontSize: `${Phaser.Math.Clamp(iconRadius + 4, 14, 22)}px`,
+    }).setOrigin(0.5).setDepth(21);
 
-    journalChip.on('pointerover', () => journalChip.setBackgroundColor('#2d4268'));
-    journalChip.on('pointerout', () => journalChip.setBackgroundColor('#22314f'));
-    journalChip.on('pointerdown', () => this.launchPanel('EventHistoryPanel'));
+    const shopBg = this.add.circle(shopX, shopY, iconRadius, 0x3a0ca3, 0.95)
+      .setStrokeStyle(1.2, 0xb29dff, 0.8)
+      .setDepth(20)
+      .setInteractive({ useHandCursor: true });
+    const shopIcon = this.add.text(shopX, shopY, '🛒', {
+      fontSize: `${Phaser.Math.Clamp(iconRadius + 4, 14, 22)}px`,
+    }).setOrigin(0.5).setDepth(21);
 
-    shopChip.on('pointerover', () => shopChip.setBackgroundColor('#5a189a'));
-    shopChip.on('pointerout', () => shopChip.setBackgroundColor('#3a0ca3'));
-    shopChip.on('pointerdown', () => this.launchPanel('PremiumShopPanel'));
+    if (!isMobileNarrow) {
+      const hintStyle: Phaser.Types.GameObjects.Text.TextStyle = {
+        fontFamily: 'Arial',
+        fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.011), 8, 10)}px`,
+        color: '#b5b8d6',
+      };
+      this.add.text(journalX, Math.min(panelY + panelH - 2, journalY + iconRadius + 3), 'Журнал', hintStyle).setOrigin(0.5, 0).setDepth(21);
+      this.add.text(shopX, Math.min(panelY + panelH - 2, shopY + iconRadius + 3), 'Магазин', hintStyle).setOrigin(0.5, 0).setDepth(21);
+    }
+
+    journalBg.on('pointerover', () => journalBg.setFillStyle(0x2d4268, 0.98));
+    journalBg.on('pointerout', () => journalBg.setFillStyle(0x22314f, 0.95));
+    journalBg.on('pointerdown', () => this.launchPanel('EventHistoryPanel'));
+
+    shopBg.on('pointerover', () => shopBg.setFillStyle(0x5a189a, 0.98));
+    shopBg.on('pointerout', () => shopBg.setFillStyle(0x3a0ca3, 0.95));
+    shopBg.on('pointerdown', () => this.launchPanel('PremiumShopPanel'));
+
+    journalIcon.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.launchPanel('EventHistoryPanel'));
+    shopIcon.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.launchPanel('PremiumShopPanel'));
   }
 
   private updateAll() {
@@ -231,23 +262,44 @@ export default class HubScene extends Phaser.Scene {
   }
 
   private updateHUDText() {
+    const width = this.cameras.main.width;
+    const isMobileNarrow = width < 480;
     const state = GameStateManager.getInstance().getState();
     const phaseRu = state.phase === 'Morning' ? 'Утро' : (state.phase === 'Day' ? 'День' : 'Вечер');
     
-    const stageName = StageProgression.getStageName(state.fans);
-    this.TopPhaseStageText.setText(`ДЕНЬ ${state.day} | ${phaseRu.toUpperCase()} | ${stageName.toUpperCase()}`);
+    const stageName = isMobileNarrow ? this.getCompactStageName(state.fans) : StageProgression.getStageName(state.fans);
+    const topLine = isMobileNarrow
+      ? `Д${state.day} | ${phaseRu.toUpperCase()} | ${stageName.toUpperCase()}`
+      : `ДЕНЬ ${state.day} | ${phaseRu.toUpperCase()} | ${stageName.toUpperCase()}`;
+    this.TopPhaseStageText.setText(topLine);
     
-    const debtPart = state.livingCostDebt > 0 ? ` | ДОЛГ $${state.livingCostDebt}` : '';
-    this.moneyText.setText(`💵 $${state.money}${debtPart}`);
-    this.energyText.setText(`⚡ ${state.energy}/100`);
-    this.studyText.setText(`📚 ${state.studyReadiness}%`);
+    const debtPart = state.livingCostDebt > 0 ? ` | Долг $${state.livingCostDebt}` : '';
+    this.moneyText.setText(isMobileNarrow ? `💵 $${state.money}${debtPart}` : `💵 Деньги: $${state.money}${debtPart}`);
+    this.energyText.setText(isMobileNarrow ? `⚡ ${state.energy}/100` : `⚡ Энергия: ${state.energy}/100`);
+    if (state.stage === 1) {
+      const daysToControl = getDaysUntilNextStage1Control(state.day);
+      const daysToFinal = getDaysUntilStage1Final(state.day);
+      const controlLabel = daysToControl === null
+        ? `финал ${daysToFinal}д`
+        : daysToControl === 0
+          ? 'сегодня'
+          : `${daysToControl}д`;
 
-    this.moodText.setText(`😊 ${state.mood}% | 😰 ${state.stress}%`);
+      this.studyText.setText(
+        isMobileNarrow
+          ? `📚 ${state.studyReadiness}% | 📝 ${controlLabel}`
+          : `📚 Учёба: ${state.studyReadiness}% | Контр.: ${controlLabel}`
+      );
+    } else {
+      this.studyText.setText(isMobileNarrow ? '📚 Выпуск: ✔' : '📚 Школа: окончена');
+    }
+
+    this.moodText.setText(isMobileNarrow ? `😊 ${state.mood}% | 😰 ${state.stress}%` : `😊 Настр.: ${state.mood}% | 😰 Стресс: ${state.stress}%`);
     
     let fDisplay = state.fans.toString();
     if (state.fans > 1000) fDisplay = (state.fans / 1000).toFixed(1) + 'K';
-    this.fansText.setText(`👥 ${fDisplay}`);
-    this.popText.setText(`🌟 ${state.popularity}%`);
+    this.fansText.setText(isMobileNarrow ? `👥 ${fDisplay}` : `👥 Фанаты: ${fDisplay}`);
+    this.popText.setText(isMobileNarrow ? `⭐ ${state.popularity}%` : `🌟 Популярность: ${state.popularity}%`);
 
     if (state.creativeDebtLock && state.livingCostDebt > 0) {
       this.messageText.setText(`⚠ Оплати жильё ($${state.livingCostDebt}), иначе запись треков заблокирована.`);
@@ -262,13 +314,24 @@ export default class HubScene extends Phaser.Scene {
     bg.fillRect(0, 0, width, navHeight);
     this.navContainer.add(bg);
 
-    const tabs = [
+    const state = GameStateManager.getInstance().getState();
+    const level = StageProgression.getStageLevel(state.fans);
+    const showCareerTab = level >= 3;
+
+    if (!showCareerTab && this.currentTab === 'career') {
+      this.currentTab = 'home';
+    }
+
+    const tabs: Array<{ key: TabKey; icon: string; label: string }> = [
       { key: 'home', icon: '🏠', label: 'Дом' },
       { key: 'music', icon: '🎵', label: 'Музыка' },
       { key: 'work', icon: '💼', label: 'Работа' },
-      { key: 'career', icon: '⭐', label: 'Карьера' },
       { key: 'skills', icon: '🎓', label: 'Навыки' }
     ];
+
+    if (showCareerTab) {
+      tabs.splice(3, 0, { key: 'career', icon: '⭐', label: 'Карьера' });
+    }
 
     const tabWidth = width / tabs.length;
 
@@ -320,6 +383,7 @@ export default class HubScene extends Phaser.Scene {
   private rebuildCards() {
     this.cardsContainer.removeAll(true);
     const width = this.cameras.main.width;
+    const isMobileNarrow = width < 480;
     
     const state = GameStateManager.getInstance().getState();
     const gsm = GameStateManager.getInstance();
@@ -339,7 +403,7 @@ export default class HubScene extends Phaser.Scene {
       if (state.stage === 1) {
         cards.push({
           title: 'Засесть за Учебу',
-          sub: 'Качает школьный навык и готовность к экзаменам.',
+          sub: 'Поднять готовность к срезам и выпускным экзаменам.',
           icon: '📚',
           allowedPhases: ['Morning', 'Day', 'Evening'],
           disabledReason: this.getActionUnavailableReason('do_homework', state),
@@ -351,13 +415,16 @@ export default class HubScene extends Phaser.Scene {
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => {
           const current = gsm.getState();
-          current.energy = Math.min(100, current.energy + 28);
-          current.mood = Math.min(100, current.mood + 6);
-          current.stress = Math.max(0, current.stress - 8);
+          // Balanced recovery: restore some energy but not too much
+          current.energy = Math.min(100, current.energy + 20);
+          current.mood = Math.min(100, current.mood + 8);
+          current.stress = Math.max(0, current.stress - 12);
           gsm.save();
           this.messageText.setText('😴 Ты отдохнул и перешёл к следующей фазе.');
-          gsm.advancePhase();
-          this.updateAll();
+          const dayEnded = gsm.advancePhase();
+          if (!dayEnded) {
+            this.updateAll();
+          }
         },
       });
     } 
@@ -371,6 +438,11 @@ export default class HubScene extends Phaser.Scene {
           this.launchPanel('StudioPanel');
         }
       });
+      cards.push({
+        title: 'Релизы', sub: 'Список всех треков и текущих результатов', icon: '📋',
+        allowedPhases: ['Morning', 'Day', 'Evening'],
+        action: () => this.launchPanel('TrackHistoryPanel')
+      });
       if (state.stage > 1 && level >= 3) {
         cards.push({
           title: 'Клипы', sub: 'Снять клип и усилить охват трека', icon: '🎬',
@@ -381,7 +453,7 @@ export default class HubScene extends Phaser.Scene {
     }
     else if (this.currentTab === 'work') {
       cards.push({
-        title: 'Подработки', sub: 'Тяжелый труд за копейки', icon: '🍔',
+        title: 'Подработки и магазин', sub: 'Смены + быстрый вход в оборудование', icon: '🍔',
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => this.launchPanel('WorkPanel')
       });
@@ -412,9 +484,53 @@ export default class HubScene extends Phaser.Scene {
     }
     else if (this.currentTab === 'skills') {
       cards.push({
-        title: 'Дерево навыков', sub: 'Улучшить читку, тексты и мастеринг', icon: '🧠',
+        title: 'Текст +1',
+        sub: 'Тап-ритм на скорость. Награда за S/A/B.',
+        icon: '📝',
         allowedPhases: ['Morning', 'Day', 'Evening'],
-        action: () => this.launchPanel('SkillsPanel')
+        action: () => this.launchSkillMinigame('text', 'TapGame', 'Текст'),
+      });
+      cards.push({
+        title: 'Биты +1',
+        sub: 'Тайминг-попадания в зону.',
+        icon: '🎹',
+        allowedPhases: ['Morning', 'Day', 'Evening'],
+        action: () => this.launchSkillMinigame('beatmaking', 'TimingGame', 'Биты'),
+      });
+      cards.push({
+        title: 'Флоу +1',
+        sub: 'Держи такт и набирай точность.',
+        icon: '🎤',
+        allowedPhases: ['Morning', 'Day', 'Evening'],
+        action: () => this.launchSkillMinigame('flow', 'TimingGame', 'Флоу'),
+      });
+      cards.push({
+        title: 'Сведение +1',
+        sub: 'Тайминг-сессия для чистого микса.',
+        icon: '🎚️',
+        allowedPhases: ['Morning', 'Day', 'Evening'],
+        action: () => this.launchSkillMinigame('mixing', 'TimingGame', 'Сведение'),
+      });
+      cards.push({
+        title: 'Визуал +1',
+        sub: 'Удержание в зоне и контроль.',
+        icon: '🎬',
+        allowedPhases: ['Morning', 'Day', 'Evening'],
+        action: () => this.launchSkillMinigame('visual', 'HoldZoneGame', 'Визуал'),
+      });
+      cards.push({
+        title: 'Харизма +1',
+        sub: 'Контроль подачи и энергии.',
+        icon: '🔥',
+        allowedPhases: ['Morning', 'Day', 'Evening'],
+        action: () => this.launchSkillMinigame('performance', 'HoldZoneGame', 'Харизма'),
+      });
+      cards.push({
+        title: 'Промо +1',
+        sub: 'Тап-режим для буста охвата.',
+        icon: '📣',
+        allowedPhases: ['Morning', 'Day', 'Evening'],
+        action: () => this.launchSkillMinigame('promotion', 'TapGame', 'Промо'),
       });
     }
 
@@ -437,9 +553,100 @@ export default class HubScene extends Phaser.Scene {
     }
 
     let yOffset = 0;
-    const cardH = Phaser.Math.Clamp(Math.round(this.cameras.main.height * 0.11), 82, 108);
+    const cardH = isMobileNarrow
+      ? Phaser.Math.Clamp(Math.round(this.cameras.main.height * 0.125), 96, 126)
+      : Phaser.Math.Clamp(Math.round(this.cameras.main.height * 0.11), 82, 108);
     const cardGap = Math.max(10, Math.round(this.cameras.main.height * 0.014));
 
+    // Skills tab: 3-column grid layout
+    if (this.currentTab === 'skills') {
+      const cols = 3;
+      const gridGap = 10;
+      const totalWidth = Math.min(width - 40, 520);
+      const startX = (width - totalWidth) / 2;
+      const cellW = Math.floor((totalWidth - gridGap * (cols - 1)) / cols);
+      const cellH = Math.round(cellW * 0.85);
+      
+      const totalRows = Math.ceil(visibleCards.length / cols);
+      const lastRowItems = visibleCards.length % cols || cols;
+      
+      visibleCards.forEach((c, idx) => {
+        const phaseReason = this.getPhaseUnavailableReason(c.allowedPhases, state.phase);
+        const disabledReason = c.disabledReason || phaseReason;
+        const isDisabled = !!disabledReason;
+        
+        const row = Math.floor(idx / cols);
+        let col = idx % cols;
+        
+        // Center last row if not full
+        let rowStartX = startX;
+        if (row === totalRows - 1 && lastRowItems < cols) {
+          const lastRowWidth = lastRowItems * cellW + (lastRowItems - 1) * gridGap;
+          rowStartX = (width - lastRowWidth) / 2;
+          col = idx - (totalRows - 1) * cols;
+        }
+        
+        const cx = rowStartX + col * (cellW + gridGap);
+        const cy = row * (cellH + gridGap);
+        
+        const cardBg = this.add.graphics();
+        const alpha = isDisabled ? 0.42 : 0.85;
+        cardBg.fillStyle(0x1a1525, alpha);
+        cardBg.fillRoundedRect(cx, cy, cellW, cellH, 12);
+        
+        if (!isDisabled) {
+          cardBg.lineStyle(1.5, 0x9d4edd, 0.5);
+          cardBg.strokeRoundedRect(cx, cy, cellW, cellH, 12);
+        } else {
+          cardBg.lineStyle(1, 0x5a5773, 0.45);
+          cardBg.strokeRoundedRect(cx, cy, cellW, cellH, 12);
+        }
+        
+        const iconSize = Math.round(cellW * 0.32);
+        const iconTx = this.add.text(cx + cellW / 2, cy + cellH * 0.38, c.icon, {
+          fontSize: `${iconSize}px`
+        }).setOrigin(0.5, 0.5);
+        
+        const titleTx = this.add.text(cx + cellW / 2, cy + cellH * 0.78, c.title, {
+          fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
+          fontSize: `${Math.round(cellW * 0.14)}px`,
+          color: isDisabled ? '#8e8aa6' : '#fff',
+          fontStyle: 'bold',
+          align: 'center',
+        }).setOrigin(0.5);
+        
+        this.cardsContainer.add([cardBg, iconTx, titleTx]);
+        
+        const zone = this.add.zone(cx, cy, cellW, cellH).setOrigin(0).setInteractive({ useHandCursor: true });
+        
+        zone.on('pointerdown', () => {
+          if (isDisabled) {
+            UIFactory.createFeedbackToast(
+              this,
+              this.cameras.main.width / 2,
+              this.cameras.main.height - 96,
+              'ДЕЙСТВИЕ НЕДОСТУПНО',
+              disabledReason || 'Условия не выполнены.',
+              true,
+            );
+            return;
+          }
+          
+          this.tweens.add({
+            targets: [cardBg, iconTx, titleTx],
+            alpha: 0.5,
+            yoyo: true,
+            duration: 100,
+            onComplete: c.action
+          });
+        });
+        
+        this.cardsContainer.add(zone);
+      });
+      return;
+    }
+
+    // Default: vertical card list for other tabs
     visibleCards.forEach(c => {
       const phaseReason = this.getPhaseUnavailableReason(c.allowedPhases, state.phase);
       const disabledReason = c.disabledReason || phaseReason;
@@ -451,6 +658,8 @@ export default class HubScene extends Phaser.Scene {
       cardBg.fillStyle(0x1a1525, alpha);
       const cw = Math.min(width - 20, 600);
       const cx = (width - cw) / 2;
+      const titleX = cx + Math.round(cardH * 0.76);
+      const textWrapWidth = Math.max(120, cw - Math.round(cardH * 0.76) - 14);
       cardBg.fillRoundedRect(cx, yOffset, cw, cardH, 12);
       
       if (!isDisabled) {
@@ -463,12 +672,19 @@ export default class HubScene extends Phaser.Scene {
 
       const iconTx = this.add.text(cx + Math.round(cardH * 0.38), yOffset + cardH / 2, c.icon, { fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.34), 22, 34)}px` }).setOrigin(0.5);
       
-      const titleTx = this.add.text(cx + Math.round(cardH * 0.76), yOffset + Math.round(cardH * 0.22), c.title, {
-        fontFamily: '"Helvetica Neue", Helvetica, sans-serif', fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.22), 14, 22)}px`, color: isDisabled ? '#8e8aa6' : '#fff', fontStyle: 'bold'
+      const titleTx = this.add.text(titleX, yOffset + Math.round(cardH * 0.2), c.title, {
+        fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
+        fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.2), isMobileNarrow ? 12 : 14, 22)}px`,
+        color: isDisabled ? '#8e8aa6' : '#fff',
+        fontStyle: 'bold',
+        wordWrap: { width: textWrapWidth },
       });
       
-      const subTx = this.add.text(cx + Math.round(cardH * 0.76), yOffset + Math.round(cardH * 0.58), isDisabled ? disabledReason! : c.sub, {
-        fontFamily: 'Arial', fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.16), 11, 14)}px`, color: '#a39bc5'
+      const subTx = this.add.text(titleX, yOffset + Math.round(cardH * 0.54), isDisabled ? disabledReason! : c.sub, {
+        fontFamily: 'Arial',
+        fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.15), isMobileNarrow ? 10 : 11, 14)}px`,
+        color: '#a39bc5',
+        wordWrap: { width: textWrapWidth },
       });
 
       this.cardsContainer.add([cardBg, iconTx, titleTx, subTx]);
@@ -501,6 +717,18 @@ export default class HubScene extends Phaser.Scene {
 
       yOffset += cardH + cardGap;
     });
+  }
+
+  private getCompactStageName(fans: number): string {
+    const level = StageProgression.getStageLevel(fans);
+    const compactByLevel: Record<number, string> = {
+      1: 'Школа',
+      2: 'Локал',
+      3: 'Город',
+      4: 'Легенда',
+      5: 'Топ-1',
+    };
+    return compactByLevel[level] ?? StageProgression.getStageName(fans);
   }
 
   private getPhaseUnavailableReason(allowedPhases: string[] | undefined, currentPhase: string): string | null {
@@ -663,7 +891,7 @@ export default class HubScene extends Phaser.Scene {
     }
 
     this.messageText.setText(`✅ Выполнено: ${action.name}`);
-    gsm.applyActionEffects(action.energyCost, action.effect);
+    const dayEnded = gsm.applyActionEffects(action.energyCost, action.effect);
 
     if (action.skillExp) {
       Object.entries(action.skillExp).forEach(([skillKey, xp]) => {
@@ -683,6 +911,69 @@ export default class HubScene extends Phaser.Scene {
       false,
     );
 
+    if (dayEnded) {
+      return;
+    }
+
     this.updateAll();
   }
+
+  private launchSkillMinigame(
+    skillKey: keyof PlayerState['skills'],
+    gameName: string,
+    label: string,
+  ) {
+    const gsm = GameStateManager.getInstance();
+    const state = gsm.getState();
+
+    if (state.energy < 15) {
+      UIFactory.createFeedbackToast(
+        this,
+        this.cameras.main.width / 2,
+        this.cameras.main.height - 96,
+        'МАЛО ЭНЕРГИИ',
+        'Для тренировки нужно минимум 15⚡.',
+        true,
+      );
+      return;
+    }
+
+    const skillLevel = state.skills[skillKey].level;
+    const baseExp = Math.round(50 + skillLevel * 5);
+
+    this.scene.launch(gameName, {
+      config: { targetSkill: skillKey, baseExp, skillLevel },
+      onComplete: (_exp: number, grade: string) => {
+        const gradeIsGood = grade === 'S' || grade === 'A' || grade === 'B';
+        if (gradeIsGood) {
+          gsm.addSkillLevel(skillKey, 1);
+          UIFactory.createFeedbackToast(
+            this,
+            this.cameras.main.width / 2,
+            this.cameras.main.height - 96,
+            'ТРЕНИРОВКА',
+            `${label}: +1 уровень`,
+            false,
+          );
+        } else {
+          UIFactory.createFeedbackToast(
+            this,
+            this.cameras.main.width / 2,
+            this.cameras.main.height - 96,
+            'СЛАБЫЙ РЕЗУЛЬТАТ',
+            'Оценка C/F: уровень не повышен.',
+            true,
+          );
+        }
+
+        const dayEnded = gsm.applyActionEffects(15, {});
+        if (dayEnded) {
+          return;
+        }
+
+        this.updateAll();
+      },
+    });
+  }
+
 }

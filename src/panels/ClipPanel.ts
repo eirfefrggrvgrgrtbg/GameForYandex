@@ -123,12 +123,17 @@ export default class ClipPanel extends BasePanel {
       return;
     }
 
-    mgr.applyActionEffects(energyCost, { money: -moneyCost });
+    const dayEnded = mgr.applyActionEffects(energyCost, { money: -moneyCost });
 
     const result = TrackManager.getInstance().shootClip(trackId, type, state.popularity, state.skills.visual.level);
     
     if (result.success) {
       mgr.addFans(result.fansGained);
+    }
+
+    if (dayEnded) {
+      this.scene.stop();
+      return;
     }
 
     // Replace screen with summary

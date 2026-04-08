@@ -1,3 +1,5 @@
+import type { EquipmentId } from '../data/EquipmentConfig';
+
 export type TimePhase = 'Morning' | 'Day' | 'Evening';
 
 export interface SkillData {
@@ -29,6 +31,7 @@ export interface PlayerState {
   studyReadiness: number;
   examAttemptsLeft: number;
   examsPassed: number;
+  controlFailsStage1: number;
   
   // Skills
   skills: {
@@ -66,6 +69,16 @@ export interface PlayerState {
     musicloudPro: boolean;
   };
   premiumNotifications: string[];
+
+  // Permanent studio equipment inventory
+  ownedEquipment: EquipmentId[];
+
+  // One-time selected feat for upcoming release
+  selectedFeatId: string | null;
+
+  // Day ending state to force-close side panels
+  dayEndPending: boolean;
+  dayEndReason: 'night' | 'energy' | null;
 
   // Weekly economy pressure
   livingCostDebt: number;

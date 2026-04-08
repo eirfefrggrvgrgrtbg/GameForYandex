@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
 import { CutsceneManager } from '../narrative/CutsceneManager';
+import { STAGE1_FINAL_EXAM_DAY } from '../data/SchoolTimeline';
 
 export default class SchoolExamPanel extends Phaser.Scene {
   constructor() {
@@ -15,16 +16,16 @@ export default class SchoolExamPanel extends Phaser.Scene {
 
     const state = GameStateManager.getInstance().getState();
 
-    if (state.studyReadiness <= 0) {
+    if (state.examAttemptsLeft <= 0) {
       this.playSchoolFailCutscene();
       return;
     }
 
-    this.add.text(width / 2, height * 0.15, 'ВЫПУСКНЫЕ ЭКЗАМЕНЫ!', {
+    this.add.text(width / 2, height * 0.15, 'ИТОГОВЫЙ ЭКЗАМЕН!', {
       font: '28px Arial', color: '#ffffff'
     }).setOrigin(0.5);
 
-    let info = `Это решающий момент.\nУ вас осталось ${state.examAttemptsLeft} попыток сдать экзамен.\n\nТекущая готовность: ${state.studyReadiness}%\nНеобходимо: 70%\n`;
+    const info = `День ${Math.max(state.day, STAGE1_FINAL_EXAM_DAY)}. Это решающий момент.\nОсталось попыток: ${state.examAttemptsLeft}.\n\nТекущая готовность: ${state.studyReadiness}%\nНеобходимо: 70%\n`;
 
     this.add.text(width / 2, height * 0.45, info, {
       font: '18px Arial', color: '#fff', align: 'center', wordWrap: { width: width * 0.8 }
@@ -36,40 +37,29 @@ export default class SchoolExamPanel extends Phaser.Scene {
 
     attemptBtn.on('pointerdown', () => {
       const mgr = GameStateManager.getInstance();
-      if (state.studyReadiness >= 70) {
+      const liveState = mgr.getState();
+      if (liveState.studyReadiness >= 70) {
         // Success
-        mgr.applyActionEffects(0, { examsPassed: +1 }); // manually manipulate state
-        if (state.examsPassed + 1 >= 2) { // Passed 2 exams
-          mgr.setStage(2); // graduation + monetization unlock checks
-          this.scene.stop();
-          this.scene.launch('GraduationPanel');
-        } else {
-          // prep for next exam next day
-          state.examAttemptsLeft = 3;
-          state.studyReadiness = 0; // reset readiness for the next exam
-          mgr.save();
-          this.scene.stop();
-          this.scene.launch('HubScene');
-        }
+        liveState.examsPassed += 1;
+        liveState.examAttemptsLeft = 3;
+        mgr.setStage(2); // graduation + monetization unlock checks
+        mgr.save();
+        this.scene.stop();
+        this.scene.launch('GraduationPanel');
       } else {
         // Fail
-        state.examAttemptsLeft -= 1;
+        liveState.examAttemptsLeft -= 1;
         mgr.save();
-        if (state.examAttemptsLeft <= 0 || state.studyReadiness <= 0) {
+        if (liveState.examAttemptsLeft <= 0) {
           this.playSchoolFailCutscene();
         } else {
           // Need to study more today
-          alert('Провал! Осталось попыток: ' + state.examAttemptsLeft);
+          alert('Провал! Осталось попыток: ' + liveState.examAttemptsLeft);
           this.scene.stop();
           this.scene.launch('HubScene'); // give them the day to study
         }
       }
     });
-
-    if (state.examAttemptsLeft <= 0) {
-      // backup trigger
-      this.playSchoolFailCutscene();
-    }
   }
 
   private playSchoolFailCutscene() {

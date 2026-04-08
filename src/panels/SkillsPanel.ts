@@ -26,7 +26,7 @@ const SKILL_INFO: Record<keyof PlayerState['skills'], SkillMeta> = {
     actionLabel: 'Развивать Биты',
     tip: 'Даёт: более мощный инструментал, стабильный рост качества треков.',
     color: 0xffc857,
-    minigame: 'SequenceGame',
+    minigame: 'TimingGame',
     fallbackIcon: '🎹',
   },
   flow: {
@@ -50,12 +50,12 @@ const SKILL_INFO: Record<keyof PlayerState['skills'], SkillMeta> = {
     actionLabel: 'Развивать Визуал',
     tip: 'Даёт: клипы и визуальная подача становятся эффективнее, больше охвата.',
     color: 0xc18cff,
-    minigame: 'SequenceGame',
+    minigame: 'HoldZoneGame',
     fallbackIcon: '📸',
   },
   performance: {
-    title: 'Лайв',
-    actionLabel: 'Развивать Лайв',
+    title: 'Харизма',
+    actionLabel: 'Развивать Харизму',
     tip: 'Даёт: успешнее концерты и туры, выше прибыль и прирост фанатов.',
     color: 0x59f0d5,
     minigame: 'HoldZoneGame',
@@ -86,7 +86,6 @@ const SKILL_ORDER: (keyof PlayerState['skills'])[] = [
   'visual',
   'performance',
   'promotion',
-  'schoolStudy',
 ];
 
 export default class SkillsPanel extends Phaser.Scene {
@@ -117,13 +116,13 @@ export default class SkillsPanel extends Phaser.Scene {
       this.scene.resume('HubScene');
     });
 
-    const visibleSkills = SKILL_ORDER.filter((skillKey) => skillKey !== 'schoolStudy' || state.stage === 1);
+    const visibleSkills = SKILL_ORDER;
     this.cardsContainer = this.add.container(0, 70);
 
-    const cols = width < 640 ? 1 : 2;
+    const cols = width >= 960 ? 3 : width >= 640 ? 2 : 1;
     const gap = 12;
     const cardW = Math.floor((width - gap * (cols + 1)) / cols);
-    const cardH = 128;
+    const cardH = cols === 3 ? 112 : 122;
 
     visibleSkills.forEach((skillKey, index) => {
       const col = index % cols;
@@ -209,7 +208,8 @@ export default class SkillsPanel extends Phaser.Scene {
     }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
     tipBtn.on('pointerover', () => this.showTooltip(tipText));
     tipBtn.on('pointerout', () => this.hideTooltip());
-    tipBtn.on('pointerdown', () => {
+    tipBtn.on('pointerdown', (_pointer: Phaser.Input.Pointer, _localX: number, _localY: number, event: Phaser.Types.Input.EventData) => {
+      event.stopPropagation();
       if (this.tooltip) {
         this.hideTooltip();
         return;
@@ -228,26 +228,20 @@ export default class SkillsPanel extends Phaser.Scene {
     });
     this.cardsContainer.add(xp);
 
-    const isSchool = skillKey === 'schoolStudy';
-    const btnLabel = isSchool ? 'Учёба на Home' : info.actionLabel;
-    const btnColor = isSchool ? '#485072' : '#ffd166';
-    const btnTextColor = isSchool ? '#dfe5ff' : '#0b0b0b';
-    const btn = this.add.text(x + w - 14, y + h - 18, btnLabel, {
-      font: 'bold 12px Arial',
-      color: btnTextColor,
-      backgroundColor: btnColor,
-      padding: { x: 10, y: 6 },
-    }).setOrigin(1, 1).setInteractive({ useHandCursor: true });
+    const trainHint = this.add.text(x + 14, y + h - 17, 'Тап по карточке: тренировка', {
+      font: '11px Arial',
+      color: '#ffd166',
+    }).setOrigin(0, 1);
+    this.cardsContainer.add(trainHint);
 
-    btn.on('pointerdown', () => {
-      if (isSchool) {
-        UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.cameras.main.height - 96, 'УЧЁБА', 'Кнопка «Засесть за Учебу» находится на вкладке Дом.', false);
+    const trainZone = this.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
+    trainZone.on('pointerdown', () => {
+      if (!info.minigame) {
         return;
       }
-      this.launchMinigame(skillKey, info.minigame!, skill.level);
+      this.launchMinigame(skillKey, info.minigame, skill.level);
     });
-
-    this.cardsContainer.add(btn);
+    this.cardsContainer.add(trainZone);
   }
 
   private createSkillIcon(skillKey: keyof PlayerState['skills'], x: number, y: number, size: number): Phaser.GameObjects.GameObject {
@@ -297,20 +291,35 @@ export default class SkillsPanel extends Phaser.Scene {
 
     let dragStartY = 0;
     let scrollStartY = startY;
-    const dragZone = this.add.zone(width / 2, startY + viewportHeight / 2, width, viewportHeight).setInteractive();
-    dragZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+    let dragActive = false;
+
+    const inViewport = (y: number) => y >= startY && y <= startY + viewportHeight;
+    const onPointerDown = (pointer: Phaser.Input.Pointer) => {
+      dragActive = inViewport(pointer.y);
       dragStartY = pointer.y;
       scrollStartY = this.cardsContainer?.y ?? startY;
-    });
-    dragZone.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      if (!pointer.isDown || !this.cardsContainer) {
+    };
+
+    const onPointerMove = (pointer: Phaser.Input.Pointer) => {
+      if (!dragActive || !pointer.isDown || !this.cardsContainer) {
         return;
       }
 
       const dy = pointer.y - dragStartY;
+      if (Math.abs(dy) < 4) {
+        return;
+      }
       const minY = startY - Math.max(0, contentHeight - viewportHeight);
       this.cardsContainer.y = Phaser.Math.Clamp(scrollStartY + dy, minY, startY);
-    });
+    };
+
+    const onPointerUp = () => {
+      dragActive = false;
+    };
+
+    this.input.on('pointerdown', onPointerDown);
+    this.input.on('pointermove', onPointerMove);
+    this.input.on('pointerup', onPointerUp);
 
     this.input.on('wheel', (_pointer: unknown, _gameObjects: unknown, _dx: number, dy: number) => {
       if (!this.cardsContainer) {
@@ -318,6 +327,12 @@ export default class SkillsPanel extends Phaser.Scene {
       }
       const minY = startY - Math.max(0, contentHeight - viewportHeight);
       this.cardsContainer.y = Phaser.Math.Clamp(this.cardsContainer.y - dy * 0.4, minY, startY);
+    });
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.input.off('pointerdown', onPointerDown);
+      this.input.off('pointermove', onPointerMove);
+      this.input.off('pointerup', onPointerUp);
     });
   }
 
@@ -385,25 +400,48 @@ export default class SkillsPanel extends Phaser.Scene {
 
   private startMinigame(skillKey: keyof PlayerState['skills'], gameName: string, level: number, expMultiplier: number) {
     const gsm = GameStateManager.getInstance();
+    
+    // Bug 14 fix: Apply equipment bonuses to mini-game base exp
+    const setupBonuses = gsm.getSetupBonuses();
+    const equipmentBonus = setupBonuses[skillKey as keyof typeof setupBonuses] || 0;
+    const baseExpWithBonus = Math.round((50 + level * 5) * (1 + equipmentBonus / 100));
 
     this.scene.launch(gameName, {
-      config: { targetSkill: skillKey, baseExp: 50 + level * 5, skillLevel: level },
-      onComplete: (exp: number, _grade: string) => {
-        if (expMultiplier > 1) {
-          const bonusExp = exp * (expMultiplier - 1);
-          gsm.addSkillExp(skillKey, bonusExp);
+      config: { targetSkill: skillKey, baseExp: baseExpWithBonus, skillLevel: level },
+      onComplete: (_exp: number, grade: string) => {
+        const gradeIsGood = grade === 'S' || grade === 'A' || grade === 'B';
+        if (gradeIsGood) {
+          const levelsGained = Math.max(1, Math.floor(expMultiplier));
+          gsm.addSkillLevel(skillKey, levelsGained);
+
+          if (levelsGained > 1) {
+            UIFactory.createFeedbackToast(
+              this,
+              this.cameras.main.width / 2,
+              this.cameras.main.height - 92,
+              'РЕКЛАМНЫЙ БУСТ',
+              `x3 обучение: +${levelsGained} уровня за тренировку`,
+              false,
+            );
+          }
+        } else {
           UIFactory.createFeedbackToast(
             this,
             this.cameras.main.width / 2,
             this.cameras.main.height - 92,
-            'РЕКЛАМНЫЙ БУСТ',
-            `x3 обучение: дополнительно +${bonusExp} XP`,
-            false,
+            'СЛАБЫЙ РЕЗУЛЬТАТ',
+            'За оценку C/F уровень не повышен, но энергия потрачена.',
+            true,
           );
         }
 
-        // Deduct energy
-        gsm.applyActionEffects(15, {});
+        // Energy still goes down even on weak score.
+        const dayEnded = gsm.applyActionEffects(15, {});
+        if (dayEnded) {
+          this.scene.stop();
+          return;
+        }
+
         // Refresh this panel
         this.scene.restart();
       }
@@ -424,7 +462,7 @@ export default class SkillsPanel extends Phaser.Scene {
       font: 'bold 18px Arial', color: '#ffd166'
     }).setOrigin(0.5);
 
-    const body = this.add.text(width / 2, height - 106, 'Посмотри рекламу и получи x3 очков навыка за эту тренировку!', {
+    const body = this.add.text(width / 2, height - 106, 'Посмотри рекламу и получи x3 очка навыка за эту тренировку!', {
       font: '13px Arial', color: '#d6d8ef', align: 'center', wordWrap: { width: panelW - 24 }
     }).setOrigin(0.5);
 

@@ -27,7 +27,6 @@ export const ActionsConfig: ActionDef[] = [
     allowedPhases: ['Morning', 'Day', 'Evening'],
     minStage: 1,
     effect: { studyReadiness: +20, stress: +10 },
-    skillExp: { schoolStudy: 20 },
     panel: 'SchoolPanel',
     feedback: 'Ты закрыл половину тестов. Голова гудит от формул.'
   },
@@ -41,7 +40,6 @@ export const ActionsConfig: ActionDef[] = [
     minStage: 1,
     minMoney: 20,
     effect: { studyReadiness: +40, money: -20, stress: +5 },
-    skillExp: { schoolStudy: 35 },
     panel: 'SchoolPanel',
     feedback: 'Минус деньги, зато препод разжевал самую сложную тему.'
   },

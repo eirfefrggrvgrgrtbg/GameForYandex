@@ -5,7 +5,6 @@
  */
 import Phaser from 'phaser';
 import { calcResult, MinigameConfig, GRADE_COLORS } from './MinigameManager';
-import { GameStateManager } from '../core/GameStateManager';
 
 const DURATION = 8000; // 8 seconds
 const TARGET_TAPS = 25;
@@ -138,7 +137,7 @@ export default class TapGame extends Phaser.Scene {
     this.add.text(width / 2, height / 2 - 10, result.grade, {
       font: 'bold 100px Arial', color: gradeColor
     }).setOrigin(0.5);
-    this.add.text(width / 2, height / 2 + 60, `${this.taps} тапов | +${result.expGained} опыта`, {
+    this.add.text(width / 2, height / 2 + 60, `${this.taps} тапов | База: +1 очко навыка`, {
       font: '16px Arial', color: '#ccc'
     }).setOrigin(0.5);
     const cont = this.add.text(width / 2, height / 2 + 110, '[ Продолжить ]', {
@@ -146,7 +145,6 @@ export default class TapGame extends Phaser.Scene {
     }).setOrigin(0.5).setInteractive();
 
     cont.on('pointerdown', () => {
-      GameStateManager.getInstance().addSkillExp(this.config.targetSkill, result.expGained);
       this.scene.stop();
       this.onComplete(result.expGained, result.grade);
     });

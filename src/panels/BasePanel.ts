@@ -15,6 +15,14 @@ export default class BasePanel extends Phaser.Scene {
   }
 
   create() {
+    if (GameStateManager.getInstance().isDayEndPending()) {
+      this.scene.stop();
+      if (!this.scene.isActive('EndOfDayPanel')) {
+        this.scene.launch('EndOfDayPanel');
+      }
+      return;
+    }
+
     const width = this.cameras.main.width;
     const height = this.cameras.main.height;
 
@@ -186,7 +194,7 @@ export default class BasePanel extends Phaser.Scene {
       mixing: 'Сведение',
       visual: 'Визуал',
       promotion: 'Промо',
-      performance: 'Перфоманс',
+      performance: 'Харизма',
       schoolStudy: 'Учёба',
     };
     return skillNames[skillKey];
@@ -210,7 +218,7 @@ export default class BasePanel extends Phaser.Scene {
     }
     
     const gsm = GameStateManager.getInstance();
-    gsm.applyActionEffects(action.energyCost, action.effect);
+    const dayEnded = gsm.applyActionEffects(action.energyCost, action.effect);
     
     if (action.skillExp) {
       for (const [key, xp] of Object.entries(action.skillExp)) {
@@ -225,6 +233,11 @@ export default class BasePanel extends Phaser.Scene {
     let subText = action.feedback || 'Действие выполнено.';
     
     UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.cameras.main.height - 100, toastText, subText);
+
+    if (dayEnded) {
+      this.scene.stop();
+      return;
+    }
     
     this.time.delayedCall(800, () => {
       // Re-render

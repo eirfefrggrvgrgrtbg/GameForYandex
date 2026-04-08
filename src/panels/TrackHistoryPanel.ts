@@ -4,6 +4,7 @@
 import Phaser from 'phaser';
 import { TrackManager } from '../core/TrackManager';
 import type { TrackReleaseResult } from '../data/TrackConfig';
+import { GameStateManager } from '../core/GameStateManager';
 
 const GRADE_COLORS: Record<TrackReleaseResult['grade'], string> = {
   S: '#FFD700', A: '#00FF88', B: '#88CCFF', C: '#FFAA00', F: '#FF4444'
@@ -30,6 +31,7 @@ export default class TrackHistoryPanel extends Phaser.Scene {
     const { width, height } = this.cameras.main;
     const cw = Math.min(width - 16, 600);
     const cx = (width - cw) / 2;
+    const currentDay = GameStateManager.getInstance().getState().day;
     const tm = TrackManager.getInstance();
     const tracks = tm.getAllTracks().slice().reverse(); // newest first
     const best = tm.getBestTrack();
@@ -105,8 +107,9 @@ export default class TrackHistoryPanel extends Phaser.Scene {
         this.add.text(cx + cw - 6, y + 26, `Кач. ${track.quality} | ${STATUS_LABELS[r.status]}`, { font: '12px Arial', color: STATUS_COLORS[r.status] }).setOrigin(1, 0);
         this.add.text(cx + cw - 6, y + 46, `💵 +$${r.revenue} | 👥 +${fmtV(r.fanGain)}`, { font: '11px Arial', color: '#aaffaa' }).setOrigin(1, 0);
       } else {
+        const daysUntilReview = Math.max(0, track.reviewDueDay - currentDay);
         this.add.text(cx + cw - 6, y + 8, `👁 ${fmtV(track.currentViews)}`, { font: '12px Arial', color: '#88CCFF' }).setOrigin(1, 0);
-        this.add.text(cx + cw - 6, y + 26, `ДРОП | ревью на дне ${track.reviewDueDay}`, { font: '12px Arial', color: '#ffcc88' }).setOrigin(1, 0);
+        this.add.text(cx + cw - 6, y + 26, `ДРОП | до ревью ${daysUntilReview} дн.`, { font: '12px Arial', color: '#ffcc88' }).setOrigin(1, 0);
         this.add.text(cx + cw - 6, y + 46, `Критики еще не выставили оценку`, { font: '11px Arial', color: '#9999aa' }).setOrigin(1, 0);
       }
 

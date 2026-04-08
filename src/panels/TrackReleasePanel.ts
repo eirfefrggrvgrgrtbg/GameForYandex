@@ -22,6 +22,7 @@ export default class TrackReleasePanel extends Phaser.Scene {
   create() {
     const { width, height } = this.cameras.main;
     const cw = Math.min(width - 20, 600);
+    const daysUntilReview = Math.max(1, this.reviewDueDay - this.track.day);
     this.add.rectangle(0, 0, width, height, 0x080915).setOrigin(0);
 
     const title = this.add.text(width / 2, 36, 'ФАЗА A • ПЕРВЫЙ ДРОП', {
@@ -49,7 +50,7 @@ export default class TrackReleasePanel extends Phaser.Scene {
     }).setOrigin(0.5);
     this.tweens.add({ targets: baselineValue, scale: { from: 0.92, to: 1.05 }, yoyo: true, duration: 620 });
 
-    this.add.text(width / 2, height / 2 + 20, `Критики проверят релиз на дне ${this.reviewDueDay}`, {
+    this.add.text(width / 2, height / 2 + 20, `До оценки критиков: ${daysUntilReview} дн.`, {
       font: 'bold 16px Arial', color: '#ffcc88', align: 'center'
     }).setOrigin(0.5);
 

@@ -31,6 +31,8 @@ import StageUnlockModal from './panels/StageUnlockModal';
 import RetirementChoiceModal from './panels/RetirementChoiceModal';
 import CareerSummaryPanel from './panels/CareerSummaryPanel';
 import PremiumShopPanel from './panels/PremiumShopPanel';
+import EquipmentShopPanel from './panels/EquipmentShopPanel';
+import FeatPanel from './panels/FeatPanel';
 
 // Scenes
 import EndingScene from './scenes/EndingScene';
@@ -91,6 +93,8 @@ export const GameConfig: Phaser.Types.Core.GameConfig = {
     RetirementChoiceModal,
     CareerSummaryPanel,
     PremiumShopPanel,
+    EquipmentShopPanel,
+    FeatPanel,
     EndingScene,
     TapGame,
     TimingGame,

@@ -5,7 +5,6 @@
  */
 import Phaser from 'phaser';
 import { calcResult, MinigameConfig, GRADE_COLORS } from './MinigameManager';
-import { GameStateManager } from '../core/GameStateManager';
 
 const ROUNDS = 3;
 const BAR_SPEED_BASE = 0.9; // 0 to 1 oscillation speed multiplier
@@ -141,14 +140,13 @@ export default class TimingGame extends Phaser.Scene {
     this.add.text(width / 2, height / 2 - 10, result.grade, {
       font: 'bold 100px Arial', color: GRADE_COLORS[result.grade]
     }).setOrigin(0.5);
-    this.add.text(width / 2, height / 2 + 60, `+${result.expGained} опыта`, { font: '18px Arial', color: '#ccc' }).setOrigin(0.5);
+    this.add.text(width / 2, height / 2 + 60, 'База: +1 очко навыка', { font: '18px Arial', color: '#ccc' }).setOrigin(0.5);
 
     const cont = this.add.text(width / 2, height / 2 + 110, '[ Продолжить ]', {
       font: '18px Arial', color: '#00ff88', backgroundColor: '#002211', padding: { x: 20, y: 10 }
     }).setOrigin(0.5).setInteractive();
 
     cont.on('pointerdown', () => {
-      GameStateManager.getInstance().addSkillExp(this.config.targetSkill, result.expGained);
       this.scene.stop();
       this.onComplete(result.expGained, result.grade);
     });

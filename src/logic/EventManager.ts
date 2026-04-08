@@ -1,7 +1,7 @@
 import { PlayerState } from '../core/PlayerState';
 import { GameEvent, EventsConfig } from '../data/EventsConfig';
 
-const EVENT_TRIGGER_CHANCE = 0.35; // 35% per day
+const EVENT_TRIGGER_CHANCE = 0.175; // 17.5% per day (about 2x fewer events)
 const DEFAULT_COOLDOWN = 20;
 
 export class EventManager {

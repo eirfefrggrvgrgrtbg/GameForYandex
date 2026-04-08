@@ -1,5 +1,10 @@
 import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
+import {
+  isStage1ControlDay,
+  shouldTriggerStage1FinalExam,
+  STAGE1_FINAL_EXAM_DAY,
+} from '../data/SchoolTimeline';
 
 export default class EndOfDayPanel extends Phaser.Scene {
   constructor() {
@@ -7,6 +12,8 @@ export default class EndOfDayPanel extends Phaser.Scene {
   }
 
   create() {
+    this.forceCloseOtherScreens();
+
     const width = this.cameras.main.width;
     const height = this.cameras.main.height;
 
@@ -19,18 +26,31 @@ export default class EndOfDayPanel extends Phaser.Scene {
     }).setOrigin(0.5);
 
     let info = `День ${state.day} завершен.\n\n`;
+    if (state.dayEndReason === 'energy') {
+      info += 'Энергия на нуле. Ты вырубился, все активности остановлены до утра.\n\n';
+    }
     info += `Сон восстанавливает энергию.\nОчки стресса и настроения падают.\nГотовность к учебе: -20\n\n`;
 
-    // Routine School Test Logic (Every 14 days, before Day 150)
-    let testFailed = false;
-    if (state.stage === 1 && state.day % 14 === 0 && state.day < 150) {
+    // Stage 1 school controls on days 10/20/30/40.
+    const isControlDay = state.stage === 1 && isStage1ControlDay(state.day);
+    if (isControlDay) {
+      // Show preview but don't apply yet
       if (state.studyReadiness >= 50) {
-        info += `ШКОЛА: Ты сдал регулярный тест!\nСтресс: -20, Настроение: +10\n`;
-        // We will apply this via isolated state modification
+        info += `ШКОЛА: Контрольная сдана!\nСтресс: -20, Настроение: +10\n`;
       } else {
-        info += `ШКОЛА: Ты ПРОВАЛИЛ тест!\nРодители в ярости.\nСтресс: +30, Настроение: -40\nВаша подготовка сброшена.\n`;
-        testFailed = true;
+        const failCount = state.controlFailsStage1 + 1;
+        info += `ШКОЛА: Ты ПРОВАЛИЛ контрольную!\nРодители в ярости.\nСтресс: +30, Настроение: -40\nВаша подготовка сброшена.\n`;
+        if (failCount >= 2) {
+          info += '⚠ Родители предупреждают: ещё один провал, и они заберут всё.\n';
+        }
+        if (failCount >= 3) {
+          info += '❗ Родители уже забрали все накопления за систематические провалы.\n';
+        }
       }
+    }
+
+    if (state.stage === 1 && shouldTriggerStage1FinalExam(state.day + 1)) {
+      info += `\nИтоговый экзамен открывается на ${STAGE1_FINAL_EXAM_DAY}-й день.`;
     }
 
     this.add.text(width / 2, height * 0.45, info, {
@@ -43,18 +63,30 @@ export default class EndOfDayPanel extends Phaser.Scene {
 
     nextBtn.on('pointerdown', () => {
       // Apply the test results to the state before advancing
-      if (state.stage === 1 && state.day % 14 === 0 && state.day < 150) {
+      // Re-check at the moment of click to ensure accuracy
+      if (isControlDay) {
         const mgr = GameStateManager.getInstance();
+        const liveState = mgr.getState();
+        const testFailed = liveState.studyReadiness < 50; // Check NOW, not at create()
+
         if (testFailed) {
-            mgr.applyActionEffects(0, { stress: +30, mood: -40, studyReadiness: -100 });
+          liveState.controlFailsStage1 += 1;
+          liveState.stress = Math.min(100, liveState.stress + 30);
+          liveState.mood = Math.max(0, liveState.mood - 40);
+          liveState.studyReadiness = 0;
+
+          if (liveState.controlFailsStage1 >= 3) {
+            liveState.money = 0;
+          }
         } else {
-            mgr.applyActionEffects(0, { stress: -20, mood: +10 });
+          liveState.stress = Math.max(0, liveState.stress - 20);
+          liveState.mood = Math.min(100, liveState.mood + 10);
         }
+        mgr.save();
       }
 
-      // Check if tomorrow is day 150+ and we are still stage 1
-      if (state.stage === 1 && state.day + 1 >= 150) {
-        // We do not advance day here normally, we transition to final exam
+      // If day 50 is reached while still in stage 1, go to final exam.
+      if (state.stage === 1 && shouldTriggerStage1FinalExam(state.day + 1)) {
         GameStateManager.getInstance().advanceDay();
         this.scene.stop();
         this.scene.launch('SchoolExamPanel');
@@ -62,6 +94,47 @@ export default class EndOfDayPanel extends Phaser.Scene {
         GameStateManager.getInstance().advanceDay();
         this.scene.stop();
         this.scene.resume('HubScene');
+      }
+    });
+  }
+
+  private forceCloseOtherScreens() {
+    const sceneKeys = [
+      'SchoolPanel',
+      'StudioPanel',
+      'WorkPanel',
+      'PromotionPanel',
+      'ConcertPanel',
+      'ClipPanel',
+      'TourPanel',
+      'SummaryPanel',
+      'EndingsPanel',
+      'SettingsPanel',
+      'SchoolExamPanel',
+      'BadEndingPanel',
+      'GraduationPanel',
+      'SkillsPanel',
+      'TrackBuilderPanel',
+      'TrackReleasePanel',
+      'TrackReviewPanel',
+      'TrackHistoryPanel',
+      'EventModal',
+      'EventHistoryPanel',
+      'StageUnlockModal',
+      'RetirementChoiceModal',
+      'CareerSummaryPanel',
+      'PremiumShopPanel',
+      'EquipmentShopPanel',
+      'FeatPanel',
+      'TapGame',
+      'TimingGame',
+      'HoldZoneGame',
+      'SequenceGame',
+    ];
+
+    sceneKeys.forEach((key) => {
+      if (this.scene.isActive(key) || this.scene.isPaused(key)) {
+        this.scene.stop(key);
       }
     });
   }

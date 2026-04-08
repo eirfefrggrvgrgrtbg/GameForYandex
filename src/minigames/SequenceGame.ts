@@ -5,7 +5,6 @@
  */
 import Phaser from 'phaser';
 import { calcResult, MinigameConfig, GRADE_COLORS } from './MinigameManager';
-import { GameStateManager } from '../core/GameStateManager';
 
 const COLORS = [0xff4444, 0x44ff88, 0x4488ff, 0xffcc00];
 const LABELS = ['🔴', '🟢', '🔵', '🟡'];
@@ -150,14 +149,13 @@ export default class SequenceGame extends Phaser.Scene {
     this.add.text(width / 2, height / 2 - 10, result.grade, {
       font: 'bold 100px Arial', color: GRADE_COLORS[result.grade]
     }).setOrigin(0.5);
-    this.add.text(width / 2, height / 2 + 60, `+${result.expGained} опыта`, { font: '18px Arial', color: '#ccc' }).setOrigin(0.5);
+    this.add.text(width / 2, height / 2 + 60, 'База: +1 очко навыка', { font: '18px Arial', color: '#ccc' }).setOrigin(0.5);
 
     const cont = this.add.text(width / 2, height / 2 + 110, '[ Продолжить ]', {
       font: '18px Arial', color: '#ffcc00', backgroundColor: '#111100', padding: { x: 20, y: 10 }
     }).setOrigin(0.5).setInteractive();
 
     cont.on('pointerdown', () => {
-      GameStateManager.getInstance().addSkillExp(this.config.targetSkill, result.expGained);
       this.scene.stop();
       this.onComplete(result.expGained, result.grade);
     });

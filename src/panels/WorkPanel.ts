@@ -28,6 +28,8 @@ const JOBS: JobDef[] = [
 
 export default class WorkPanel extends BasePanel {
   private cardsContainer!: Phaser.GameObjects.Container;
+  private listStartY = 148;
+  private shiftInProgress = false;
 
   constructor() {
     super('WorkPanel', 'ЧТОБЫ ВЫЖИТЬ');
@@ -48,12 +50,33 @@ export default class WorkPanel extends BasePanel {
       fontFamily: 'Arial', fontSize: '11px', color: state.livingCostDebt > 0 ? '#ff8fab' : '#9ad1ff', align: 'center'
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, 92, 'Можно работать в любое время дня, включая утро.', {
-      fontFamily: 'Arial', fontSize: '11px', color: '#aab7df', align: 'center'
+    const tabsY = 104;
+    this.add.text(width / 2 - 84, tabsY, '🍔 Подработки', {
+      fontFamily: 'Arial',
+      fontSize: '12px',
+      color: '#0b0b0b',
+      backgroundColor: '#ffb26b',
+      fontStyle: 'bold',
+      padding: { x: 12, y: 6 },
     }).setOrigin(0.5);
 
-    this.cardsContainer = this.add.container(0, 106);
-    this.buildJobs(width, height);
+    const shopBtn = this.add.text(width / 2 + 88, tabsY, '🛒 Магазин', {
+      fontFamily: 'Arial',
+      fontSize: '12px',
+      color: '#0b0b0b',
+      backgroundColor: '#ffd166',
+      padding: { x: 12, y: 6 },
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+
+    shopBtn.on('pointerover', () => shopBtn.setBackgroundColor('#ffe08a'));
+    shopBtn.on('pointerout', () => shopBtn.setBackgroundColor('#ffd166'));
+    shopBtn.on('pointerdown', () => {
+      this.scene.stop();
+      this.scene.launch('EquipmentShopPanel', { returnTo: 'WorkPanel' });
+    });
+
+    this.cardsContainer = this.add.container(0, this.listStartY);
+    this.buildJobs(width, height, this.listStartY);
   }
 
   private applyWorkBackground() {
@@ -68,102 +91,300 @@ export default class WorkPanel extends BasePanel {
     this.children.sendToBack(bgImage);
   }
 
-  private buildJobs(width: number, height: number) {
+  private buildJobs(width: number, height: number, startY: number) {
     this.cardsContainer.removeAll(true);
     const state = GameStateManager.getInstance().getState();
     let yOffset = 0;
-    const cardH = 110;
+    const cardH = Phaser.Math.Clamp(Math.round(height * 0.15), 118, 146);
+    const cardGap = 10;
 
     const availableJobs = JOBS.filter(job => state.stage >= job.minStage);
     const cw = Math.min(width - 30, 600);
     const cx = (width - cw) / 2;
 
     availableJobs.forEach(job => {
-      const isLocked = state.energy < job.energy;
-      const statsText = `💰 +$${job.money} | ⚡ -${job.energy} | 😰 +${job.stress} | 😔 -${Math.abs(job.mood)}`;
-
-      const card = UIFactory.createActionCard(
-        this, cx, yOffset, cw, cardH,
-        job.icon, job.name, job.desc, statsText,
-        isLocked,
-        () => this.doJob(job)
-      );
-
-      const bonusTx = this.add.text(60, cardH - 22, job.bonusText || '', {
-        fontFamily: 'Arial', fontSize: '10px', color: '#fb8500', fontStyle: 'italic'
-      });
-      card.add(bonusTx);
+      const tuned = this.getJobOutcome(job, state.stage);
+      const isLocked = state.energy < tuned.energy;
+      const card = this.createJobCard(cx, yOffset, cw, cardH, job, tuned, isLocked, () => this.doJob(job));
 
       this.cardsContainer.add(card);
 
       if (isLocked) {
-        const errorTx = this.add.text(cx + cw - 12, yOffset + cardH - 20, `Нужно ${job.energy}⚡`, {
+        const errorTx = this.add.text(cx + cw - 12, yOffset + cardH - 20, `Нужно ${tuned.energy}⚡`, {
           fontFamily: 'Arial', fontSize: '10px', color: '#ff7a8f'
         }).setOrigin(1, 0.5);
         this.cardsContainer.add(errorTx);
       }
 
-      yOffset += cardH + 10;
+      yOffset += cardH + cardGap;
     });
 
+    const contentHeight = Math.max(0, yOffset - cardGap);
+
     if (availableJobs.length === 0) {
-      this.add.text(width / 2, 186, 'Нет доступных подработок', {
+      this.add.text(width / 2, startY + 80, 'Нет доступных подработок', {
         fontFamily: 'Arial', fontSize: '14px', color: '#777'
       }).setOrigin(0.5);
     }
     
-    const startY = 106;
-    const viewportHeight = height - 188;
+    const viewportHeight = Math.max(140, height - startY - 88);
+    const centeredStartY = contentHeight > 0 && contentHeight < viewportHeight
+      ? startY + Math.round((viewportHeight - contentHeight) / 2)
+      : startY;
+    this.cardsContainer.y = centeredStartY;
 
     const maskRect = this.make.graphics();
     maskRect.fillStyle(0xffffff);
     maskRect.fillRect(0, startY, width, viewportHeight);
     this.cardsContainer.setMask(maskRect.createGeometryMask());
 
-    const dragZone = this.add.zone(width / 2, startY + viewportHeight / 2, width, viewportHeight).setInteractive();
     let dragStartY = 0;
     let cardStartY = 0;
-    
-    dragZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+    let dragActive = false;
+
+    const inViewport = (y: number) => y >= startY && y <= startY + viewportHeight;
+    const onPointerDown = (pointer: Phaser.Input.Pointer) => {
+      dragActive = inViewport(pointer.y);
       dragStartY = pointer.y;
       cardStartY = this.cardsContainer.y;
-    });
+    };
 
-    dragZone.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      if (!pointer.isDown) return;
+    const onPointerMove = (pointer: Phaser.Input.Pointer) => {
+      if (!dragActive || !pointer.isDown) return;
       const dy = pointer.y - dragStartY;
+      if (Math.abs(dy) < 4) {
+        return;
+      }
       let newY = cardStartY + dy;
       
-      if (newY > 106) newY = 106;
-      const minY = 106 - Math.max(0, yOffset - viewportHeight);
+      if (newY > centeredStartY) newY = centeredStartY;
+      const minY = centeredStartY - Math.max(0, contentHeight - viewportHeight);
       if (newY < minY) newY = minY; 
       
       this.cardsContainer.y = newY;
-    });
+    };
+
+    const onPointerUp = () => {
+      dragActive = false;
+    };
+
+    this.input.on('pointerdown', onPointerDown);
+    this.input.on('pointermove', onPointerMove);
+    this.input.on('pointerup', onPointerUp);
 
     this.input.on('wheel', (_pointer: unknown, _go: unknown, _dx: number, dy: number) => {
-      const minY = 106 - Math.max(0, yOffset - viewportHeight);
-      this.cardsContainer.y = Phaser.Math.Clamp(this.cardsContainer.y - dy * 0.35, minY, 106);
+      const minY = centeredStartY - Math.max(0, contentHeight - viewportHeight);
+      this.cardsContainer.y = Phaser.Math.Clamp(this.cardsContainer.y - dy * 0.35, minY, centeredStartY);
+    });
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.input.off('pointerdown', onPointerDown);
+      this.input.off('pointermove', onPointerMove);
+      this.input.off('pointerup', onPointerUp);
     });
   }
 
+  private createJobCard(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    job: JobDef,
+    tuned: { money: number; energy: number; stress: number; mood: number },
+    isLocked: boolean,
+    onClick: () => void,
+  ): Phaser.GameObjects.Container {
+    const container = this.add.container(x, y);
+    const bg = this.add.graphics();
+
+    const renderCard = (hovered: boolean) => {
+      bg.clear();
+      const fill = isLocked ? 0x12131d : hovered ? 0x231d33 : 0x1a1525;
+      const alpha = isLocked ? 0.62 : 0.95;
+      const stroke = isLocked ? 0x4c4658 : hovered ? 0xe0aaff : 0x9d4edd;
+      const strokeAlpha = isLocked ? 0.45 : hovered ? 0.95 : 0.5;
+      bg.fillStyle(fill, alpha);
+      bg.fillRoundedRect(0, 0, w, h, 12);
+      bg.lineStyle(1.5, stroke, strokeAlpha);
+      bg.strokeRoundedRect(0, 0, w, h, 12);
+    };
+
+    renderCard(false);
+
+    const icon = this.add.text(28, h / 2, job.icon, {
+      fontSize: `${Phaser.Math.Clamp(Math.round(h * 0.31), 28, 40)}px`
+    }).setOrigin(0.5);
+
+    const title = this.add.text(62, 14, job.name, {
+      fontFamily: 'Arial',
+      fontSize: `${Phaser.Math.Clamp(Math.round(h * 0.18), 17, 23)}px`,
+      color: isLocked ? '#9f9ab5' : '#ffffff',
+      fontStyle: 'bold',
+    });
+
+    const desc = this.add.text(62, 44, job.desc, {
+      fontFamily: 'Arial',
+      fontSize: `${Phaser.Math.Clamp(Math.round(h * 0.12), 12, 15)}px`,
+      color: isLocked ? '#8a85a2' : '#b9b6cf',
+      wordWrap: { width: w - 74 },
+    });
+
+    const moodToken = tuned.mood > 0 ? `+${tuned.mood}` : `${tuned.mood}`;
+    const stats = this.add.text(62, h - 14, `+$${tuned.money} • -${tuned.energy}⚡ • +${tuned.stress}😰 • ${moodToken}🙂`, {
+      fontFamily: 'Arial',
+      fontSize: `${Phaser.Math.Clamp(Math.round(h * 0.12), 12, 15)}px`,
+      color: isLocked ? '#8f88a0' : '#9fffc0',
+      fontStyle: 'bold',
+    }).setOrigin(0, 1);
+
+    container.add([bg, icon, title, desc, stats]);
+
+    if (!isLocked) {
+      const zone = this.add.zone(0, 0, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
+      zone.on('pointerover', () => renderCard(true));
+      zone.on('pointerout', () => renderCard(false));
+      zone.on('pointerdown', onClick);
+      container.add(zone);
+    }
+
+    return container;
+  }
+
+  private getJobOutcome(job: JobDef, stage: number): { money: number; energy: number; stress: number; mood: number } {
+    const stageDelta = Math.max(0, stage - 1);
+    const money = Math.round(job.money * (1 + stageDelta * 0.28));
+    const energy = Math.max(10, job.energy - stageDelta * 2);
+    const stress = Math.max(2, Math.round(job.stress - stageDelta * 1.4));
+    const mood = job.mood < 0
+      ? Math.round(job.mood * Math.max(0.65, 1 - stageDelta * 0.07))
+      : job.mood;
+
+    return { money, energy, stress, mood };
+  }
+
   private doJob(job: JobDef) {
+    if (this.shiftInProgress) {
+      return;
+    }
+
     const mgr = GameStateManager.getInstance();
-    mgr.applyActionEffects(job.energy, {
-      money: job.money,
-      mood: job.mood,
-      stress: job.stress
-    });
+    const state = mgr.getState();
+    const tuned = this.getJobOutcome(job, state.stage);
 
-    mgr.logEvent(`Отработал смену: ${job.name} (+$${job.money})`);
+    if (state.energy < tuned.energy) {
+      UIFactory.createFeedbackToast(
+        this,
+        this.cameras.main.width / 2,
+        this.cameras.main.height - 95,
+        'СМЕНА НЕДОСТУПНА',
+        `Нужно ${tuned.energy}⚡, сейчас только ${state.energy}⚡.`,
+        true,
+      );
+      return;
+    }
 
-    const titleText = `Заработано $${job.money}`;
-    const subText = job.feedback || 'День прошел тяжело.';
-    UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.cameras.main.height - 100, titleText, subText);
-    
-    this.time.delayedCall(1200, () => {
-      this.scene.stop();
-      this.scene.resume('HubScene');
+    // Set flag immediately to prevent double-click
+    this.shiftInProgress = true;
+
+    this.playShiftSequence(job, tuned, () => {
+      const dayEnded = mgr.applyActionEffects(tuned.energy, {
+        money: tuned.money,
+        mood: tuned.mood,
+        stress: tuned.stress
+      });
+
+      mgr.logEvent(`Отработал смену: ${job.name} (+$${tuned.money})`);
+
+      const report = this.buildShiftReport(tuned);
+      UIFactory.createFeedbackToast(
+        this,
+        this.cameras.main.width / 2,
+        this.cameras.main.height - 100,
+        `Смена закрыта: +$${tuned.money}`,
+        report,
+      );
+
+      this.time.delayedCall(1250, () => {
+        this.shiftInProgress = false;
+        if (dayEnded) {
+          this.scene.stop();
+          return;
+        }
+        this.scene.stop();
+        this.scene.resume('HubScene');
+      });
     });
+  }
+
+  private playShiftSequence(
+    job: JobDef,
+    tuned: { money: number; energy: number; stress: number; mood: number },
+    onComplete: () => void,
+  ) {
+    const width = this.cameras.main.width;
+    const height = this.cameras.main.height;
+    const shiftHours = this.getShiftHours(tuned.energy);
+
+    const overlay = this.add.rectangle(0, 0, width, height, 0x04050d, 0.66)
+      .setOrigin(0)
+      .setDepth(60)
+      .setInteractive();
+
+    const panel = this.add.rectangle(width / 2, height / 2, Math.min(width - 24, 420), 132, 0x121529, 0.98)
+      .setStrokeStyle(1.5, 0x6f7dc9, 0.85)
+      .setDepth(61);
+
+    const title = this.add.text(width / 2, height / 2 - 36, `${job.icon} ${job.name}`, {
+      fontFamily: 'Arial', fontSize: '16px', color: '#ffffff', fontStyle: 'bold'
+    }).setOrigin(0.5).setDepth(62);
+
+    const status = this.add.text(width / 2, height / 2 - 8, `Смена ~${shiftHours}ч началась...`, {
+      fontFamily: 'Arial', fontSize: '12px', color: '#9ad1ff', align: 'center'
+    }).setOrigin(0.5).setDepth(62);
+
+    const progressBg = this.add.rectangle(width / 2, height / 2 + 20, 220, 12, 0x26304d, 0.95)
+      .setOrigin(0.5)
+      .setDepth(62);
+    const progressFill = this.add.rectangle(width / 2 - 110, height / 2 + 20, 8, 12, 0x7de2d1, 1)
+      .setOrigin(0, 0.5)
+      .setDepth(63);
+
+    const cleanup = () => {
+      overlay.destroy();
+      panel.destroy();
+      title.destroy();
+      status.destroy();
+      progressBg.destroy();
+      progressFill.destroy();
+    };
+
+    this.tweens.add({
+      targets: progressFill,
+      width: 220,
+      duration: 950,
+      ease: 'Sine.InOut',
+      onUpdate: () => {
+        const p = Phaser.Math.Clamp(progressFill.width / 220, 0, 1);
+        if (p > 0.38 && p < 0.72) {
+          status.setText('Пик нагрузки... держишь темп.');
+        } else if (p >= 0.72) {
+          status.setText('Смена завершается, касса закрывается...');
+        }
+      },
+      onComplete: () => {
+        cleanup();
+        onComplete();
+      },
+    });
+  }
+
+  private getShiftHours(energyCost: number): number {
+    return Phaser.Math.Clamp(Math.round(energyCost / 4), 4, 12);
+  }
+
+  private buildShiftReport(tuned: { money: number; energy: number; stress: number; mood: number }): string {
+    const strain = tuned.stress >= 16 ? 'Сильно вымотался.' : tuned.stress >= 10 ? 'Нагрузка ощутимая.' : 'Смена прошла ровно.';
+    const emotion = tuned.mood <= -16 ? 'Настроение просело.' : tuned.mood <= -10 ? 'Эмоционально тяжеловато.' : 'Настроение под контролем.';
+    return `${strain} ${emotion} Итог: +$${tuned.money}, -${tuned.energy}⚡.`;
   }
 }

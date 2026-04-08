@@ -5,6 +5,24 @@ import { UIFactory } from '../ui/UIFactory';
 export default class TrackReviewPanel extends Phaser.Scene {
   private trackId = '';
 
+  private getHarshCriticText(criticScore: number): string {
+    const percent = (criticScore / 50) * 100;
+
+    if (percent < 20) {
+      return 'Звучит как запись на тапок. Тебе лучше вернуться к домашке.';
+    }
+    if (percent < 40) {
+      return 'Биты мимо, флоу деревянный. Но амбиции есть.';
+    }
+    if (percent < 60) {
+      return 'Слушать можно, но забудется через минуту. Средняк.';
+    }
+    if (percent < 80) {
+      return 'А вот это уже уровень. Местами качает очень сильно.';
+    }
+    return 'Бэнгер. Идеальное сведение и сумасшедшая харизма.';
+  }
+
   constructor() {
     super('TrackReviewPanel');
   }
@@ -35,6 +53,7 @@ export default class TrackReviewPanel extends Phaser.Scene {
     }
 
     const result = track.result;
+    const harshReview = this.getHarshCriticText(result.criticScore);
     const statusLabels: Record<'flop' | 'norm' | 'hit', string> = {
       flop: 'ПРОВАЛ',
       norm: 'НОРМА',
@@ -107,12 +126,16 @@ export default class TrackReviewPanel extends Phaser.Scene {
       font: '13px Arial', color: '#cbe0ff', align: 'center'
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, 456, `"${result.summary}"`, {
-      font: 'italic 12px Arial', color: '#a9acc5', align: 'center', wordWrap: { width: cw - 30 }
+    this.add.text(width / 2, 456, `"${harshReview}"`, {
+      font: 'italic 12px Arial', color: '#e7b7ff', align: 'center', wordWrap: { width: cw - 30 }
+    }).setOrigin(0.5);
+
+    this.add.text(width / 2, 478, `Сводка: ${result.summary}`, {
+      font: '11px Arial', color: '#9ea5cc', align: 'center', wordWrap: { width: cw - 32 }
     }).setOrigin(0.5);
 
     if (!track.adBoosted) {
-      const adBtn = this.add.text(width / 2, 490, 'Продвинуть трек (реклама) [СМОТРЕТЬ РЕКЛАМУ]', {
+      const adBtn = this.add.text(width / 2, 510, 'Продвинуть трек (реклама) [СМОТРЕТЬ РЕКЛАМУ]', {
         font: 'bold 13px Arial',
         color: '#0b0b0b',
         backgroundColor: '#ffd166',
@@ -135,7 +158,7 @@ export default class TrackReviewPanel extends Phaser.Scene {
         }
       });
     } else {
-      this.add.text(width / 2, 490, 'Рекламный буст уже активен (+20%)', {
+      this.add.text(width / 2, 510, 'Рекламный буст уже активен (+20%)', {
         font: '12px Arial', color: '#9fe2b4'
       }).setOrigin(0.5);
     }
