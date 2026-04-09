@@ -56,17 +56,17 @@ export default class CareerSummaryPanel extends Phaser.Scene {
         font: '13px monospace',
         color: '#cccccc'
       });
-      currentY += 22;
+      currentY += 18;
     });
 
-    currentY += 10;
+    currentY += 5;
 
     // Score Breakdown Section
     this.add.text(width / 2, currentY, '═══ ОЧКИ ═══', {
       font: 'bold 16px Arial',
       color: '#ffffff'
     }).setOrigin(0.5);
-    currentY += 30;
+    currentY += 20;
 
     const scoreLines = [
       { label: 'Этапы', value: this.score.stagePoints, color: '#88ff88' },
@@ -102,14 +102,14 @@ export default class CareerSummaryPanel extends Phaser.Scene {
         font: 'bold 14px Arial',
         color: '#ff8888'
       }).setOrigin(0.5);
-      currentY += 25;
+      currentY += 20;
 
       if (this.score.schoolPenalty > 0) {
         this.add.text(20, currentY, 'Провал школы:', { font: '13px Arial', color: '#aaaaaa' });
         this.add.text(width - 20, currentY, `-${this.score.schoolPenalty}`, {
           font: 'bold 13px Arial', color: '#ff4444'
         }).setOrigin(1, 0);
-        currentY += 22;
+        currentY += 18;
       }
 
       if (this.score.burnoutPenalty > 0) {
@@ -117,14 +117,14 @@ export default class CareerSummaryPanel extends Phaser.Scene {
         this.add.text(width - 20, currentY, `-${this.score.burnoutPenalty}`, {
           font: 'bold 13px Arial', color: '#ff4444'
         }).setOrigin(1, 0);
-        currentY += 22;
+        currentY += 18;
       }
     }
 
-    currentY += 15;
+    currentY += 10;
 
     // Total Score
-    this.add.rectangle(0, currentY - 5, width, 50, 0x333344, 1).setOrigin(0);
+    this.add.rectangle(0, currentY - 5, width, 40, 0x333344, 1).setOrigin(0);
     this.add.text(20, currentY + 7, 'ИТОГО:', {
       font: 'bold 18px Arial',
       color: '#ffffff'
@@ -134,7 +134,7 @@ export default class CareerSummaryPanel extends Phaser.Scene {
       color: '#ffcc00'
     }).setOrigin(1, 0);
 
-    currentY += 50;
+    currentY += 40;
 
     // Rank
     this.add.text(width / 2, currentY + 10, this.score.rank, {
@@ -145,7 +145,7 @@ export default class CareerSummaryPanel extends Phaser.Scene {
     }).setOrigin(0.5);
 
     // Buttons at bottom
-    const btnY = height - 80;
+    const btnY = height - 50;
     
     const mainMenuBtn = this.add.text(width / 2 - 90, btnY, 'ГЛАВНОЕ МЕНЮ', {
       font: 'bold 16px Arial',
@@ -175,7 +175,7 @@ export default class CareerSummaryPanel extends Phaser.Scene {
     });
 
     // Encouragement message
-    this.add.text(width / 2, height - 35, 'Можешь добиться лучшего результата!', {
+    this.add.text(width / 2, height - 15, 'Можешь добиться лучшего результата!', {
       font: '14px Arial',
       color: '#88ffaa'
     }).setOrigin(0.5);

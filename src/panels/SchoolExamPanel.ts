@@ -54,9 +54,8 @@ export default class SchoolExamPanel extends Phaser.Scene {
           this.playSchoolFailCutscene();
         } else {
           // Need to study more today
-          alert('Провал! Осталось попыток: ' + liveState.examAttemptsLeft);
           this.scene.stop();
-          this.scene.launch('HubScene'); // give them the day to study
+          this.scene.launch('HubScene', { toast: { title: 'Провал!', message: 'Осталось попыток: ' + liveState.examAttemptsLeft } }); // give them the day to study
         }
       }
     });

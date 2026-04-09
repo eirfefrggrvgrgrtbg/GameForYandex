@@ -38,7 +38,7 @@ export default class StageUnlockModal extends Phaser.Scene {
     }).setOrigin(0.5);
 
     // Description
-    this.add.text(width / 2, 190, this.stageInfo.description, {
+    this.add.text(width / 2, 190, this.stageInfo.storyGoal + '\n' + this.stageInfo.pressure, {
       font: '15px Arial',
       color: '#cccccc',
       align: 'center',

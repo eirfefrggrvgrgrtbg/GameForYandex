@@ -49,21 +49,21 @@ export default class MainMenuScene extends Phaser.Scene {
       this.createGlassButton(width / 2, startY + spacing, buttonWidth, buttonHeight, 'НАЧАТЬ ЗАНОВО', 0xffffff, false, () => {
         localStorage.removeItem('musicloud_player_save');
         GameStateManager.getInstance().resetForNewGame();
-        this.requestPlayerNameAndStart();
+        this.showNameInputOverlay();
       });
-      this.createGlassButton(width / 2, startY + spacing * 2, buttonWidth, buttonHeight, 'НАСТРОЙКИ', 0xffffff, false, () => {
-        console.log('Settings clicked');
+      this.createGlassButton(width / 2, startY + spacing * 2, buttonWidth, buttonHeight, 'СУПЕР ПРЕДЛОЖЕНИЕ', 0xffd700, false, () => {
+        this.showDonateOverlay();
       });
     } else {
       this.createGlassButton(width / 2, startY, buttonWidth, buttonHeight, 'НАЧАТЬ КАРЬЕРУ', 0x9d4edd, true, () => {
         GameStateManager.getInstance().resetForNewGame();
-        this.requestPlayerNameAndStart();
+        this.showNameInputOverlay();
       });
       this.createGlassButton(width / 2, startY + spacing, buttonWidth, buttonHeight, 'КАК ИГРАТЬ', 0xffffff, false, () => {
         console.log('How to play clicked');
       });
-      this.createGlassButton(width / 2, startY + spacing * 2, buttonWidth, buttonHeight, 'НАСТРОЙКИ', 0xffffff, false, () => {
-        console.log('Settings clicked');
+      this.createGlassButton(width / 2, startY + spacing * 2, buttonWidth, buttonHeight, 'СУПЕР ПРЕДЛОЖЕНИЕ', 0xffd700, false, () => {
+        this.showDonateOverlay();
       });
     }
 
@@ -76,17 +76,137 @@ export default class MainMenuScene extends Phaser.Scene {
     }).setOrigin(0.5);
   }
 
-  private requestPlayerNameAndStart() {
-    const gsm = GameStateManager.getInstance();
-    const initial = gsm.getPlayerName();
-    const entered = window.prompt('Как тебя зовут?', initial);
-    if (entered === null) {
-      return;
-    }
+  private showDonateOverlay() {
+    const { width, height } = this.cameras.main;
+    this.add.rectangle(0, 0, width, height, 0x000000, 0.85).setOrigin(0).setInteractive();
+    
+    const panelW = Math.min(width - 40, 500);
+    const panelH = 340;
+    this.add.rectangle(width / 2, height / 2, panelW, panelH, 0x1f1f33).setStrokeStyle(2, 0xffd700);
 
-    const normalized = entered.trim().slice(0, 20) || 'Игрок';
-    gsm.setPlayerName(normalized);
-    CutsceneManager.playFromMenu(this, CutsceneManager.intro('HubScene', normalized));
+    this.add.text(width / 2, height / 2 - 120, 'ПРЕМИУМ ПАК', {
+      font: 'bold 28px Arial', color: '#ffd700'
+    }).setOrigin(0.5);
+
+    this.add.text(width / 2, height / 2 - 20, '+5,000,000 Валюты\nБЕСКОНЕЧНАЯ ЭНЕРГИЯ\nНАВЫКИ НА МАКСИМУМ\n\nСтоимость: 5000 руб.', {
+      font: '20px Arial', color: '#ffffff', align: 'center', lineSpacing: 10
+    }).setOrigin(0.5);
+
+    const closeBtn = this.add.text(width / 2 + panelW / 2 - 30, height / 2 - panelH / 2 + 30, 'X', {
+      font: 'bold 24px Arial', color: '#a39bc5'
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    
+    closeBtn.on('pointerdown', () => {
+      this.scene.restart();
+    });
+
+    this.createGlassButton(width / 2, height / 2 + 100, 240, 50, 'ОПЛАТИТЬ', 0xffd700, true, () => {
+      GameStateManager.getInstance().applyPremiumDonation();
+      this.scene.restart(); // easy clean up and state reload
+    });
+  }
+
+  private showNameInputOverlay() {
+    const { width, height } = this.cameras.main;
+    const gsm = GameStateManager.getInstance();
+    
+    // Overlay
+    this.add.rectangle(0, 0, width, height, 0x000000, 0.85).setOrigin(0).setInteractive();
+    
+    const panelW = Math.min(width - 40, 400);
+    const panelH = 220;
+    this.add.rectangle(width / 2, height / 2, panelW, panelH, 0x1f1f33).setStrokeStyle(2, 0x4a4a6a);
+    
+    this.add.text(width / 2, height / 2 - 70, 'ВВЕДИ СВОЙ НИК:', {
+      font: 'bold 20px Arial', color: '#ffffff'
+    }).setOrigin(0.5);
+
+    let currentName = gsm.getPlayerName();
+    if (currentName === 'Игрок') currentName = '';
+
+    const nameDisplayW = panelW - 60;
+    const nameBg = this.add.rectangle(width / 2, height / 2 - 20, nameDisplayW, 50, 0x0a0a1a).setStrokeStyle(1, 0x9d4edd).setInteractive({ useHandCursor: true });
+    
+    const nameText = this.add.text(width / 2, height / 2 - 20, currentName || 'ввести имя...', {
+      font: '22px Arial', color: currentName ? '#ffffff' : '#555566'
+    }).setOrigin(0.5);
+
+    // Blinking cursor
+    const cursor = this.add.text(nameText.x + nameText.width / 2 + 2, height / 2 - 20, '_', {
+      font: '22px Arial', color: '#9d4edd'
+    }).setOrigin(0, 0.5).setAlpha(1);
+
+    this.tweens.add({
+      targets: cursor,
+      alpha: 0,
+      duration: 500,
+      yoyo: true,
+      repeat: -1
+    });
+
+    const updateCursor = () => {
+      cursor.x = nameText.x + nameText.width / 2 + 2;
+      if (!currentName) {
+        cursor.x = width / 2;
+      }
+    };
+    updateCursor();
+
+    const inputStyle = 'position: absolute; opacity: 0; pointer-events: none; z-index: -1;';
+    const htmlInput = document.createElement('input');
+    htmlInput.type = 'text';
+    htmlInput.maxLength = 15;
+    htmlInput.value = currentName;
+    htmlInput.setAttribute('style', inputStyle);
+    document.body.appendChild(htmlInput);
+
+    const checkFocus = () => {
+      if (document.activeElement === htmlInput) return;
+      htmlInput.focus();
+    };
+
+    nameBg.on('pointerdown', () => checkFocus());
+
+    const updateTextFromInput = () => {
+      currentName = htmlInput.value;
+      if (currentName) {
+        nameText.setText(currentName).setColor('#ffffff');
+      } else {
+        nameText.setText('ввести имя...').setColor('#555566');
+      }
+      updateCursor();
+    };
+
+    htmlInput.addEventListener('input', updateTextFromInput);
+    
+    const keyEvent = (e: KeyboardEvent) => {
+      if (document.activeElement !== htmlInput) {
+         if (e.key === 'Backspace') {
+           currentName = currentName.slice(0, -1);
+           htmlInput.value = currentName;
+           updateTextFromInput();
+         } else if (e.key.length === 1) {
+           if (currentName.length < 15) {
+             currentName += e.key;
+             htmlInput.value = currentName;
+             updateTextFromInput();
+           }
+         }
+      }
+    };
+    this.input.keyboard?.on('keydown', keyEvent);
+
+    this.createGlassButton(width / 2, height / 2 + 60, 240, 45, 'ПОДТВЕРДИТЬ', 0x9d4edd, true, () => {
+      const finalName = currentName.trim() || 'Игрок';
+      gsm.setPlayerName(finalName);
+      
+      this.input.keyboard?.off('keydown', keyEvent);
+      htmlInput.remove();
+      
+      CutsceneManager.playFromMenu(this, CutsceneManager.intro('HubScene', finalName));
+    });
+    
+    setTimeout(() => htmlInput.focus(), 100);
   }
 
   private handleResize() {

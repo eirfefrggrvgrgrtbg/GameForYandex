@@ -75,26 +75,26 @@ const WEST_MODIFIERS = [
 function buildRegionArtists(region: FeatRegion, aliases: readonly string[], modifiers: readonly string[]): FeatArtist[] {
   const artists: FeatArtist[] = [];
 
-  aliases.forEach((alias, aIdx) => {
-    modifiers.forEach((modifier, mIdx) => {
-      const index = aIdx * modifiers.length + mIdx;
-      const tier = Math.floor(index / 50); // 0..2
-      const id = `${region}_${String(index + 1).padStart(3, '0')}`;
-      const feeBase = region === 'ru' ? 70 : 95;
-      const fee = feeBase + tier * 55 + (index % 8) * 6; 
-      const qualityBonus = 2 + tier + (mIdx % 3);
-      const promoBonus = 3 + tier + (aIdx % 2);
-      const fanBoost = 14 + tier * 10 + (index % 6) * 2;
+  aliases.forEach((alias, index) => {
+    const modifier = modifiers[index % modifiers.length];
+    const tier = Math.floor(index / 5); // 0..2 levels of popularity
+    const id = `${region}_${String(index + 1).padStart(3, '0')}`;
+    
+    // Keep original economy logic but scale by local index
+    const feeBase = region === 'ru' ? 70 : 95;
+    const fee = feeBase + tier * 55 + (index % 8) * 6;
+    const qualityBonus = 2 + tier + (index % 3);
+    const promoBonus = 3 + tier + (index % 2);
+    const fanBoost = 14 + tier * 10 + (index % 6) * 2;
 
-      artists.push({
-        id,
-        name: `${alias} x ${modifier}`,
-        region,
-        fee,
-        qualityBonus,
-        promoBonus,
-        fanBoost,
-      });
+    artists.push({
+      id,
+      name: `${alias} x ${modifier}`,
+      region,
+      fee,
+      qualityBonus,
+      promoBonus,
+      fanBoost,
     });
   });
 

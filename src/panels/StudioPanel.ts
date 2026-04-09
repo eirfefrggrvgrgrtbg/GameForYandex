@@ -2,8 +2,9 @@ import BasePanel from './BasePanel';
 import { UIFactory } from '../ui/UIFactory';
 import { GameStateManager } from '../core/GameStateManager';
 import { TrackManager } from '../core/TrackManager';
-import type { SetupSkillKey } from '../data/EquipmentConfig';
+// import type { SetupSkillKey } from '../data/EquipmentConfig';
 
+/*
 const SETUP_SKILL_LABELS: Record<SetupSkillKey, string> = {
   text: 'Текст',
   beatmaking: 'Биты',
@@ -13,6 +14,7 @@ const SETUP_SKILL_LABELS: Record<SetupSkillKey, string> = {
   visual: 'Визуал',
   performance: 'Харизма',
 };
+*/
 
 export default class StudioPanel extends BasePanel {
   constructor() {
@@ -21,6 +23,7 @@ export default class StudioPanel extends BasePanel {
     this.actionStartY = 280;
   }
 
+  /*
   private getReadinessScore(): number {
     const gsm = GameStateManager.getInstance();
     const state = gsm.getState();
@@ -51,13 +54,14 @@ export default class StudioPanel extends BasePanel {
     if (hasFeat) return 'Вайб: фит может вытянуть сырую идею';
     return 'Вайб: черновой скетч, нужен апгрейд';
   }
+  */
 
   create() {
     super.create();
     this.applyMusicBackground();
 
     const width = this.cameras.main.width;
-    const height = this.cameras.main.height;
+    // const height = this.cameras.main.height; // unused
     const gsm = GameStateManager.getInstance();
     const state = gsm.getState();
     const debt = gsm.getCreativeDebtSnapshot();
@@ -68,8 +72,8 @@ export default class StudioPanel extends BasePanel {
     // Get track info
     const trackManager = TrackManager.getInstance();
     const bestTrack = trackManager.getBestTrack();
-    const allTracks = trackManager.getAllTracks();
-    const latestTrack = allTracks.length > 0 ? allTracks[allTracks.length - 1] : null;
+    // const allTracks = trackManager.getAllTracks();
+    // const latestTrack = allTracks.length > 0 ? allTracks[allTracks.length - 1] : null; // unused
 
     // ===== HEADER SECTION =====
     // Energy (left) - BIGGER
@@ -312,6 +316,7 @@ export default class StudioPanel extends BasePanel {
     return views.toString();
   }
 
+  /*
   private formatSetupSummary(bonuses: Record<SetupSkillKey, number>): string {
     const parts = Object.entries(bonuses)
       .filter(([, value]) => value > 0)
@@ -319,4 +324,5 @@ export default class StudioPanel extends BasePanel {
 
     return parts.slice(0, 3).join(' • ');
   }
+  */
 }

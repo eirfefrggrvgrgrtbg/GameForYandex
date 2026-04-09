@@ -122,7 +122,15 @@ export default class PremiumShopPanel extends Phaser.Scene {
         btn.setInteractive({ useHandCursor: true });
         btn.on('pointerover', () => btn.setBackgroundColor('#5a189a'));
         btn.on('pointerout', () => btn.setBackgroundColor('#3a0ca3'));
-        btn.on('pointerdown', () => {
+
+        let pointerDownY = 0;
+        btn.on('pointerdown', (p: Phaser.Input.Pointer) => {
+          pointerDownY = p.y;
+        });
+
+        btn.on('pointerup', (p: Phaser.Input.Pointer) => {
+          if (Math.abs(p.y - pointerDownY) > 8) return; // it was a drag
+
           const result = gsm.purchasePremiumUpgrade(item.key, item.price);
           UIFactory.createFeedbackToast(
             this,
@@ -147,22 +155,31 @@ export default class PremiumShopPanel extends Phaser.Scene {
     maskRect.fillRect(0, listTop, width, viewportHeight);
     list.setMask(maskRect.createGeometryMask());
 
-    const dragZone = this.add.zone(width / 2, listTop + viewportHeight / 2, width, viewportHeight).setInteractive();
     let dragStartY = 0;
     let listStartY = listTop;
+    let dragActive = false;
 
-    dragZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      dragStartY = pointer.y;
-      listStartY = list.y;
+    const inViewport = (py: number) => py >= listTop && py <= listTop + viewportHeight;
+
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (inViewport(pointer.y)) {
+        dragActive = true;
+        dragStartY = pointer.y;
+        listStartY = list.y;
+      }
     });
 
-    dragZone.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      if (!pointer.isDown) {
+    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (!pointer.isDown || !dragActive) {
         return;
       }
       const dy = pointer.y - dragStartY;
       const minY = listTop - Math.max(0, y - viewportHeight);
       list.y = Phaser.Math.Clamp(listStartY + dy, minY, listTop);
+    });
+
+    this.input.on('pointerup', () => {
+      dragActive = false;
     });
 
     this.input.on('wheel', (_pointer: unknown, _go: unknown, _dx: number, dy: number) => {

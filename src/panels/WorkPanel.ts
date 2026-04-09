@@ -23,7 +23,12 @@ const JOBS: JobDef[] = [
   { id: 'job_manager_assistant', name: 'Офисный ассистент', desc: 'Таблицы, дедлайны, кофе. Денег больше, чем вдохновения.', icon: '🏢', minStage: 2, energy: 24, money: 52, stress: 18, mood: -10, bonusText: 'Надёжный способ закрыть ренту', feedback: 'Отсидел весь день в офисе. Креатива ноль, бюджет плюс.' },
   { id: 'job_mix_track', name: 'Сведение ноунеймам', desc: 'Чужие кривые дорожки, но оплата ощутимая.', icon: '🎛️', minStage: 2, energy: 27, money: 68, stress: 10, mood: -6, bonusText: 'Кэш + опыт ремесла', feedback: 'Уши устали, но кошелек стал заметно толще.' },
   { id: 'job_ghostwriter', name: 'Гост-райтинг', desc: 'Пишешь хиты не себе. Деньги хорошие, осадок остаётся.', icon: '🎵', minStage: 2, energy: 32, money: 82, stress: 8, mood: -14, bonusText: 'Помогает пережить дефицит', feedback: 'Отдал панчи другому артисту. Больно, но оплачено.' },
-  { id: 'job_realtor', name: 'Колл-центр', desc: 'Нервы на максимум, оплата тоже.', icon: '📞', minStage: 2, energy: 36, money: 96, stress: 25, mood: -20, bonusText: 'Почти экстренный заработок', feedback: 'Деньги неплохие, но морально это мясорубка.' }
+  { id: 'job_realtor', name: 'Колл-центр', desc: 'Нервы на максимум, оплата тоже.', icon: '📞', minStage: 2, energy: 36, money: 96, stress: 25, mood: -20, bonusText: 'Почти экстренный заработок', feedback: 'Деньги неплохие, но морально это мясорубка.' },
+  { id: 'job_studio_engineer', name: 'Студийный Звукарь', desc: 'Работаешь с чужим материалом, зато на проф студии. Платят отлично.', icon: '🎧', minStage: 3, energy: 38, money: 180, stress: 15, mood: -8, bonusText: 'Высокий стабильный доход', feedback: 'Голова квадратная от чужих вокалов, но долгов теперь меньше.' },
+  { id: 'job_ghost_producer', name: 'Гост-Продюсер', desc: 'Пишешь крутые биты для поп-звёзд без указания авторства.', icon: '🎹', minStage: 3, energy: 45, money: 400, stress: 22, mood: -15, bonusText: 'Огромный кэш, но бьёт по самолюбию', feedback: 'Твой трек играет везде, но никто не знает, что это ты. Зато чек гигантский.' },
+  { id: 'job_stage4_club', name: 'Хост корпоративов', desc: 'Твой статус уже позволяет просить приличные чеки за 15 минут выступления у богачей.', icon: '🕴️', minStage: 4, energy: 40, money: 900, stress: 20, mood: -10, bonusText: 'Дорогая рутина', feedback: 'Отыграл на дне рождения бизнесмена. Скучно, но чек просто космос.' },
+  { id: 'job_stage4_feat', name: 'Коммерческий фит', desc: 'Пишешь куплеты для рекламных кампаний крупных брендов.', icon: '📣', minStage: 4, energy: 50, money: 1400, stress: 28, mood: -20, bonusText: 'Для тех, кому нужна пачка денег быстро', feedback: 'Зачитал про газировку. Зато теперь можно купить топовый майк.' },
+  { id: 'job_stage5_invest', name: 'Стейкинг роялти', desc: 'Работает твой капитал. Закидываешь свободные средства в фонды. Рискованно!', icon: '📈', minStage: 5, energy: 20, money: 8000, stress: 35, mood: -5, bonusText: 'Легкие деньги, большие риски', feedback: 'Брокер сообщил о прибыли. Твое имя кормит само себя.' }
 ];
 
 export default class WorkPanel extends BasePanel {
@@ -34,6 +39,10 @@ export default class WorkPanel extends BasePanel {
   constructor() {
     super('WorkPanel', 'ЧТОБЫ ВЫЖИТЬ');
     this.isActionsAutoRendered = false; // We render jobs natively
+  }
+
+  init() {
+    this.shiftInProgress = false;
   }
 
   create() {

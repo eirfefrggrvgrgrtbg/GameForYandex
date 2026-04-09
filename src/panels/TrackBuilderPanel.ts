@@ -4,6 +4,7 @@ import type { PlayerState } from '../core/PlayerState';
 import { TrackComponents } from '../data/TrackConfig';
 import { TrackManager } from '../core/TrackManager';
 import { UIFactory } from '../ui/UIFactory';
+import { EquipmentId, EQUIPMENT_ITEMS } from '../data/EquipmentConfig';
 
 type TrackBuildSkillKey = Exclude<keyof PlayerState['skills'], 'schoolStudy'>;
 
@@ -13,6 +14,7 @@ interface StageOption {
   baseQuality: number;
   desc: string;
   minSkillLevel?: number;
+  reqItem?: EquipmentId;
   isFeatCatalog?: boolean;
 }
 
@@ -38,8 +40,9 @@ const BUILD_STAGES: BuildStage[] = [
     icon: '🔥',
     options: [
       { label: 'Сделать самому', cost: 0, baseQuality: 0, desc: 'Твой навык решает' },
+      { label: 'Крутой бит самому', cost: 0, baseQuality: 35, desc: 'Жирный звук', reqItem: 'midi_controller' },
       { label: 'Лизинг бита', cost: 25, baseQuality: 48, desc: 'Готовый бит' },
-      { label: 'Эксклюзив', cost: 100, baseQuality: 80, desc: 'Топовый звук' },
+      { label: 'Эксклюзив', cost: 100, baseQuality: 80, desc: 'Лучший звук на рынке', minSkillLevel: 2 },
     ]
   },
   {
@@ -52,8 +55,9 @@ const BUILD_STAGES: BuildStage[] = [
     icon: '✍️',
     options: [
       { label: 'Написать самому', cost: 0, baseQuality: 0, desc: 'Твой навык решает' },
-      { label: 'С референсами', cost: 18, baseQuality: 24, desc: 'Немного помощи' },
-      { label: 'Гострайтер', cost: 85, baseQuality: 68, desc: 'Профи напишет' },
+      { label: 'С референсами', cost: 0, baseQuality: 24, desc: 'Помогает рифмовать', reqItem: 'lyric_notebook' },
+      { label: 'Купить хук', cost: 18, baseQuality: 24, desc: 'Платный кусок текста' },
+      { label: 'Гострайтер', cost: 85, baseQuality: 68, desc: 'Профи напишет', minSkillLevel: 2 },
     ]
   },
   {
@@ -65,8 +69,10 @@ const BUILD_STAGES: BuildStage[] = [
     bgGradient: [0x0f1a0a, 0x1a2d13],
     icon: '🎤',
     options: [
-      { label: 'Дома на микрофон', cost: 0, baseQuality: 0, desc: 'Твой навык решает' },
-      { label: 'Аренда будки', cost: 45, baseQuality: 60, desc: 'Чистый звук' },
+      { label: 'Встроенный микро', cost: 0, baseQuality: 0, desc: 'Твой навык решает' },
+      { label: 'Плотный вокал', cost: 0, baseQuality: 45, desc: 'Аппаратура тащит', reqItem: 'vocal_chain' },
+      { label: 'Чистый звук', cost: 0, baseQuality: 60, desc: 'Полная изоляция', reqItem: 'booth_curtain' },
+      { label: 'Аренда будки', cost: 45, baseQuality: 60, desc: 'Профессионально' },
       { label: 'Профи-студия', cost: 130, baseQuality: 84, desc: 'Идеальная запись', minSkillLevel: 3 },
     ]
   },
@@ -92,8 +98,9 @@ const BUILD_STAGES: BuildStage[] = [
     icon: '🎚️',
     options: [
       { label: 'Свести самому', cost: 0, baseQuality: 0, desc: 'Твой навык решает' },
+      { label: 'Свой мастеринг', cost: 0, baseQuality: 50, desc: 'Про-звук бесплатно', reqItem: 'mastering_suite' },
       { label: 'Онлайн мастеринг', cost: 30, baseQuality: 48, desc: 'Автоматика' },
-      { label: 'Профи-инженер', cost: 110, baseQuality: 80, desc: 'Топовый звук' },
+      { label: 'Профи-инженер', cost: 110, baseQuality: 80, desc: 'Топовый звук', reqItem: 'mix_monitors' },
     ]
   },
   {
@@ -107,6 +114,7 @@ const BUILD_STAGES: BuildStage[] = [
     options: [
       { label: 'Органика', cost: 0, baseQuality: 15, desc: 'Только алгоритмы' },
       { label: 'Промо руками', cost: 0, baseQuality: 35, desc: 'Посты и сторис' },
+      { label: 'Мощный контент', cost: 0, baseQuality: 70, desc: 'Шикарная картинка', reqItem: 'promo_camera' },
       { label: 'Таргет-реклама', cost: 70, baseQuality: 62, desc: 'Платный охват' },
       { label: 'Промо-агентство', cost: 190, baseQuality: 90, desc: 'Максимум показов', minSkillLevel: 2 },
     ]
@@ -223,8 +231,8 @@ export default class TrackBuilderPanel extends Phaser.Scene {
 
   private getStageCostMultiplier(stage: number): number {
     const stageLevel = Math.max(1, Math.min(5, stage));
-    const multipliers: Record<number, number> = { 1: 1, 2: 1.08, 3: 1.75, 4: 2.7, 5: 4.2 };
-    return multipliers[stageLevel] ?? 4.2;
+    const multipliers: Record<number, number> = { 1: 1, 2: 1.5, 3: 4.8, 4: 14.5, 5: 42.0 };
+    return multipliers[stageLevel] ?? 42.0;
   }
 
   private getOptionCostForStage(baseCost: number, stage: number): number {
@@ -239,6 +247,7 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     const stage = BUILD_STAGES[this.currentStageIndex];
     const gsm = GameStateManager.getInstance();
     const gState = gsm.getState();
+    const currentSpent = this.calculateSpentMoney();
 
     // Background with gradient
     const bg = this.add.graphics();
@@ -323,14 +332,14 @@ export default class TrackBuilderPanel extends Phaser.Scene {
       const scaledCost = this.getOptionCostForStage(opt.cost, gState.stage);
 
       let blocker = '';
-      if (gState.money < scaledCost) {
-        blocker = `Нужно $${scaledCost}`;
-      } else if (opt.minSkillLevel && stage.skillKey && gState.skills[stage.skillKey].level < opt.minSkillLevel) {
-        blocker = `Нужен уровень ${opt.minSkillLevel}`;
+      if (opt.reqItem && !gsm.getOwnedEquipmentIds().includes(opt.reqItem)) {
+        const eqDef = EQUIPMENT_ITEMS.find((e) => e.id === opt.reqItem); 
+        blocker = `Нужен предмет: ${eqDef?.icon || ''} ${eqDef?.title || 'Оборудование'}`;
+      } else if (gState.money - currentSpent < scaledCost) {
+        blocker = 'Мало денег';
       }
-
       const isLocked = blocker !== '';
-      
+
       // Background card
       const cardBg = this.add.rectangle(width / 2, cardY, cardW, cardH, isLocked ? 0x1a1a2e : 0x252540)
         .setOrigin(0.5)
@@ -421,9 +430,8 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     this.mainContainer.sort('depth');
   }
 
-  private selectOption(stage: BuildStage, optionIndex: number, opt: StageOption, scaledCost: number) {
+  private selectOption(stage: BuildStage, optionIndex: number, opt: StageOption, _scaledCost: number) {
     const gsm = GameStateManager.getInstance();
-    const gState = gsm.getState();
 
     // Handle feat catalog
     if (opt.isFeatCatalog) {
@@ -439,11 +447,11 @@ export default class TrackBuilderPanel extends Phaser.Scene {
       this.featDeal = { ...EMPTY_FEAT_DEAL };
     }
 
-    // Pay cost
-    if (scaledCost > 0) {
-      gState.money -= scaledCost;
-      gsm.save();
-    }
+    // Pay cost (Delayed until execution)
+    // if (scaledCost > 0) {
+    //   gState.money -= scaledCost;
+    //   gsm.save();
+    // }
 
     // Save progress
     this.trackProgress[stage.id as keyof TrackProgress] = optionIndex;
@@ -522,42 +530,21 @@ export default class TrackBuilderPanel extends Phaser.Scene {
 
   private promptForRelease() {
     const gsm = GameStateManager.getInstance();
-    const feat = gsm.getSelectedFeat();
-    const featCost = feat ? feat.fee + this.featDeal.extraFee : 0;
 
-    if (feat) {
-      const checklistText = this.featDeal.labels.length > 0
-        ? this.featDeal.labels.join(', ')
-        : 'базовые условия';
-      const approved = window.confirm(
-        `СЧЁТ ПО ФИТУ\n` +
-        `${feat.name}\n` +
-        `База: $${feat.fee}\n` +
-        `Опции: +$${this.featDeal.extraFee}\n` +
-        `ИТОГО: $${featCost}\n` +
-        `Чеклист: ${checklistText}\n\n` +
-        `Подтвердить и завершить 6 этапов?`
-      );
+    // Removed window.confirm() for Yandex Games compatibility
+    // Now it seamlessly transitions to release if affordability checks pass
 
-      if (!approved) {
-        const featStageIndex = BUILD_STAGES.findIndex((s) => s.id === 'feat');
-        if (featStageIndex >= 0) {
-          this.currentStageIndex = featStageIndex;
-          this.renderCurrentStage();
-          return;
-        }
-      }
-    }
+    // Check if player can afford the whole track
+    const totalTrackCost = this.calculateSpentMoney(true);
 
-    // Check if player can afford the feat
-    if (gsm.getState().money < featCost) {
+    if (gsm.getState().money < totalTrackCost) {
       const { width } = this.cameras.main;
       UIFactory.createFeedbackToast(
         this,
         width / 2,
         50,
         'НЕДОСТАТОЧНО ДЕНЕГ',
-        `Нужно $${featCost} для оплаты фита "${feat?.name}" c выбранными условиями.`,
+        `Слишком много трат! У вас $${gsm.getState().money}, а на текущий момент счет составляет $${totalTrackCost}. Отредактируйте параметры!`,
         true
       );
       // Allow user to go back and adjust feat conditions or change artist.
@@ -568,15 +555,135 @@ export default class TrackBuilderPanel extends Phaser.Scene {
       return;
     }
 
-    const typed = window.prompt('🔥 НАЗВАНИЕ ТРЕКА 🔥', this.trackName);
-    if (!typed || typed.trim().length === 0) {
-      this.currentStageIndex--;
-      this.renderCurrentStage();
-      return;
-    }
+    this.showTrackNameInputOverlay();
+  }
 
-    this.trackName = typed.replace(/\s+/g, ' ').trim().slice(0, 30);
-    this.executeRelease();
+  private showTrackNameInputOverlay() {
+    const { width, height } = this.cameras.main;
+    let trackNameInput = this.trackName || 'Трек ' + Phaser.Math.Between(1, 999);
+
+    const overlayBg = this.add.rectangle(0, 0, width, height, 0x000000, 0.85).setOrigin(0).setInteractive();
+    overlayBg.setDepth(100);
+
+    const panelW = Math.min(width - 40, 440);
+    const panelH = 260;
+    const panelBg = this.add.rectangle(width / 2, height / 2, panelW, panelH, 0x1f1f33).setStrokeStyle(2, 0x4a4a6a).setDepth(100);
+
+    const titleText = this.add.text(width / 2, height / 2 - 80, 'ВВЕДИ НАЗВАНИЕ ТРЕКА:', {
+      font: 'bold 22px Arial', color: '#ffffff'
+    }).setOrigin(0.5).setDepth(100);
+
+    const nameDisplayW = panelW - 80;
+    const nameBg = this.add.rectangle(width / 2, height / 2 - 20, nameDisplayW, 60, 0x0a0a1a)
+      .setStrokeStyle(1, 0x9d4edd).setInteractive({ useHandCursor: true }).setDepth(100);
+
+    const nameText = this.add.text(width / 2, height / 2 - 20, trackNameInput, {
+      font: '24px Arial', color: '#ffffff'
+    }).setOrigin(0.5).setDepth(100);
+
+    const cursor = this.add.text(nameText.x + nameText.width / 2 + 2, height / 2 - 20, '_', {
+      font: '24px Arial', color: '#9d4edd'
+    }).setOrigin(0, 0.5).setAlpha(1).setDepth(100);
+
+    const cursorTween = this.tweens.add({
+      targets: cursor,
+      alpha: 0,
+      duration: 500,
+      yoyo: true,
+      repeat: -1
+    });
+
+    const updateCursor = () => {
+      cursor.x = nameText.x + nameText.width / 2 + 2;
+      if (!trackNameInput) {
+        cursor.x = width / 2;
+      }
+    };
+    updateCursor();
+
+    const inputStyle = 'position: absolute; opacity: 0; pointer-events: none; z-index: -1;';
+    const htmlInput = document.createElement('input');
+    htmlInput.type = 'text';
+    htmlInput.maxLength = 25;
+    htmlInput.value = trackNameInput;
+    htmlInput.setAttribute('style', inputStyle);
+    document.body.appendChild(htmlInput);
+
+    setTimeout(() => { htmlInput.focus(); }, 100);
+    nameBg.on('pointerdown', () => { htmlInput.focus(); });
+
+    const updateTextFromInput = () => {
+      trackNameInput = htmlInput.value;
+      if (trackNameInput) {
+        nameText.setText(trackNameInput).setColor('#ffffff');
+      } else {
+        nameText.setText('название...').setColor('#555566');
+      }
+      updateCursor();
+    };
+
+    htmlInput.addEventListener('input', updateTextFromInput);
+
+    let submitAllowed = true;
+
+    const cleanup = () => {
+      htmlInput.removeEventListener('input', updateTextFromInput);
+      document.body.removeChild(htmlInput);
+      overlayBg.destroy();
+      panelBg.destroy();
+      titleText.destroy();
+      nameBg.destroy();
+      nameText.destroy();
+      cursor.destroy();
+      if (cursorTween) cursorTween.stop();
+      confirmBtn.destroy();
+      confirmText.destroy();
+      cancelBtn.destroy();
+      cancelText.destroy();
+      this.input.keyboard?.off('keydown-ENTER', onEnter);
+    };
+
+    const confirmRelease = () => {
+      if (!submitAllowed) return;
+      submitAllowed = false;
+      this.trackName = trackNameInput.trim() || 'Без названия ' + Phaser.Math.Between(1, 999);
+      cleanup();
+      this.executeRelease();
+    };
+
+    const cancelRelease = () => {
+      if (!submitAllowed) return;
+      submitAllowed = false;
+      cleanup();
+    };
+
+    const onEnter = (e: KeyboardEvent) => {
+      e.stopPropagation();
+      confirmRelease();
+    };
+    this.input.keyboard?.on('keydown-ENTER', onEnter);
+
+    // confirm btn
+    const btnW = 160;
+    const btnH = 50;
+    const confirmBtn = this.add.rectangle(width / 2 + 90, height / 2 + 60, btnW, btnH, 0x9d4edd)
+      .setInteractive({ useHandCursor: true }).setDepth(100);
+    const confirmText = this.add.text(confirmBtn.x, confirmBtn.y, 'ВЫПУСТИТЬ', {
+      font: 'bold 16px Arial', color: '#ffffff'
+    }).setOrigin(0.5).setDepth(100);
+
+    confirmBtn.on('pointerdown', () => confirmBtn.setAlpha(0.7));
+    confirmBtn.on('pointerup', confirmRelease);
+
+    // cancel btn
+    const cancelBtn = this.add.rectangle(width / 2 - 90, height / 2 + 60, btnW, btnH, 0x4a4a6a)
+      .setInteractive({ useHandCursor: true }).setDepth(100);
+    const cancelText = this.add.text(cancelBtn.x, cancelBtn.y, 'НАЗАД', {
+      font: 'bold 16px Arial', color: '#ffffff'
+    }).setOrigin(0.5).setDepth(100);
+
+    cancelBtn.on('pointerdown', () => cancelBtn.setAlpha(0.7));
+    cancelBtn.on('pointerup', cancelRelease);
   }
 
   private executeRelease() {
@@ -584,8 +691,9 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     const state = gsm.getState();
     const selectedFeat = gsm.getSelectedFeat();
 
-    const featCost = selectedFeat ? selectedFeat.fee + this.featDeal.extraFee : 0;
-    const totalMoneySpent = featCost > 0 ? -featCost : 0;
+    const trackCosts = this.calculateSpentMoney(true);
+
+    const totalMoneySpent = trackCosts > 0 ? -trackCosts : 0;
     const dayEnded = gsm.applyActionEffects(30, { money: totalMoneySpent });
 
     const featQualityBonus = (selectedFeat?.qualityBonus ?? 0) + this.featDeal.qualityBonus;
@@ -663,6 +771,30 @@ export default class TrackBuilderPanel extends Phaser.Scene {
       }
       this.scene.launch('TrackReleasePanel', { track, dropViews, reviewDueDay });
     }
+  }
+
+  private calculateSpentMoney(includeCurrent: boolean = false): number {
+    let total = 0;
+    const gsm = GameStateManager.getInstance();
+    const stageLevel = gsm.getState().stage;
+    const maxIndex = includeCurrent ? BUILD_STAGES.length : this.currentStageIndex;
+
+    for (let i = 0; i < maxIndex; i++) {
+      const stage = BUILD_STAGES[i];
+      if (stage.id === 'feat') {
+        const feat = gsm.getSelectedFeat();
+        if (feat) {
+          total += feat.fee + this.featDeal.extraFee;
+        }
+        continue;
+      }
+      const optIdx = this.trackProgress[stage.id as keyof TrackProgress];
+      if (optIdx !== undefined) {
+        const cost = stage.options[optIdx].cost;
+        total += this.getOptionCostForStage(cost, stageLevel);
+      }
+    }
+    return total;
   }
 
   private calculateStageQuality(stageId: string, gState: ReturnType<typeof GameStateManager.prototype.getState>): number {

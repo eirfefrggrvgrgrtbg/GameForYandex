@@ -13,7 +13,7 @@ export default class RetirementChoiceModal extends Phaser.Scene {
     const state = GameStateManager.getInstance().getState();
 
     // Check if player qualifies for Thailand ending
-    const canRetire = state.stage >= 5 && state.money >= 100000 && state.burnout > 70;
+    const canRetire = state.stage >= 5 && state.money >= 2000000 && state.popularity >= 100;
 
     // Dark overlay
     this.add.rectangle(0, 0, width, height, 0x000000, 0.95).setOrigin(0);
@@ -34,8 +34,8 @@ export default class RetirementChoiceModal extends Phaser.Scene {
 
       const requirements = [
         `✗ Этап 5 (${state.stage}/5)`,
-        `${state.money >= 100000 ? '✓' : '✗'} $100,000+ ($${state.money.toLocaleString()})`,
-        `${state.burnout > 70 ? '✓' : '✗'} Выгорание > 70 (${state.burnout})`
+        `${state.money >= 2000000 ? '✓' : '✗'} $2,000,000+ ($${state.money.toLocaleString()})`,
+        `${state.popularity >= 100 ? '✓' : '✗'} Популярность 100% (${state.popularity}%)`
       ];
 
       requirements.forEach((req, i) => {

@@ -29,7 +29,11 @@ export default class EndOfDayPanel extends Phaser.Scene {
     if (state.dayEndReason === 'energy') {
       info += 'Энергия на нуле. Ты вырубился, все активности остановлены до утра.\n\n';
     }
-    info += `Сон восстанавливает энергию.\nОчки стресса и настроения падают.\nГотовность к учебе: -20\n\n`;
+    info += 'Сон восстанавливает энергию.\nОчки стресса и настроения падают.\n';
+    if (state.stage === 1) {
+      info += 'Готовность к учебе: -20\n';
+    }
+    info += '\n';
 
     // Stage 1 school controls on days 10/20/30/40.
     const isControlDay = state.stage === 1 && isStage1ControlDay(state.day);

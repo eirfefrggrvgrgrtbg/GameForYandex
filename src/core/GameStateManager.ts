@@ -38,10 +38,13 @@ export class GameStateManager {
   }
 
   private getDefaultState(): PlayerState {
+    const isPremium = localStorage.getItem('premium_donation') === 'true';
+    const startLvl = isPremium ? 100 : 1;
+
     return {
       playerName: 'Игрок',
-      money: 25,
-      energy: 100,
+      money: isPremium ? 5000000 : 25,
+      energy: isPremium ? 9999999 : 100,
       day: 1,
       phase: 'Morning',
       mood: 80,
@@ -57,14 +60,14 @@ export class GameStateManager {
       examsPassed: 0,
       controlFailsStage1: 0,
       skills: {
-        text: { level: 1, exp: 0 },
-        flow: { level: 1, exp: 0 },
-        beatmaking: { level: 1, exp: 0 },
-        mixing: { level: 1, exp: 0 },
-        visual: { level: 1, exp: 0 },
-        promotion: { level: 1, exp: 0 },
-        performance: { level: 1, exp: 0 },
-        schoolStudy: { level: 1, exp: 0 }
+        text: { level: startLvl, exp: 0 },
+        flow: { level: startLvl, exp: 0 },
+        beatmaking: { level: startLvl, exp: 0 },
+        mixing: { level: startLvl, exp: 0 },
+        visual: { level: startLvl, exp: 0 },
+        promotion: { level: startLvl, exp: 0 },
+        performance: { level: startLvl, exp: 0 },
+        schoolStudy: { level: startLvl, exp: 0 }
       },
       pendingEventId: null,
       eventCooldowns: {},
@@ -155,6 +158,11 @@ export class GameStateManager {
           .filter((itemId: string) => isEquipmentId(itemId))
           .filter((itemId: EquipmentId, idx: number, arr: EquipmentId[]) => arr.indexOf(itemId) === idx),
       };
+
+      const loadedTracks = SaveLoadService.load('track_manager_save');
+      if (loadedTracks) {
+        TrackManager.getInstance().load(loadedTracks);
+      }
     }
   }
 
@@ -164,23 +172,38 @@ export class GameStateManager {
     this.save();
   }
 
-  public getState(): PlayerState {
-    return this.state;
+  public applyPremiumDonation() {
+    localStorage.setItem('premium_donation', 'true');
+    if (this.state) {
+      this.state.money += 5000000;
+      this.state.energy = Math.max(this.state.energy, 9999999);
+      const maxLvl = 100;
+      (Object.keys(this.state.skills) as (keyof PlayerState['skills'])[]).forEach(key => {
+        this.state.skills[key].level = Math.max(maxLvl, this.state.skills[key].level);
+      });
+      this.save();
+    }
   }
 
-  public setPlayerName(name: string) {
-    const trimmed = name.trim().slice(0, 20);
-    this.state.playerName = trimmed.length > 0 ? trimmed : 'Игрок';
-    this.save();
+  public getState(): PlayerState {
+    return this.state;
   }
 
   public getPlayerName(): string {
     return this.state.playerName?.trim() || 'Игрок';
   }
 
+  public setPlayerName(name: string) {
+    if (this.state) {
+      this.state.playerName = name.trim();
+      this.save();
+    }
+  }
+
   public save() {
     this.settleLivingDebtIfPossible();
     SaveLoadService.save('player_save', this.state);
+    SaveLoadService.save('track_manager_save', TrackManager.getInstance().save());
     this.onStateChange();
   }
 
@@ -208,10 +231,15 @@ export class GameStateManager {
     this.state.phase = 'Morning';
     this.state.dayEndPending = false;
     this.state.dayEndReason = null;
-    this.state.energy = Math.max(100 - this.state.burnout, 50); // Burnout caps max energy roughly
-    
+
+    // Passive recovery overnight
+    this.state.burnout = Math.max(0, this.state.burnout - 2); 
+    this.state.energy = Math.max(this.state.energy, Math.max(100 - this.state.burnout, 50)); 
+
     // Day reset logic
-    this.state.studyReadiness = Math.max(0, this.state.studyReadiness - 20); // Drops daily
+    if (this.state.stage === 1) {
+      this.state.studyReadiness = Math.max(0, this.state.studyReadiness - 20); // Drops daily
+    }
     this.state.stress = Math.max(0, this.state.stress - 10);
     this.state.mood = Math.max(0, this.state.mood - 5);
 
@@ -429,7 +457,8 @@ export class GameStateManager {
   }
 
   public setStage(stage: number) {
-    this.state.stage = Math.max(1, stage);
+    const trueStage = Math.max(stage, StageProgression.getStageLevel(this.state.fans));
+    this.state.stage = Math.max(1, trueStage);
     this.checkMonetizationUnlock();
     this.save();
   }
@@ -492,13 +521,13 @@ export class GameStateManager {
   public getWeeklyLivingCost(stage: number = this.state.stage): number {
     const stageLevel = Math.max(1, Math.min(5, stage));
     const byStage: Record<number, number> = {
-      1: 10,
-      2: 50,
-      3: 190,
-      4: 540,
-      5: 1800,
+      1: 0,
+      2: 240,
+      3: 1800,
+      4: 8500,
+      5: 35000,
     };
-    return byStage[stageLevel] ?? 1800;
+    return byStage[stageLevel] ?? 35000;
   }
 
   public purchasePremiumUpgrade(key: PremiumUpgradeKey, price: number): { ok: boolean; message: string } {

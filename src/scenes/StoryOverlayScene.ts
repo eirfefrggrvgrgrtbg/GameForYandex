@@ -39,6 +39,7 @@ export default class StoryOverlayScene extends Phaser.Scene {
   }
 
   create() {
+    this.scene.bringToTop();
     const { width, height } = this.cameras.main;
 
     this.add.rectangle(0, 0, width, height, 0x000000, 0.97).setOrigin(0).setInteractive();

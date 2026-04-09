@@ -163,10 +163,10 @@ export class EndingResolver {
     // Also needs special "retire" flag that would be set by a choice
     const stage = StageProgression.getStageLevel(state.fans);
     const hasRetireFlag = (state as any).retiredToThailand === true;
-    
-    return stage >= 5 && 
-           state.money >= 100000 && 
-           state.burnout > 70 &&
+
+    return stage >= 5 &&
+           state.money >= 2000000 &&
+           state.popularity >= 100 &&
            hasRetireFlag;
   }
 
@@ -175,7 +175,7 @@ export class EndingResolver {
     const stage = StageProgression.getStageLevel(state.fans);
     const failedExams = state.examAttemptsLeft <= 0;
     const stuckInSchool = state.stage === 1 && state.day > 200;
-    
+
     return (failedExams && stage <= 1) || stuckInSchool;
   }
 

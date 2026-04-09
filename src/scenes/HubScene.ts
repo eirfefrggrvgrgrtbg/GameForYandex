@@ -15,6 +15,7 @@ export default class HubScene extends Phaser.Scene {
   private resizeBound = false;
   private navHeight = 72;
   private notificationsShownThisResume = false; // Prevent notification spam
+  private pendingStageUp: any = null; // Stash stage transition until scene is awake
 
   // Text elements
   private TopPhaseStageText!: Phaser.GameObjects.Text;
@@ -78,26 +79,13 @@ export default class HubScene extends Phaser.Scene {
     };
 
     mgr.onStageUp = (stageInfo) => {
-      const now = mgr.getState();
-      const avgSkill = (
-        now.skills.text.level +
-        now.skills.flow.level +
-        now.skills.beatmaking.level +
-        now.skills.mixing.level +
-        now.skills.promotion.level
-      ) / 5;
+      // Queue the cutscene. If scene is paused, it will play on resume.
+      // If scene is awake, it will be caught by updateAll / manually.
+      this.pendingStageUp = stageInfo;
 
-      this.scene.pause();
-      this.scene.launch('StoryOverlayScene', {
-        title: `ФАЗА ${stageInfo.level}: ${stageInfo.nameRu}`,
-        lines: [
-          stageInfo.description,
-          `Фанаты: ${now.fans} | Популярность: ${now.popularity}% | Средний скилл: ${avgSkill.toFixed(1)}`,
-          `Открыто: ${stageInfo.newUnlocks.slice(0, 2).join(', ')}`,
-          'Город становится тесным. Пора играть по-взрослому.',
-        ],
-        resumeScene: 'HubScene',
-      });
+      if (this.scene.isActive()) {
+        this.playPendingStageUp();
+      }
     };
 
     mgr.onEndingTriggered = () => {
@@ -107,6 +95,12 @@ export default class HubScene extends Phaser.Scene {
 
     this.events.on('resume', () => {
       this.updateAll();
+
+      if (this.pendingStageUp) {
+        this.playPendingStageUp();
+        return; // Don't process other notifications until cutscene finishes
+      }
+
       // Only show notifications once per resume cycle
       if (!this.notificationsShownThisResume) {
         this.notificationsShownThisResume = true;
@@ -122,6 +116,12 @@ export default class HubScene extends Phaser.Scene {
     });
     this.events.on('wake', () => {
       this.updateAll();
+
+      if (this.pendingStageUp) {
+        this.playPendingStageUp();
+        return;
+      }
+
       this.notificationsShownThisResume = false; // Reset on wake
       const hasPendingEvent = this.checkForPendingEvent();
       if (!hasPendingEvent) {
@@ -132,14 +132,21 @@ export default class HubScene extends Phaser.Scene {
         }
       }
     });
-    
+
     this.updateAll();
-    const hasPendingEvent = this.checkForPendingEvent();
-    if (!hasPendingEvent) {
-      const hasAdminMessage = this.checkForAdminMessage();
-      if (!hasAdminMessage) {
-        this.showPremiumNotifications();
-        this.checkForTrackReviews();
+    
+    if (this.pendingStageUp) {
+      if (this.scene.isActive()) {
+        this.playPendingStageUp();
+      }
+    } else {
+      const hasPendingEvent = this.checkForPendingEvent();
+      if (!hasPendingEvent) {
+        const hasAdminMessage = this.checkForAdminMessage();
+        if (!hasAdminMessage) {
+          this.showPremiumNotifications();
+          this.checkForTrackReviews();
+        }
       }
     }
   }
@@ -303,7 +310,26 @@ export default class HubScene extends Phaser.Scene {
 
     if (state.creativeDebtLock && state.livingCostDebt > 0) {
       this.messageText.setText(`⚠ Оплати жильё ($${state.livingCostDebt}), иначе запись треков заблокирована.`);
-    } else if (this.messageText.text.startsWith('⚠ Оплати жильё')) {
+    } else if (state.stage === 1) {
+      const daysToControl = getDaysUntilNextStage1Control(state.day);
+      const daysToFinal = getDaysUntilStage1Final(state.day);
+
+      if (daysToControl === 0) {
+        this.messageText.setText('⚠ СЕГОДНЯ КОНТРОЛЬНАЯ! Нужно 50% знаний.');
+        this.messageText.setColor('#ff4444');
+      } else if (daysToControl === 1) {
+        this.messageText.setText('⚠ ЗАВТРА КОНТРОЛЬНАЯ! Готовься до 50%!');
+        this.messageText.setColor('#ffbb44');
+      } else if (daysToFinal === 0) {
+        this.messageText.setText('⚠ СЕГОДНЯ ИТОГОВЫЙ ЭКЗАМЕН! Нужно 70% знаний.');
+        this.messageText.setColor('#ff4444');
+      } else if (daysToFinal === 1) {
+        this.messageText.setText('⚠ ЗАВТРА ФИНАЛ! Нужно 70% знаний.');
+        this.messageText.setColor('#ffbb44');
+      } else {
+        this.messageText.setText('');
+      }
+    } else {
       this.messageText.setText('');
     }
   }
@@ -411,16 +437,18 @@ export default class HubScene extends Phaser.Scene {
         });
       }
       cards.push({
-        title: 'Сон и отдых', sub: 'Пропустить текущую фазу и восстановиться', icon: '🛌',
+        title: 'Сон и отдых', sub: 'Пропустить фазу, снять стресс и выгорание', icon: '🛌',
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => {
           const current = gsm.getState();
           // Balanced recovery: restore some energy but not too much
-          current.energy = Math.min(100, current.energy + 20);
+          const maxEnergy = Math.max(100 - current.burnout, 50);
+          current.energy = Math.min(maxEnergy, current.energy + 20);
           current.mood = Math.min(100, current.mood + 8);
           current.stress = Math.max(0, current.stress - 12);
+          current.burnout = Math.max(0, current.burnout - 2); // Cures burnout!
           gsm.save();
-          this.messageText.setText('😴 Ты отдохнул и перешёл к следующей фазе.');
+          this.messageText.setText('😴 Ты отдохнул. Энергия, стресс и выгорание в норме.');
           const dayEnded = gsm.advancePhase();
           if (!dayEnded) {
             this.updateAll();
@@ -787,6 +815,16 @@ export default class HubScene extends Phaser.Scene {
     return false;
   }
 
+  private playPendingStageUp() {
+    if (!this.pendingStageUp) return;
+
+    const info = this.pendingStageUp;
+    this.pendingStageUp = null; // Clear so it only plays once
+
+    this.scene.pause();
+    CutsceneManager.playOverlay(this, CutsceneManager.stageTransition(info.level, info.nameRu, 'HubScene'));
+  }
+
   private checkForAdminMessage(): boolean {
     const message = GameStateManager.getInstance().consumeAdminMessage();
     if (!message) {
@@ -794,11 +832,6 @@ export default class HubScene extends Phaser.Scene {
     }
 
     this.scene.pause();
-
-    if (message === CutsceneManager.PHASE_2_LINE) {
-      CutsceneManager.playOverlay(this, CutsceneManager.phase2Transition('HubScene'));
-      return true;
-    }
 
     CutsceneManager.playOverlay(this, {
       title: 'АДМИНИСТРАЦИЯ MUSICLOUD',
