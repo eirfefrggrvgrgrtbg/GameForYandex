@@ -14,10 +14,22 @@ type Totals = {
   mood: number;
 };
 
+type TierPalette = {
+  primary: number;
+  secondary: number;
+  glow: number;
+};
+
 const BG_BY_TIER: Record<ConcertTier, string> = {
   niche: 'concert_bg_1',
   medium: 'concert_bg_2',
   high: 'concert_bg_3',
+};
+
+const PALETTE_BY_TIER: Record<ConcertTier, TierPalette> = {
+  niche: { primary: 0x56e4b8, secondary: 0x6cb7ff, glow: 0x2ef1c6 },
+  medium: { primary: 0x6cb7ff, secondary: 0xffdd7a, glow: 0x6f8dff },
+  high: { primary: 0xff9f73, secondary: 0xff6f9a, glow: 0xff885b },
 };
 
 export default class ConcertRunPanel extends Phaser.Scene {
@@ -38,6 +50,7 @@ export default class ConcertRunPanel extends Phaser.Scene {
   private backButton?: Phaser.GameObjects.Text;
   private result?: ConcertSessionResult;
   private answeringLocked = false;
+  private currentPalette: TierPalette = PALETTE_BY_TIER.niche;
 
   constructor() {
     super('ConcertRunPanel');
@@ -60,6 +73,7 @@ export default class ConcertRunPanel extends Phaser.Scene {
     const height = this.cameras.main.height;
     const state = gsm.getState();
     const cfg = CareerManager.getConcertModeConfig(this.tier, state.stage, state.fans);
+    this.currentPalette = PALETTE_BY_TIER[this.tier];
     const blockedReason = this.getBlockedReason(cfg.minStage, cfg.minFans, cfg.energyCost, cfg.entryCost);
 
     if (blockedReason) {
@@ -81,7 +95,7 @@ export default class ConcertRunPanel extends Phaser.Scene {
     this.progressText = this.add.text(width / 2, 102, '', {
       fontFamily: 'monospace',
       fontSize: '13px',
-      color: '#8ef7c9',
+      color: '#b9ffe6',
       fontStyle: 'bold',
     }).setOrigin(0.5);
 
@@ -116,6 +130,27 @@ export default class ConcertRunPanel extends Phaser.Scene {
     shade.fillGradientStyle(0x05030a, 0x120721, 0x2f143e, 0x05030a, 0.86);
     shade.fillRect(0, 0, width, height);
     this.add.rectangle(0, 0, width, height, 0x000000, 0.32).setOrigin(0);
+
+    const lightA = this.add.circle(width * 0.2, height * 0.34, Math.min(width, height) * 0.18, this.currentPalette.secondary, 0.08);
+    const lightB = this.add.circle(width * 0.82, height * 0.66, Math.min(width, height) * 0.2, this.currentPalette.glow, 0.07);
+    this.tweens.add({
+      targets: lightA,
+      alpha: 0.15,
+      y: lightA.y - 22,
+      duration: 2100,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+    this.tweens.add({
+      targets: lightB,
+      alpha: 0.14,
+      y: lightB.y + 18,
+      duration: 2600,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
   }
 
   private renderCurrentQuestion() {
@@ -130,44 +165,67 @@ export default class ConcertRunPanel extends Phaser.Scene {
 
     this.questionContainer?.destroy(true);
     this.questionContainer = this.add.container(0, 0);
+    this.questionContainer.setAlpha(0);
+    this.questionContainer.y += 14;
 
     if (this.progressText) {
       this.progressText.setText(`Сценарий ${this.currentIndex + 1}/${this.scenarios.length}`);
     }
 
-    const questionCardY = 136;
-    const questionCardH = Math.round(height * 0.23);
+    const questionCardY = 132;
+    const questionCardH = Math.round(height * 0.235);
     const questionCardW = Math.min(width - 24, 720);
     const questionCardX = (width - questionCardW) / 2;
 
+    const sceneTag = this.add.text(width / 2, questionCardY - 20, 'СИТУАЦИЯ НА СЦЕНЕ', {
+      fontFamily: 'monospace',
+      fontSize: '11px',
+      color: '#f4d8ff',
+      align: 'center',
+    }).setOrigin(0.5);
+
     const questionBg = this.add.graphics();
-    questionBg.fillStyle(0x130e1d, 0.84);
+    questionBg.fillStyle(0x0d1120, 0.86);
     questionBg.fillRoundedRect(questionCardX, questionCardY, questionCardW, questionCardH, 14);
-    questionBg.lineStyle(2, 0xff89d2, 0.65);
+    questionBg.fillStyle(this.currentPalette.primary, 0.12);
+    questionBg.fillRoundedRect(questionCardX + 2, questionCardY + 2, questionCardW - 4, 10, 8);
+    questionBg.lineStyle(2, this.currentPalette.secondary, 0.78);
     questionBg.strokeRoundedRect(questionCardX, questionCardY, questionCardW, questionCardH, 14);
 
+    const questionGlow = this.add.graphics();
+    questionGlow.fillStyle(this.currentPalette.glow, 0.07);
+    questionGlow.fillRoundedRect(questionCardX - 3, questionCardY - 3, questionCardW + 6, questionCardH + 6, 16);
+
     const questionText = this.add.text(width / 2, questionCardY + questionCardH / 2, scenario.text, {
-      fontFamily: 'Arial',
+      fontFamily: '"Helvetica Neue", Arial, sans-serif',
       fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.04), 15, 24)}px`,
       color: '#ffffff',
       align: 'center',
       wordWrap: { width: questionCardW - 26, useAdvancedWrap: true },
     }).setOrigin(0.5);
 
-    this.questionContainer.add([questionBg, questionText]);
+    this.questionContainer.add([questionGlow, sceneTag, questionBg, questionText]);
 
-    const answersTop = questionCardY + questionCardH + 16;
+    const answersTop = questionCardY + questionCardH + 14;
     const cardHeight = Phaser.Math.Clamp(Math.round(height * 0.13), 86, 130);
-    const gap = 10;
+    const gap = 9;
 
     scenario.answers.forEach((answer, idx) => {
       const y = answersTop + idx * (cardHeight + gap);
-      const option = this.createAnswerCard(answer, y, cardHeight);
+      const option = this.createAnswerCard(answer, y, cardHeight, idx);
       this.questionContainer?.add(option);
+    });
+
+    this.tweens.add({
+      targets: this.questionContainer,
+      alpha: 1,
+      y: 0,
+      duration: 230,
+      ease: 'Quad.easeOut',
     });
   }
 
-  private createAnswerCard(answer: ConcertAnswer, y: number, h: number): Phaser.GameObjects.Container {
+  private createAnswerCard(answer: ConcertAnswer, y: number, h: number, idx: number): Phaser.GameObjects.Container {
     const width = this.cameras.main.width;
     const cardW = Math.min(width - 24, 720);
     const x = (width - cardW) / 2;
@@ -175,16 +233,26 @@ export default class ConcertRunPanel extends Phaser.Scene {
     const container = this.add.container(0, 0);
 
     const bg = this.add.graphics();
-    bg.fillStyle(0x1e1429, 0.9);
+    bg.fillStyle(0x12192a, 0.9);
     bg.fillRoundedRect(x, y, cardW, h, 12);
-    bg.lineStyle(1.5, 0x8dd0ff, 0.55);
+    bg.fillStyle(this.currentPalette.primary, 0.1);
+    bg.fillRoundedRect(x + 2, y + 2, cardW - 4, 8, 6);
+    bg.lineStyle(1.5, this.currentPalette.secondary, 0.65);
     bg.strokeRoundedRect(x, y, cardW, h, 12);
 
-    const label = this.add.text(x + 14, y + h / 2, answer.text, {
-      fontFamily: 'Arial',
-      fontSize: `${Phaser.Math.Clamp(Math.round(h * 0.24), 14, 22)}px`,
+    const choiceBadge = this.add.circle(x + 22, y + h / 2, 14, this.currentPalette.secondary, 0.92);
+    const choiceLabel = this.add.text(choiceBadge.x, choiceBadge.y, String.fromCharCode(65 + idx), {
+      fontFamily: 'monospace',
+      fontSize: '13px',
+      fontStyle: 'bold',
+      color: '#07121d',
+    }).setOrigin(0.5);
+
+    const label = this.add.text(x + 44, y + h / 2, answer.text, {
+      fontFamily: '"Helvetica Neue", Arial, sans-serif',
+      fontSize: `${Phaser.Math.Clamp(Math.round(h * 0.22), 13, 20)}px`,
       color: '#f8f5ff',
-      wordWrap: { width: cardW - 28, useAdvancedWrap: true },
+      wordWrap: { width: cardW - 56, useAdvancedWrap: true },
     }).setOrigin(0, 0.5);
 
     const zone = this.add.zone(x, y, cardW, h).setOrigin(0).setInteractive({ useHandCursor: true });
@@ -193,10 +261,19 @@ export default class ConcertRunPanel extends Phaser.Scene {
         return;
       }
       bg.clear();
-      bg.fillStyle(0x302041, 0.95);
+      bg.fillStyle(0x1f2740, 0.95);
       bg.fillRoundedRect(x, y, cardW, h, 12);
-      bg.lineStyle(2, 0xffd166, 0.8);
+      bg.fillStyle(this.currentPalette.glow, 0.12);
+      bg.fillRoundedRect(x + 2, y + 2, cardW - 4, 8, 6);
+      bg.lineStyle(2, 0xffd166, 0.88);
       bg.strokeRoundedRect(x, y, cardW, h, 12);
+      this.tweens.add({
+        targets: [choiceBadge, choiceLabel],
+        scaleX: 1.08,
+        scaleY: 1.08,
+        duration: 120,
+        ease: 'Quad.easeOut',
+      });
     });
 
     zone.on('pointerout', () => {
@@ -204,10 +281,19 @@ export default class ConcertRunPanel extends Phaser.Scene {
         return;
       }
       bg.clear();
-      bg.fillStyle(0x1e1429, 0.9);
+      bg.fillStyle(0x12192a, 0.9);
       bg.fillRoundedRect(x, y, cardW, h, 12);
-      bg.lineStyle(1.5, 0x8dd0ff, 0.55);
+      bg.fillStyle(this.currentPalette.primary, 0.1);
+      bg.fillRoundedRect(x + 2, y + 2, cardW - 4, 8, 6);
+      bg.lineStyle(1.5, this.currentPalette.secondary, 0.65);
       bg.strokeRoundedRect(x, y, cardW, h, 12);
+      this.tweens.add({
+        targets: [choiceBadge, choiceLabel],
+        scaleX: 1,
+        scaleY: 1,
+        duration: 120,
+        ease: 'Quad.easeOut',
+      });
     });
 
     zone.on('pointerdown', () => {
@@ -219,7 +305,7 @@ export default class ConcertRunPanel extends Phaser.Scene {
       bg.clear();
       bg.fillStyle(0x1f3b2a, 0.92);
       bg.fillRoundedRect(x, y, cardW, h, 12);
-      bg.lineStyle(2, 0x7cffcb, 0.9);
+      bg.lineStyle(2, 0x7cffcb, 0.95);
       bg.strokeRoundedRect(x, y, cardW, h, 12);
 
       this.applyEffects(answer.effects);
@@ -230,7 +316,7 @@ export default class ConcertRunPanel extends Phaser.Scene {
       });
     });
 
-    container.add([bg, label, zone]);
+    container.add([bg, choiceBadge, choiceLabel, label, zone]);
     return container;
   }
 
