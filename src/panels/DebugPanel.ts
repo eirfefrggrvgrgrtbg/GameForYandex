@@ -69,11 +69,6 @@ export default class DebugPanel extends Phaser.Scene {
   }
 
   create() {
-    if (!import.meta.env.DEV) {
-      this.scene.stop();
-      return;
-    }
-
     const width = this.cameras.main.width;
     const height = this.cameras.main.height;
 

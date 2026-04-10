@@ -103,7 +103,7 @@ export const GameConfig: Phaser.Types.Core.GameConfig = {
     TimingGame,
     HoldZoneGame,
     SequenceGame,
-    ...(import.meta.env.DEV ? [DebugPanel] : []),
+    DebugPanel,
   ],
 };
 

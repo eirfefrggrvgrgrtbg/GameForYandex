@@ -70,7 +70,7 @@ export default class HubScene extends Phaser.Scene {
       });
     }
 
-    if (import.meta.env.DEV && this.input.keyboard) {
+    if (this.input.keyboard) {
       this.debugToggleKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.F8);
       this.debugToggleKey.on('down', () => {
         if (this.scene.isActive('DebugPanel')) {
