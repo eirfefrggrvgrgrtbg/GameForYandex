@@ -34,6 +34,7 @@ import PremiumShopPanel from './panels/PremiumShopPanel';
 import EquipmentShopPanel from './panels/EquipmentShopPanel';
 import FeatPanel from './panels/FeatPanel';
 import TrackSummaryPanel from './panels/TrackSummaryPanel';
+import DebugPanel from './panels/DebugPanel';
 
 // Scenes
 import EndingScene from './scenes/EndingScene';
@@ -102,6 +103,7 @@ export const GameConfig: Phaser.Types.Core.GameConfig = {
     TimingGame,
     HoldZoneGame,
     SequenceGame,
+    ...(import.meta.env.DEV ? [DebugPanel] : []),
   ],
 };
 

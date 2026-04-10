@@ -84,4 +84,17 @@ export interface PlayerState {
   // Weekly economy pressure
   livingCostDebt: number;
   creativeDebtLock: boolean;
+
+  // Dev/debug-only switches (used by hidden debug panel in development mode)
+  devOverrides?: {
+    rentDisabled: boolean;
+    weeklyCostsDisabled: boolean;
+    rentMultiplier: number;
+    taskPanelEnabled: boolean;
+    graduationCutsceneSeen: boolean;
+    musicloudLetterSeen: boolean;
+    stageTransitionPending: boolean;
+    criticReviewShown: boolean;
+    currentObjectiveState: string;
+  };
 }

@@ -24,7 +24,7 @@ export const STAGE_DEFINITIONS: StageInfo[] = [
     level: 2,
     name: 'Локальная звезда',
     nameRu: 'Съемная квартира',
-    fansRequired: 500,
+    fansRequired: 800,
     storyGoal: 'Удержаться на плаву одному. Оплачивать жилье и не вернуться домой с позором.',
     pressure: 'Появились еженедельные расходы на аренду. Хозяин квартиры грозится выселить, если просрочишь хоть день.',
     newUnlocks: ['Оборудование: MIDI, Вокал-чейн', 'Новые подработки: Офис, Гострайт', 'Лизинг качественных битов'],
@@ -69,7 +69,7 @@ export class StageProgression {
   }
 
   static getStageLevel(fans: number): number {
-    if (fans < 500) return 1;
+    if (fans < 800) return 1;
     if (fans < 2000) return 2;
     if (fans < 10000) return 3;
     if (fans < 50000) return 4;

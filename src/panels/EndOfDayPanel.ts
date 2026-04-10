@@ -31,13 +31,18 @@ export default class EndOfDayPanel extends Phaser.Scene {
       info += 'Энергия на нуле. Ты вырубился, все активности остановлены до утра.\n\n';
     }
     info += 'Сон восстанавливает энергию.\nОчки стресса и настроения падают.\n';
+    const schoolFinished = state.examsPassed > 0;
     if (state.stage === 1) {
-      info += 'Готовность к учебе: -20\n';
+      if (schoolFinished) {
+        info += 'Школа: окончена. Цель: 800 фанатов для письма Musicloud.\n';
+      } else {
+        info += 'Готовность к учебе: -20\n';
+      }
     }
     info += '\n';
 
     // Stage 1 school controls on days 10/20/30/40.
-    const isControlDay = state.stage === 1 && isStage1ControlDay(state.day);
+    const isControlDay = state.stage === 1 && !schoolFinished && isStage1ControlDay(state.day);
     if (isControlDay) {
       // Show preview but don't apply yet
       if (state.studyReadiness >= 50) {
@@ -54,7 +59,7 @@ export default class EndOfDayPanel extends Phaser.Scene {
       }
     }
 
-    if (state.stage === 1 && shouldTriggerStage1FinalExam(state.day + 1)) {
+    if (state.stage === 1 && !schoolFinished && shouldTriggerStage1FinalExam(state.day + 1)) {
       info += `\nИтоговый экзамен открывается на ${STAGE1_FINAL_EXAM_DAY}-й день.`;
     }
 
@@ -85,11 +90,12 @@ export default class EndOfDayPanel extends Phaser.Scene {
     }).setOrigin(0.5).setInteractive();
 
     nextBtn.on('pointerdown', () => {
+      const mgr = GameStateManager.getInstance();
+      const liveState = mgr.getState();
+
       // Apply the test results to the state before advancing
       // Re-check at the moment of click to ensure accuracy
       if (isControlDay) {
-        const mgr = GameStateManager.getInstance();
-        const liveState = mgr.getState();
         const testFailed = liveState.studyReadiness < 50; // Check NOW, not at create()
 
         if (testFailed) {
@@ -109,12 +115,12 @@ export default class EndOfDayPanel extends Phaser.Scene {
       }
 
       // If day 50 is reached while still in stage 1, go to final exam.
-      if (state.stage === 1 && shouldTriggerStage1FinalExam(state.day + 1)) {
-        GameStateManager.getInstance().advanceDay();
+      if (liveState.stage === 1 && liveState.examsPassed === 0 && shouldTriggerStage1FinalExam(liveState.day + 1)) {
+        mgr.advanceDay();
         this.scene.stop();
         this.scene.launch('SchoolExamPanel');
       } else {
-        GameStateManager.getInstance().advanceDay();
+        mgr.advanceDay();
 
         // Show critic review panel immediately after day advance if a review became due.
         const reviewedTrack = TrackManager.getInstance().consumeNextReviewNotification();

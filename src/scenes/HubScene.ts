@@ -24,6 +24,7 @@ export default class HubScene extends Phaser.Scene {
   private pendingCycleComplete: string[] = []; // track IDs that finished post-release cycle
   private questWidgetContainer: Phaser.GameObjects.Container | null = null;
   private hudBottomY = 0;
+  private debugToggleKey?: Phaser.Input.Keyboard.Key;
 
   // Text elements
   private TopPhaseStageText!: Phaser.GameObjects.Text;
@@ -61,6 +62,22 @@ export default class HubScene extends Phaser.Scene {
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
         this.scale.off('resize', this.handleResize, this);
         this.resizeBound = false;
+        if (this.debugToggleKey) {
+          this.debugToggleKey.off('down');
+          this.debugToggleKey.destroy();
+          this.debugToggleKey = undefined;
+        }
+      });
+    }
+
+    if (import.meta.env.DEV && this.input.keyboard) {
+      this.debugToggleKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.F8);
+      this.debugToggleKey.on('down', () => {
+        if (this.scene.isActive('DebugPanel')) {
+          this.scene.stop('DebugPanel');
+          return;
+        }
+        this.scene.launch('DebugPanel');
       });
     }
 
@@ -314,7 +331,7 @@ export default class HubScene extends Phaser.Scene {
     const debtPart = state.livingCostDebt > 0 ? ` | Долг $${state.livingCostDebt}` : '';
     this.moneyText.setText(isMobileNarrow ? `💵 $${state.money}${debtPart}` : `💵 Деньги: $${state.money}${debtPart}`);
     this.energyText.setText(isMobileNarrow ? `⚡ ${state.energy}/100` : `⚡ Энергия: ${state.energy}/100`);
-    if (state.stage === 1) {
+    if (state.stage === 1 && state.examsPassed === 0) {
       const daysToControl = getDaysUntilNextStage1Control(state.day);
       const daysToFinal = getDaysUntilStage1Final(state.day);
       const controlLabel = daysToControl === null
@@ -457,7 +474,7 @@ export default class HubScene extends Phaser.Scene {
     const cards: CardDef[] = [];
 
     if (this.currentTab === 'home') {
-      if (state.stage === 1) {
+      if (state.stage === 1 && state.examsPassed === 0) {
         cards.push({
           title: 'Засесть за Учебу',
           sub: 'Поднять готовность к срезам и выпускным экзаменам.',
@@ -1299,6 +1316,11 @@ export default class HubScene extends Phaser.Scene {
     const width = this.cameras.main.width;
     if (width < 900) return; // Only for PC/Desktop
 
+    const state = GameStateManager.getInstance().getState();
+    if (state.devOverrides?.taskPanelEnabled === false) {
+      return;
+    }
+
     const questsData = QuestManager.getInstance().getActiveQuests();
     if (questsData.length === 0) return;
 
@@ -1307,7 +1329,6 @@ export default class HubScene extends Phaser.Scene {
     const widgetW = 280;
     const widgetX = 16;
     const widgetTopOffset = 6;
-    const state = GameStateManager.getInstance().getState();
     const widgetY = this.hudBottomY + widgetTopOffset;
 
     const questRowH = 82;

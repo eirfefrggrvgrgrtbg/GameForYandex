@@ -16,6 +16,12 @@ export default class SchoolExamPanel extends Phaser.Scene {
 
     const state = GameStateManager.getInstance().getState();
 
+    if (state.examsPassed > 0) {
+      this.scene.stop();
+      this.scene.resume('HubScene');
+      return;
+    }
+
     if (state.examAttemptsLeft <= 0) {
       this.playSchoolFailCutscene();
       return;
@@ -42,8 +48,7 @@ export default class SchoolExamPanel extends Phaser.Scene {
         // Success
         liveState.examsPassed += 1;
         liveState.examAttemptsLeft = 3;
-        mgr.setStage(2); // graduation + monetization unlock checks
-        mgr.save();
+        mgr.save();  // DO NOT setStage(2) here! Let GraduationPanel or Fan Checks handle it.
         this.scene.stop();
         this.scene.launch('GraduationPanel');
       } else {

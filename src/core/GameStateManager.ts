@@ -94,6 +94,17 @@ export class GameStateManager {
       dayEndReason: null,
       livingCostDebt: 0,
       creativeDebtLock: false,
+      devOverrides: {
+        rentDisabled: false,
+        weeklyCostsDisabled: false,
+        rentMultiplier: 1,
+        taskPanelEnabled: true,
+        graduationCutsceneSeen: false,
+        musicloudLetterSeen: false,
+        stageTransitionPending: false,
+        criticReviewShown: false,
+        currentObjectiveState: 'story',
+      },
     };
   }
 
@@ -159,6 +170,10 @@ export class GameStateManager {
         ownedEquipment: (loadedState.ownedEquipment || [])
           .filter((itemId: string) => isEquipmentId(itemId))
           .filter((itemId: EquipmentId, idx: number, arr: EquipmentId[]) => arr.indexOf(itemId) === idx),
+        devOverrides: {
+          ...defaults.devOverrides,
+          ...(loadedState.devOverrides || {}),
+        },
       };
 
       const loadedTracks = SaveLoadService.load('track_manager_save');
@@ -258,7 +273,7 @@ export class GameStateManager {
     }
 
     // Weekly living costs scale with career phase.
-    if (this.state.day % 7 === 0) {
+    if (this.state.day % 7 === 0 && !this.state.devOverrides?.weeklyCostsDisabled) {
       this.applyWeeklyLivingCost();
     }
 
@@ -299,10 +314,13 @@ export class GameStateManager {
       this.state.fans = Math.max(0, this.state.fans + reviewTick.totalFanGain);
 
       const stageUp = StageProgression.checkStageUp(oldFans, this.state.fans);
-      if (stageUp && (this.state.stage > 1 || stageUp.level <= 1)) {
-        this.state.stage = stageUp.level;
-        this.checkMonetizationUnlock();
-        this.onStageUp(stageUp);
+      if (stageUp) {
+        const canProgress = (stageUp.level === 2 && this.state.examsPassed > 0) || this.state.stage > 1 || stageUp.level <= 1;
+        if (canProgress) {
+          this.state.stage = stageUp.level;
+          this.checkMonetizationUnlock();
+          this.onStageUp(stageUp);
+        }
       }
     }
 
@@ -394,10 +412,13 @@ export class GameStateManager {
     
     // Check for stage progression
     const stageUp = StageProgression.checkStageUp(oldFans, this.state.fans);
-    if (stageUp && (this.state.stage > 1 || stageUp.level <= 1)) {
-      this.state.stage = stageUp.level;
-      this.checkMonetizationUnlock();
-      this.onStageUp(stageUp);
+    if (stageUp) {
+      const canProgress = (stageUp.level === 2 && this.state.examsPassed > 0) || this.state.stage > 1 || stageUp.level <= 1;
+      if (canProgress) {
+        this.state.stage = stageUp.level;
+        this.checkMonetizationUnlock();
+        this.onStageUp(stageUp);
+      }
     }
     
     this.save();
@@ -534,14 +555,26 @@ export class GameStateManager {
 
   public getWeeklyLivingCost(stage: number = this.state.stage): number {
     const stageLevel = Math.max(1, Math.min(5, stage));
+
+    if (this.state.devOverrides?.rentDisabled) {
+      return 0;
+    }
+    
+    // In transition phase: finished exams but still in stage 1 -> rent is free!
+    if (stageLevel === 1 && this.state.examsPassed > 0) {
+      return 0;
+    }
+
     const byStage: Record<number, number> = {
       1: 0,
-      2: 240,
-      3: 1800,
-      4: 8500,
-      5: 35000,
+      2: 120, // 50% discount from 240
+      3: 900, // 50% discount from 1800
+      4: 4250, // 50% discount from 8500
+      5: 17500, // 50% discount from 35000
     };
-    return byStage[stageLevel] ?? 35000;
+    const base = byStage[stageLevel] ?? 17500;
+    const multiplier = Math.max(0, this.state.devOverrides?.rentMultiplier ?? 1);
+    return Math.round(base * multiplier);
   }
 
   public purchasePremiumUpgrade(key: PremiumUpgradeKey): { ok: boolean; message: string } {
@@ -733,9 +766,9 @@ export class GameStateManager {
       return;
     }
 
-    if (this.state.stage >= 2) {
+    if (this.state.stage >= 2 && this.state.examsPassed > 0) {
       this.state.monetizationUnlocked = true;
-      this.state.pendingAdminMessage = 'Школа позади. Домашек больше нет. Musicloud предложил монетизацию. Теперь я локальный артист, но город уже ждёт.';
+      this.state.pendingAdminMessage = 'Привет!\n\nМы внимательно следили за вашими релизами. Ваши треки уверенно набирают аудиторию, и мы видим в вас реальный потенциал.\n\nПлатформа принимает решение подключить вам базовую монетизацию. Продолжайте выпускать музыку — теперь ваш рост начнет приносить доход.\n\nС уважением, поддержка Musicloud.';
     }
   }
 }
