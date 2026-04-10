@@ -10,9 +10,10 @@ import Phaser from 'phaser';
 // ─── Constants ────────────────────────────────────────────────────────────────
 const DURATION_MS       = 60_000;  // 60 second session
 const TARGET_SCORE      = 30;      // points needed for full success
-const SPAWN_INTERVAL_SLOW = 4_800; // ms between spawns in first half
-const SPAWN_INTERVAL_FAST = 2_600; // ms between spawns in second half
-const MAX_ON_SCREEN     = 3;       // simultaneous targets cap
+const TARGET_DENSITY_MULTIPLIER = 6;
+const SPAWN_INTERVAL_SLOW = Math.round(4_800 / TARGET_DENSITY_MULTIPLIER); // 6x denser early phase
+const SPAWN_INTERVAL_FAST = Math.round(2_600 / TARGET_DENSITY_MULTIPLIER); // 6x denser late phase
+const MAX_ON_SCREEN     = 3 * TARGET_DENSITY_MULTIPLIER;       // simultaneous targets cap
 const TARGET_LIFETIME   = 4_200;   // ms before a target auto-disappears
 
 // ─── Public types ─────────────────────────────────────────────────────────────

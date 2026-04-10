@@ -26,6 +26,7 @@ export default class ClipPanel extends BasePanel {
 
   constructor() {
     super('ClipPanel', 'Съёмка Клипа');
+    this.isActionsAutoRendered = false;
   }
 
   create() {
@@ -35,56 +36,96 @@ export default class ClipPanel extends BasePanel {
 
   private buildUI() {
     const width = this.cameras.main.width;
+    const height = this.cameras.main.height;
     const tracks = TrackManager.getInstance().getAllTracks().filter(t => !t.hasShotClip && !!t.result);
 
     this.add.text(width / 2, 82, 'КЛИПЫ', {
-      font: 'bold 22px Arial', color: '#ffffff'
+      font: 'bold 24px Arial', color: '#ffffff'
+    }).setOrigin(0.5);
+
+    this.add.text(width / 2, 108, 'Выбери трек и запусти режим съёмки', {
+      font: '13px Arial', color: '#9aa3c7', align: 'center'
     }).setOrigin(0.5);
 
     if (tracks.length === 0) {
-      this.add.text(width / 2, 188, 'Нет треков с готовым ревью для клипа.', {
+      this.add.text(width / 2, 208, 'Нет треков с готовым ревью для клипа.', {
         font: '16px Arial', color: '#888', align: 'center'
       }).setOrigin(0.5);
 
-      this.add.text(width / 2, 250, 'Сними и выпусти трек, затем возвращайся в «Клипы».', {
+      this.add.text(width / 2, 244, 'Сними и выпусти трек, затем возвращайся в «Клипы».', {
         font: '13px Arial', color: '#a3a3b8', align: 'center'
       }).setOrigin(0.5);
       return;
     }
 
+    const panelTop = 138;
+    const panelHeight = Math.min(420, Math.max(320, height - 250));
+    this.add.rectangle(width / 2, panelTop + panelHeight / 2, width * 0.88, panelHeight, 0x11162a, 0.42)
+      .setStrokeStyle(1, 0x4b5a89, 0.5);
+
     let selectedTrackId = tracks[tracks.length - 1].id;
     let selectedTrackName = tracks[tracks.length - 1].name;
 
-    const ctaBtn = this.add.text(width / 2, 146, 'СНЯТЬ КЛИП', {
+    const selectedTrackText = this.add.text(width / 2, panelTop + 34, `Выбран: "${selectedTrackName}"`, {
+      font: 'bold 15px Arial', color: '#dbe4ff', align: 'center', wordWrap: { width: width * 0.72 }
+    }).setOrigin(0.5);
+
+    const ctaBtn = this.add.text(width / 2, panelTop + 82, 'СНЯТЬ КЛИП', {
       font: 'bold 24px Arial',
       color: '#0b0b0b',
       backgroundColor: '#ffd166',
       padding: { x: 30, y: 14 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
-    const selectedTrackText = this.add.text(width / 2, 198, `Выбран трек: "${selectedTrackName}"`, {
-      font: '13px Arial', color: '#c9d2ff', align: 'center', wordWrap: { width: width * 0.84 }
-    }).setOrigin(0.5);
-
     ctaBtn.on('pointerdown', () => this.showClipOptions(selectedTrackId, selectedTrackName));
 
-    this.add.text(width / 2, 234, 'Или выбери другой трек ниже:', {
-      font: '13px Arial', color: '#aaa'
+    this.add.text(width / 2, panelTop + 130, 'Доступные треки:', {
+      font: '13px Arial', color: '#9aa3c7'
     }).setOrigin(0.5);
 
-    let startY = 264;
-    tracks.slice(-5).reverse().forEach(track => {
-      const bg = this.add.rectangle(width / 2, startY, width * 0.8, 30, 0x333344).setInteractive();
-      this.add.text(width / 2, startY, track.name, { font: '16px Arial', color: '#fff' }).setOrigin(0.5);
-      
+    const visibleTracks = tracks.slice(-6).reverse();
+    const rowStartY = panelTop + 164;
+    const rowGap = 44;
+    const rowBgs: Phaser.GameObjects.Rectangle[] = [];
+    const rowLabels: Phaser.GameObjects.Text[] = [];
+
+    const applySelectionStyle = () => {
+      visibleTracks.forEach((track, idx) => {
+        const isSelected = track.id === selectedTrackId;
+        rowBgs[idx].setFillStyle(isSelected ? 0x5e5130 : 0x32384f, isSelected ? 0.96 : 0.85);
+        rowBgs[idx].setStrokeStyle(1, isSelected ? 0xffd166 : 0x6b7392, isSelected ? 0.95 : 0.5);
+        rowLabels[idx].setColor(isSelected ? '#fff7db' : '#dde2ff');
+      });
+    };
+
+    visibleTracks.forEach((track, idx) => {
+      const y = rowStartY + idx * rowGap;
+      const bg = this.add.rectangle(width / 2, y, width * 0.8, 34, 0x32384f, 0.85)
+        .setStrokeStyle(1, 0x6b7392, 0.5)
+        .setInteractive({ useHandCursor: true });
+
+      const title = this.add.text(width / 2, y, track.name, {
+        font: '15px Arial', color: '#dde2ff',
+      }).setOrigin(0.5);
+
       bg.on('pointerdown', () => {
         selectedTrackId = track.id;
         selectedTrackName = track.name;
-        selectedTrackText.setText(`Выбран трек: "${selectedTrackName}"`);
+        selectedTrackText.setText(`Выбран: "${selectedTrackName}"`);
+        applySelectionStyle();
       });
 
-      startY += 40;
+      rowBgs.push(bg);
+      rowLabels.push(title);
     });
+
+    applySelectionStyle();
+
+    if (tracks.length > visibleTracks.length) {
+      this.add.text(width / 2, rowStartY + visibleTracks.length * rowGap + 12, `И ещё ${tracks.length - visibleTracks.length} трек(ов) в архиве`, {
+        font: '11px Arial', color: '#6f7899'
+      }).setOrigin(0.5);
+    }
   }
 
   private showClipOptions(trackId: string, trackName: string) {
