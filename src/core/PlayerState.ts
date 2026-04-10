@@ -85,6 +85,18 @@ export interface PlayerState {
   livingCostDebt: number;
   creativeDebtLock: boolean;
 
+  // Story progression flags for stage 2 -> 3 family crisis arc
+  storyProgress: {
+    stage2AccidentTriggered: boolean;
+    stage2AccidentCutsceneSeen: boolean;
+    stage2MedicalGoalActive: boolean;
+    stage2MedicalFundsDelivered: boolean;
+    stage3TransitionComplete: boolean;
+    stage3UnlockedDay: number | null;
+    stage3ConcertCutsceneSeen: boolean;
+    concertsUnlocked: boolean;
+  };
+
   // Dev/debug-only switches (used by hidden debug panel in development mode)
   devOverrides?: {
     rentDisabled: boolean;

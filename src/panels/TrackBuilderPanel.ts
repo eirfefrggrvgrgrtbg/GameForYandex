@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
 import type { PlayerState } from '../core/PlayerState';
-import { TrackComponents } from '../data/TrackConfig';
+import { TrackComponents, getMoodBoostByCriticScore } from '../data/TrackConfig';
 import { TrackManager } from '../core/TrackManager';
 import { UIFactory } from '../ui/UIFactory';
 import { EquipmentId, EQUIPMENT_ITEMS } from '../data/EquipmentConfig';
@@ -694,7 +694,7 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     const trackCosts = this.calculateSpentMoney(true);
 
     const totalMoneySpent = trackCosts > 0 ? -trackCosts : 0;
-    const dayEnded = gsm.applyActionEffects(30, { money: totalMoneySpent });
+    const dayEnded = gsm.applyActionEffects(30, { money: totalMoneySpent }, { context: 'music' });
 
     const featQualityBonus = (selectedFeat?.qualityBonus ?? 0) + this.featDeal.qualityBonus;
     const featPromoBonus = (selectedFeat?.promoBonus ?? 0) + this.featDeal.promoBonus;
@@ -709,6 +709,15 @@ export default class TrackBuilderPanel extends Phaser.Scene {
       hasFeature: !!selectedFeat,
       hasClip: false,
     };
+
+    const musicEfficiency = gsm.getMusicEfficiencyMultiplier(state);
+    if (musicEfficiency < 0.999) {
+      components.beatQuality = Phaser.Math.Clamp(Math.round(components.beatQuality * musicEfficiency), 1, 100);
+      components.lyricsQuality = Phaser.Math.Clamp(Math.round(components.lyricsQuality * musicEfficiency), 1, 100);
+      components.recordingQuality = Phaser.Math.Clamp(Math.round(components.recordingQuality * musicEfficiency), 1, 100);
+      components.mixingQuality = Phaser.Math.Clamp(Math.round(components.mixingQuality * musicEfficiency), 1, 100);
+      components.promoScore = Phaser.Math.Clamp(Math.round(components.promoScore * musicEfficiency), 5, 100);
+    }
 
     const skillLevels = {
       text: state.skills.text.level,
@@ -729,6 +738,12 @@ export default class TrackBuilderPanel extends Phaser.Scene {
       state.stage,
       state.premiumUpgrades.musicloudPro,
       setupBonuses,
+      {
+        fans: state.fans,
+        totalReleases: state.totalReleases,
+        stress: state.stress,
+        burnout: state.burnout,
+      },
     );
 
     gsm.incrementReleases();
@@ -755,8 +770,9 @@ export default class TrackBuilderPanel extends Phaser.Scene {
       // Stage 4+ has zero critic delay: show full review panel right after release.
       if (reviewDueDay <= state.day && track.result) {
         track.reviewedDay = state.day;
+        TrackManager.getInstance().markReviewAsShown(track.id);
         const criticScore = track.result.criticScore;
-        const moodBoost = criticScore >= 42 ? 16 : criticScore >= 35 ? 10 : criticScore >= 27 ? 5 : -4;
+        const moodBoost = getMoodBoostByCriticScore(criticScore);
         live.mood = Math.max(0, Math.min(100, live.mood + moodBoost));
         gsm.save();
         this.scene.launch('TrackReviewPanel', { trackId: track.id });

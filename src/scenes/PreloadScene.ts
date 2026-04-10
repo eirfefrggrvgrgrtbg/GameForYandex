@@ -46,5 +46,8 @@ export default class PreloadScene extends Phaser.Scene {
     this.load.image('bg_studio_phase1', 'assets/images/bg_studio_phase1.png');
     this.load.image('floating_icons', 'assets/images/floating_icons.png');
     this.load.image('work_bg', 'assets/images/work_bg.png');
+    this.load.image('concert_bg_1', 'assets/images/concert_1.png');
+    this.load.image('concert_bg_2', 'assets/images/concert_2.png');
+    this.load.image('concert_bg_3', 'assets/images/concert_3.png');
   }
 }

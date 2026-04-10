@@ -114,27 +114,39 @@ export default class TrackReviewPanel extends Phaser.Scene {
       font: 'bold 22px Arial', color: '#ffcc88'
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, scoreY + 28, `Итог: ${result.grade} • ${statusLabels[result.status]}`, {
+    const verdict = result.verdict ?? this.getFallbackVerdict(result.criticScore);
+    this.add.text(width / 2, scoreY + 28, `Вердикт: ${result.grade} • ${verdict}`, {
       font: 'bold 14px Arial', color: '#a0ffcf'
+    }).setOrigin(0.5);
+
+    this.add.text(width / 2, scoreY + 48, `Отклик аудитории: ${statusLabels[result.status]}`, {
+      font: '13px Arial', color: '#9fd6ff'
     }).setOrigin(0.5);
 
     // Show accrued metrics so far (not final)
     const isComplete = track.postReleaseComplete;
     const metricsLabel = isComplete ? 'Итого' : 'Текущие';
-    this.add.text(width / 2, scoreY + 58, `${metricsLabel}: 👁 ${this.fmtViews(track.accruedViews)}   👥 +${track.accruedFanGain}   ⭐ +${track.accruedPopGain}`, {
+    this.add.text(width / 2, scoreY + 72, `${metricsLabel}: 👁 ${this.fmtViews(track.accruedViews)}   👥 +${track.accruedFanGain}   ⭐ +${track.accruedPopGain}`, {
       font: '13px Arial', color: '#cbe0ff', align: 'center'
     }).setOrigin(0.5);
 
     // Stage-aware critic reaction text
-    this.add.text(width / 2, scoreY + 84, `"${criticReaction}"`, {
+    this.add.text(width / 2, scoreY + 98, `"${criticReaction}"`, {
       font: 'italic 12px Arial', color: '#e7b7ff', align: 'center', wordWrap: { width: cw - 44 }
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, scoreY + 110, `Сводка: ${result.summary}`, {
+    this.add.text(width / 2, scoreY + 124, `Сводка: ${result.summary}`, {
       font: '11px Arial', color: '#9ea5cc', align: 'center', wordWrap: { width: cw - 44 }
     }).setOrigin(0.5);
 
-    const adY = Math.min(panelBottom - 28, scoreY + 144);
+    const insights = (result.insights && result.insights.length > 0)
+      ? result.insights.slice(0, 3)
+      : this.getFallbackInsights(result.criticScore);
+    this.add.text(width / 2, scoreY + 154, `Почему такой результат:\n• ${insights.join('\n• ')}`, {
+      font: '11px Arial', color: '#c9d0f1', align: 'left', wordWrap: { width: cw - 60 }
+    }).setOrigin(0.5, 0);
+
+    const adY = Math.min(panelBottom - 22, scoreY + 230);
     if (!track.adBoosted) {
       const adBtn = this.add.text(width / 2, adY, 'Продвинуть трек (реклама) [СМОТРЕТЬ РЕКЛАМУ]', {
         font: 'bold 13px Arial',
@@ -189,6 +201,34 @@ export default class TrackReviewPanel extends Phaser.Scene {
     if (percent < 60) return 'Слушать можно, но забудется через минуту. Средняк.';
     if (percent < 80) return 'А вот это уже уровень. Местами качает очень сильно.';
     return 'Бэнгер. Идеальное сведение и сумасшедшая харизма.';
+  }
+
+  private getFallbackVerdict(criticScore: number): string {
+    if (criticScore >= 48) return 'ХИТ / ПОЧТИ ИДЕАЛ';
+    if (criticScore >= 43) return 'ОЧЕНЬ СИЛЬНЫЙ РЕЛИЗ';
+    if (criticScore >= 35) return 'ХОРОШИЙ РЕЛИЗ';
+    if (criticScore >= 25) return 'СРЕДНИЙ РЕЗУЛЬТАТ';
+    if (criticScore >= 15) return 'СЛАБЫЙ РЕЛИЗ';
+    return 'ПРОВАЛ';
+  }
+
+  private getFallbackInsights(criticScore: number): string[] {
+    if (criticScore >= 43) {
+      return [
+        'Сильные критерии качества дали высокий итоговый балл.',
+        'Аудитория получила релиз, который реально цепляет.',
+      ];
+    }
+    if (criticScore >= 25) {
+      return [
+        'Трек получился рабочим, но без яркого преимущества.',
+        'Для роста нужен сильнее материал или более точное промо.',
+      ];
+    }
+    return [
+      'Критики увидели слабые места в качестве релиза.',
+      'Нужны сильнее музыка, подача и поддержка промо.',
+    ];
   }
 
   private fmtViews(v: number): string {

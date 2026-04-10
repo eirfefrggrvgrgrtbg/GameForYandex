@@ -122,6 +122,13 @@ export default class TrackSummaryPanel extends Phaser.Scene {
       font: 'bold 18px Arial', color: statusColors[result.status] ?? '#fff'
     }).setOrigin(1, 0);
 
+    this.add.text(leftX, cardY + 182, 'Вердикт:', {
+      font: '12px Arial', color: '#a3b7cf'
+    });
+    this.add.text(rightX, cardY + 182, result.verdict ?? '—', {
+      font: 'bold 12px Arial', color: '#d7ffe8'
+    }).setOrigin(1, 0);
+
     // Critic reaction
     const criticY = cardY + cardH + 18;
     if (track.criticReaction) {
@@ -131,9 +138,15 @@ export default class TrackSummaryPanel extends Phaser.Scene {
       }).setOrigin(0.5);
     }
 
+    if (result.insights && result.insights.length > 0) {
+      this.add.text(width / 2, criticY + 26, `Причины: ${result.insights.slice(0, 2).join(' | ')}`, {
+        font: '11px Arial', color: '#b8c5e8', align: 'center', wordWrap: { width: cw - 24 }
+      }).setOrigin(0.5);
+    }
+
     // Viral badge
     if (result.viralHit) {
-      this.add.text(width / 2, criticY + 30, '🔥 ВИРУСНЫЙ ХИТ!', {
+      this.add.text(width / 2, criticY + 52, '🔥 ВИРУСНЫЙ ХИТ!', {
         font: 'bold 14px Arial', color: '#ff4488'
       }).setOrigin(0.5);
     }

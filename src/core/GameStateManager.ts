@@ -16,8 +16,14 @@ import { getFeatArtistById } from '../data/FeatArtistsConfig';
 
 export type { PlayerState, TimePhase } from './PlayerState';
 export type PremiumUpgradeKey = 'royaltyManager' | 'autoHustle' | 'musicloudPro' | 'unlimitedCard';
+export type ActionEffectContext = 'general' | 'work' | 'music';
 
 export class GameStateManager {
+  public static readonly BURNOUT_STRESS_THRESHOLD = 70;
+  public static readonly BURNOUT_WORK_MULTIPLIER = 0.7;
+  public static readonly BURNOUT_MUSIC_MULTIPLIER = 0.8;
+  public static readonly BURNOUT_GENERAL_MULTIPLIER = 0.85;
+
   private static instance: GameStateManager;
   private state: PlayerState;
 
@@ -94,6 +100,16 @@ export class GameStateManager {
       dayEndReason: null,
       livingCostDebt: 0,
       creativeDebtLock: false,
+      storyProgress: {
+        stage2AccidentTriggered: false,
+        stage2AccidentCutsceneSeen: false,
+        stage2MedicalGoalActive: false,
+        stage2MedicalFundsDelivered: false,
+        stage3TransitionComplete: false,
+        stage3UnlockedDay: null,
+        stage3ConcertCutsceneSeen: false,
+        concertsUnlocked: false,
+      },
       devOverrides: {
         rentDisabled: false,
         weeklyCostsDisabled: false,
@@ -108,10 +124,17 @@ export class GameStateManager {
     };
   }
 
-  public addSkillExp(skillKey: keyof PlayerState['skills'], amount: number) {
+  public addSkillExp(skillKey: keyof PlayerState['skills'], amount: number, context: ActionEffectContext = 'general') {
     if (!this.state) return;
+
+    const multiplier = this.getActionEfficiencyMultiplier(context);
+    const adjustedAmount = this.scalePositiveValue(amount, multiplier);
+    if (adjustedAmount <= 0) {
+      return;
+    }
+
     const skill = this.state.skills[skillKey];
-    skill.exp += amount;
+    skill.exp += adjustedAmount;
 
     // Improved level up logic: level * 80 exp (was level * 100)
     // This makes progression more balanced across levels
@@ -170,11 +193,27 @@ export class GameStateManager {
         ownedEquipment: (loadedState.ownedEquipment || [])
           .filter((itemId: string) => isEquipmentId(itemId))
           .filter((itemId: EquipmentId, idx: number, arr: EquipmentId[]) => arr.indexOf(itemId) === idx),
+        storyProgress: {
+          ...defaults.storyProgress,
+          ...(loadedState.storyProgress || {}),
+        },
         devOverrides: {
           ...defaults.devOverrides,
           ...(loadedState.devOverrides || {}),
         },
       };
+
+      // Backward compatibility for old saves that were already on later stages.
+      if (!loadedState.storyProgress && this.state.stage >= 3) {
+        this.state.storyProgress.stage2AccidentTriggered = true;
+        this.state.storyProgress.stage2AccidentCutsceneSeen = true;
+        this.state.storyProgress.stage2MedicalGoalActive = false;
+        this.state.storyProgress.stage2MedicalFundsDelivered = true;
+        this.state.storyProgress.stage3TransitionComplete = true;
+        this.state.storyProgress.stage3ConcertCutsceneSeen = true;
+        this.state.storyProgress.concertsUnlocked = true;
+        this.state.storyProgress.stage3UnlockedDay = this.state.day;
+      }
 
       const loadedTracks = SaveLoadService.load('track_manager_save');
       if (loadedTracks) {
@@ -218,6 +257,154 @@ export class GameStateManager {
       this.state.playerName = name.trim();
       this.save();
     }
+  }
+
+  private ensureStoryProgress() {
+    if (!this.state.storyProgress) {
+      this.state.storyProgress = {
+        stage2AccidentTriggered: false,
+        stage2AccidentCutsceneSeen: false,
+        stage2MedicalGoalActive: false,
+        stage2MedicalFundsDelivered: false,
+        stage3TransitionComplete: false,
+        stage3UnlockedDay: null,
+        stage3ConcertCutsceneSeen: false,
+        concertsUnlocked: false,
+      };
+    }
+  }
+
+  public getStoryProgress() {
+    this.ensureStoryProgress();
+    return this.state.storyProgress;
+  }
+
+  public tryTriggerFamilyAccidentStory(): boolean {
+    this.ensureStoryProgress();
+    const progress = this.state.storyProgress;
+    if (progress.stage2AccidentTriggered) {
+      return false;
+    }
+
+    const triggerReached =
+      this.state.stage === 2 &&
+      this.state.fans >= 3000 &&
+      this.state.totalReleases > 10;
+
+    if (!triggerReached) {
+      return false;
+    }
+
+    progress.stage2AccidentTriggered = true;
+    progress.stage2AccidentCutsceneSeen = true;
+    progress.stage2MedicalGoalActive = true;
+    progress.stage2MedicalFundsDelivered = false;
+    this.logEvent('Сюжет: поступил звонок из больницы. Срочно нужно $5000 на лечение родителей.');
+    this.save();
+    return true;
+  }
+
+  public shouldStartFamilyPaymentStory(): boolean {
+    this.ensureStoryProgress();
+    const progress = this.state.storyProgress;
+    return (
+      this.state.stage === 2 &&
+      progress.stage2MedicalGoalActive &&
+      !progress.stage2MedicalFundsDelivered &&
+      this.state.money >= 5000
+    );
+  }
+
+  public shouldStartConcertUnlockStory(): boolean {
+    this.ensureStoryProgress();
+    const progress = this.state.storyProgress;
+    if (!progress.stage3TransitionComplete || progress.concertsUnlocked || progress.stage3ConcertCutsceneSeen) {
+      return false;
+    }
+    if (progress.stage3UnlockedDay === null) {
+      return false;
+    }
+    return this.state.stage >= 3 && this.state.day >= progress.stage3UnlockedDay + 2 && this.state.phase === 'Morning';
+  }
+
+  public getStoryObjectiveText(): string | null {
+    this.ensureStoryProgress();
+    const progress = this.state.storyProgress;
+
+    if (progress.stage2MedicalGoalActive && !progress.stage2MedicalFundsDelivered) {
+      const current = Math.min(this.state.money, 5000);
+      return `СЮЖЕТ: собрать $5000 на лечение родителей (${current}/5000).`;
+    }
+
+    return null;
+  }
+
+  public runStoryAction(action: 'family_crisis_payment' | 'unlock_concerts') {
+    this.ensureStoryProgress();
+    const progress = this.state.storyProgress;
+
+    if (action === 'family_crisis_payment') {
+      if (!progress.stage2MedicalGoalActive || progress.stage2MedicalFundsDelivered) {
+        return;
+      }
+      if (this.state.money < 5000) {
+        this.logEvent('Сюжет: не хватило денег для перевода на лечение родителей.');
+        this.save();
+        return;
+      }
+
+      this.state.money -= 5000;
+      progress.stage2MedicalFundsDelivered = true;
+      progress.stage2MedicalGoalActive = false;
+      progress.stage3TransitionComplete = true;
+      progress.stage3UnlockedDay = this.state.day;
+      progress.stage3ConcertCutsceneSeen = true;
+      progress.concertsUnlocked = true;
+
+      if (this.state.stage < 3) {
+        this.state.stage = 3;
+      }
+
+      this.checkMonetizationUnlock();
+      this.logEvent('Сюжет: $5000 переданы в больницу. Начался новый этап карьеры.');
+      this.save();
+      return;
+    }
+
+    if (action === 'unlock_concerts') {
+      if (progress.concertsUnlocked) {
+        return;
+      }
+      progress.concertsUnlocked = true;
+      progress.stage3ConcertCutsceneSeen = true;
+      this.logEvent('Сюжет: концерты разблокированы. Пора выходить на сцену.');
+      this.save();
+    }
+  }
+
+  private canProgressToStage(targetStage: number): boolean {
+    if (targetStage <= this.state.stage) {
+      return false;
+    }
+    if (targetStage === 2) {
+      return this.state.examsPassed > 0;
+    }
+    if (targetStage === 3) {
+      this.ensureStoryProgress();
+      return this.state.storyProgress.stage3TransitionComplete;
+    }
+    return true;
+  }
+
+  private getHighestAllowedStage(currentStage: number, fanBasedStage: number): number {
+    let allowed = currentStage;
+    for (let candidate = currentStage + 1; candidate <= fanBasedStage; candidate += 1) {
+      if (!this.canProgressToStage(candidate)) {
+        break;
+      }
+      allowed = candidate;
+    }
+    return allowed;
   }
 
   public save() {
@@ -283,6 +470,10 @@ export class GameStateManager {
       day: this.state.day,
       stage: this.state.stage,
       popularity: this.state.popularity,
+      fans: this.state.fans,
+      totalReleases: this.state.totalReleases,
+      stress: this.state.stress,
+      burnout: this.state.burnout,
       monetizationUnlocked: this.state.monetizationUnlocked,
       musicloudPro: this.state.premiumUpgrades.musicloudPro,
       skills: {
@@ -310,17 +501,15 @@ export class GameStateManager {
     }
 
     if (reviewTick.totalFanGain !== 0) {
-      const oldFans = this.state.fans;
+      const oldStage = this.state.stage;
       this.state.fans = Math.max(0, this.state.fans + reviewTick.totalFanGain);
 
-      const stageUp = StageProgression.checkStageUp(oldFans, this.state.fans);
-      if (stageUp) {
-        const canProgress = (stageUp.level === 2 && this.state.examsPassed > 0) || this.state.stage > 1 || stageUp.level <= 1;
-        if (canProgress) {
-          this.state.stage = stageUp.level;
-          this.checkMonetizationUnlock();
-          this.onStageUp(stageUp);
-        }
+      const fanBasedStage = StageProgression.getStageLevel(this.state.fans);
+      const nextStage = this.getHighestAllowedStage(oldStage, fanBasedStage);
+      if (nextStage > oldStage) {
+        this.state.stage = nextStage;
+        this.checkMonetizationUnlock();
+        this.onStageUp(StageProgression.getStageInfoByLevel(nextStage));
       }
     }
 
@@ -362,13 +551,89 @@ export class GameStateManager {
     this.state.eventCooldowns[eventId] = this.state.day;
   }
 
-  public applyActionEffects(energyCost: number, stateMods: Partial<PlayerState>): boolean {
+  public isBurnoutActive(state: PlayerState = this.state): boolean {
+    return state.stress > GameStateManager.BURNOUT_STRESS_THRESHOLD;
+  }
+
+  public getActionEfficiencyMultiplier(context: ActionEffectContext = 'general', state: PlayerState = this.state): number {
+    if (!this.isBurnoutActive(state)) {
+      return 1;
+    }
+
+    if (context === 'work') {
+      return GameStateManager.BURNOUT_WORK_MULTIPLIER;
+    }
+    if (context === 'music') {
+      return GameStateManager.BURNOUT_MUSIC_MULTIPLIER;
+    }
+    return GameStateManager.BURNOUT_GENERAL_MULTIPLIER;
+  }
+
+  public getWorkEfficiencyMultiplier(state: PlayerState = this.state): number {
+    return this.getActionEfficiencyMultiplier('work', state);
+  }
+
+  public getMusicEfficiencyMultiplier(state: PlayerState = this.state): number {
+    return this.getActionEfficiencyMultiplier('music', state);
+  }
+
+  public getGeneralEfficiencyMultiplier(state: PlayerState = this.state): number {
+    return this.getActionEfficiencyMultiplier('general', state);
+  }
+
+  private scalePositiveValue(value: number, multiplier: number): number {
+    if (value <= 0 || multiplier >= 0.999) {
+      return value;
+    }
+    return Math.max(1, Math.round(value * multiplier));
+  }
+
+  private scaleDeltaForStat(delta: number, stat: 'money' | 'mood' | 'studyReadiness' | 'stress' | 'burnout', multiplier: number): number {
+    if (delta === 0 || multiplier >= 0.999) {
+      return delta;
+    }
+
+    const beneficial =
+      (stat === 'money' || stat === 'mood' || stat === 'studyReadiness') ? delta > 0 : delta < 0;
+
+    if (!beneficial) {
+      return delta;
+    }
+
+    const magnitude = Math.max(1, Math.round(Math.abs(delta) * multiplier));
+    return delta > 0 ? magnitude : -magnitude;
+  }
+
+  public applyActionEffects(
+    energyCost: number,
+    stateMods: Partial<PlayerState>,
+    options: { context?: ActionEffectContext; ignoreBurnoutPenalty?: boolean } = {}
+  ): boolean {
+    const context = options.context ?? 'general';
+    const multiplier = options.ignoreBurnoutPenalty ? 1 : this.getActionEfficiencyMultiplier(context);
+
     this.state.energy = Math.max(0, this.state.energy - energyCost);
-    if (stateMods.money) this.state.money += stateMods.money;
-    if (stateMods.mood) this.state.mood = Math.min(100, Math.max(0, this.state.mood + stateMods.mood));
-    if (stateMods.stress) this.state.stress = Math.min(100, Math.max(0, this.state.stress + stateMods.stress));
-    if (stateMods.burnout) this.state.burnout = Math.min(100, Math.max(0, this.state.burnout + stateMods.burnout));
-    if (stateMods.studyReadiness) this.state.studyReadiness = Math.min(100, Math.max(0, this.state.studyReadiness + stateMods.studyReadiness));
+
+    if (typeof stateMods.money === 'number') {
+      const moneyDelta = this.scaleDeltaForStat(stateMods.money, 'money', multiplier);
+      this.state.money += moneyDelta;
+    }
+    if (typeof stateMods.mood === 'number') {
+      const moodDelta = this.scaleDeltaForStat(stateMods.mood, 'mood', multiplier);
+      this.state.mood = Math.min(100, Math.max(0, this.state.mood + moodDelta));
+    }
+    if (typeof stateMods.stress === 'number') {
+      const stressDelta = this.scaleDeltaForStat(stateMods.stress, 'stress', multiplier);
+      this.state.stress = Math.min(100, Math.max(0, this.state.stress + stressDelta));
+    }
+    if (typeof stateMods.burnout === 'number') {
+      const burnoutDelta = this.scaleDeltaForStat(stateMods.burnout, 'burnout', multiplier);
+      this.state.burnout = Math.min(100, Math.max(0, this.state.burnout + burnoutDelta));
+    }
+    if (typeof stateMods.studyReadiness === 'number') {
+      const studyDelta = this.scaleDeltaForStat(stateMods.studyReadiness, 'studyReadiness', multiplier);
+      this.state.studyReadiness = Math.min(100, Math.max(0, this.state.studyReadiness + studyDelta));
+    }
 
     // Note: old skill update logic removed. Skills are now updated via ActionsConfig.skillExp explicitly in HubScene or Minigames
 
@@ -407,18 +672,15 @@ export class GameStateManager {
   }
 
   public addFans(amount: number) {
-    const oldFans = this.state.fans;
+    const oldStage = this.state.stage;
     this.state.fans = Math.max(0, this.state.fans + amount);
-    
-    // Check for stage progression
-    const stageUp = StageProgression.checkStageUp(oldFans, this.state.fans);
-    if (stageUp) {
-      const canProgress = (stageUp.level === 2 && this.state.examsPassed > 0) || this.state.stage > 1 || stageUp.level <= 1;
-      if (canProgress) {
-        this.state.stage = stageUp.level;
-        this.checkMonetizationUnlock();
-        this.onStageUp(stageUp);
-      }
+
+    const fanBasedStage = StageProgression.getStageLevel(this.state.fans);
+    const nextStage = this.getHighestAllowedStage(oldStage, fanBasedStage);
+    if (nextStage > oldStage) {
+      this.state.stage = nextStage;
+      this.checkMonetizationUnlock();
+      this.onStageUp(StageProgression.getStageInfoByLevel(nextStage));
     }
     
     this.save();
@@ -440,12 +702,15 @@ export class GameStateManager {
     // Check if we can advance to the next stage based on popularity
     for (let targetStage = currentStage + 1; targetStage <= 5; targetStage++) {
       const popRequired = popularityRequirements[targetStage - 1];
+      if (!this.canProgressToStage(targetStage)) {
+        break;
+      }
       
       // Can advance if: 1) have enough popularity, 2) not more than 1 stage ahead of fan-based stage
       if (this.state.popularity >= popRequired && targetStage <= fanBasedStage + 1 && targetStage > this.state.stage) {
         // Only trigger if this is a new threshold crossing
         if (oldPopularity < popRequired) {
-          const stageInfo = StageProgression.getStageInfo(this.state.fans);
+          const stageInfo = StageProgression.getStageInfoByLevel(targetStage);
           this.state.stage = targetStage;
           this.checkMonetizationUnlock();
           this.onStageUp(stageInfo);
@@ -492,8 +757,12 @@ export class GameStateManager {
   }
 
   public setStage(stage: number) {
-    const trueStage = Math.max(stage, StageProgression.getStageLevel(this.state.fans));
-    this.state.stage = Math.max(1, trueStage);
+    const fanStage = StageProgression.getStageLevel(this.state.fans);
+    let requested = Math.max(1, Math.max(stage, fanStage));
+    if (requested >= 3 && !this.canProgressToStage(3) && this.state.stage < 3) {
+      requested = 2;
+    }
+    this.state.stage = requested;
     this.checkMonetizationUnlock();
     this.save();
   }

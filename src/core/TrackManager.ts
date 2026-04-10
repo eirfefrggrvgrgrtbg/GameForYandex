@@ -4,6 +4,9 @@
  */
 import Phaser from 'phaser';
 import {
+  getMoodBoostByCriticScore,
+  getReleaseSummary,
+  getVerdictByScore,
   CriticBreakdown,
   TrackComponents,
   TrackReleaseResult,
@@ -16,7 +19,6 @@ import {
   REVENUE_PER_VIEW,
   getGrade,
   getTrackStatus,
-  GRADE_SUMMARIES,
   getCriticDelay,
   POST_RELEASE_DAYS,
   POST_RELEASE_DAILY_SHARE,
@@ -42,6 +44,7 @@ export interface ReleasedTrack {
   reviewDueDay: number;
   currentViews: number;
   reviewedDay?: number;
+  reviewPanelShown?: boolean;
   result?: TrackReleaseResult;
   lifetimeRevenue?: number;
   adBoosted?: boolean;
@@ -67,6 +70,10 @@ export interface ReviewContext {
   day: number;
   stage: number;
   popularity: number;
+  fans?: number;
+  totalReleases?: number;
+  stress?: number;
+  burnout?: number;
   monetizationUnlocked: boolean;
   musicloudPro: boolean;
   skills: {
@@ -88,16 +95,23 @@ export interface ReviewTickResult {
   completedTrackIds: string[];  // tracks that finished post-release cycle
 }
 
+export interface ReleasePerformanceContext {
+  fans: number;
+  totalReleases: number;
+  stress: number;
+  burnout: number;
+}
+
 const TRACK_NAMES_A = ['Тёмный', 'Ночной', 'Уличный', 'Холодный', 'Горящий', 'Свежий', 'Сильный', 'Чёрный', 'Красный', 'Золотой'];
 const TRACK_NAMES_B = ['поток', 'прайм', 'путь', 'дым', 'огонь', 'блок', 'дрейф', 'ребро', 'знак', 'смысл'];
 const PASSIVE_REVENUE_PER_VIEW = 0.00009;
 
 const CAREER_PHASE_VIEW_MULTIPLIER: Record<number, number> = {
   1: 1,
-  2: 4.4,
-  3: 40,
-  4: 300,
-  5: 2050,
+  2: 1.5,
+  3: 2.6,
+  4: 4.2,
+  5: 6.2,
 };
 
 function getPhaseMultiplier(stage: number): number {
@@ -139,6 +153,7 @@ export class TrackManager {
         lifetimeRevenue: track.lifetimeRevenue ?? track.result?.revenue ?? 0,
         adBoosted: track.adBoosted ?? false,
         reviewedDay: hasResult ? (track.reviewedDay ?? reviewDueDay) : track.reviewedDay,
+        reviewPanelShown: track.reviewPanelShown ?? !!track.reviewedDay,
         // Backward compat: old tracks get completed post-release
         postReleaseDay: track.postReleaseDay ?? (hasResult ? POST_RELEASE_DAYS + 1 : 0),
         postReleaseComplete: track.postReleaseComplete ?? hasResult,
@@ -210,7 +225,7 @@ export class TrackManager {
     track.adBoosted = true;
     track.currentViews = boostedViews;
     track.result.views = boostedViews;
-    track.result.status = getTrackStatus(track.result.grade, track.result.views);
+    track.result.status = getTrackStatus(track.result.grade, track.result.views, track.result.criticScore);
 
     return {
       ok: true,
@@ -238,7 +253,7 @@ export class TrackManager {
       track.currentViews = after;
       if (track.result) {
         track.result.views = after;
-        track.result.status = getTrackStatus(track.result.grade, track.result.views);
+        track.result.status = getTrackStatus(track.result.grade, track.result.views, track.result.criticScore);
       }
 
       boostedTracks += 1;
@@ -246,6 +261,46 @@ export class TrackManager {
     });
 
     return { boostedTracks, totalAddedViews };
+  }
+
+  applyConcertListenBoost(listens: number): { appliedViews: number; affectedTracks: string[] } {
+    const total = Math.max(0, Math.round(listens));
+    if (total <= 0 || this.tracks.length === 0) {
+      return { appliedViews: 0, affectedTracks: [] };
+    }
+
+    const recent = this.tracks.slice(-3).reverse();
+    const weights = [0.55, 0.3, 0.15];
+    let remaining = total;
+    let appliedViews = 0;
+    const affectedTracks: string[] = [];
+
+    recent.forEach((track, idx) => {
+      if (remaining <= 0 || !track.result) {
+        return;
+      }
+
+      const raw = idx === recent.length - 1
+        ? remaining
+        : Math.round(total * (weights[idx] ?? 0.1));
+      const addViews = Math.min(remaining, Math.max(0, raw));
+      if (addViews <= 0) {
+        return;
+      }
+
+      remaining -= addViews;
+      appliedViews += addViews;
+      affectedTracks.push(track.name);
+
+      track.currentViews += addViews;
+      track.result.views += addViews;
+      if (!track.postReleaseComplete) {
+        track.accruedViews += addViews;
+      }
+      track.result.status = getTrackStatus(track.result.grade, track.result.views, track.result.criticScore);
+    });
+
+    return { appliedViews, affectedTracks };
   }
 
   getRoyaltyManagerPayout(): { amount: number; trackName: string | null } {
@@ -263,11 +318,28 @@ export class TrackManager {
     while (this.reviewNotifications.length > 0) {
       const trackId = this.reviewNotifications.shift()!;
       const track = this.getTrackById(trackId);
-      if (track && track.result) {
+      if (track && track.result && track.reviewedDay && !track.reviewPanelShown) {
         return track;
       }
     }
+
+    const fallback = this.tracks.find((track) =>
+      !!track.result && !!track.reviewedDay && !track.reviewPanelShown
+    );
+    if (fallback) {
+      return fallback;
+    }
+
     return null;
+  }
+
+  markReviewAsShown(trackId: string) {
+    const track = this.getTrackById(trackId);
+    if (!track) {
+      return;
+    }
+    track.reviewPanelShown = true;
+    this.reviewNotifications = this.reviewNotifications.filter((id) => id !== trackId);
   }
 
   consumeNextPayoutNotification(): ReleasedTrack | null {
@@ -344,7 +416,8 @@ export class TrackManager {
     popularity: number,
     stage: number,
     musicloudPro: boolean = false,
-    setupBonuses: Partial<Record<SetupSkillKey, number>> = {}
+    setupBonuses: Partial<Record<SetupSkillKey, number>> = {},
+    releaseContext: Partial<ReleasePerformanceContext> = {}
   ): { track: ReleasedTrack; dropViews: number; reviewDueDay: number } {
     const stageLevel = Math.max(1, Math.min(5, stage));
     const quality = this.calculateQuality(components, skillLevels, setupBonuses);
@@ -358,6 +431,10 @@ export class TrackManager {
       day,
       stage: stageLevel,
       popularity,
+      fans: Math.max(0, releaseContext.fans ?? 0),
+      totalReleases: Math.max(0, releaseContext.totalReleases ?? 0),
+      stress: Phaser.Math.Clamp(releaseContext.stress ?? 0, 0, 100),
+      burnout: Phaser.Math.Clamp(releaseContext.burnout ?? 0, 0, 100),
       monetizationUnlocked: stageLevel >= 2,
       musicloudPro,
       skills: skillLevels,
@@ -383,6 +460,7 @@ export class TrackManager {
       currentViews: 0,
       postReleaseDay: 0,
       postReleaseComplete: false,
+      reviewPanelShown: false,
       expectedViews: 0,
       expectedFanGain: 0,
       expectedPopGain: 0,
@@ -452,11 +530,14 @@ export class TrackManager {
       // Process it first so notifications are never skipped.
       if (!track.reviewedDay && track.result && ctx.day >= track.reviewDueDay) {
         track.reviewedDay = ctx.day;
+        track.reviewPanelShown = false;
         reviewedTrackIds.push(track.id);
-        this.reviewNotifications.push(track.id);
+        if (!this.reviewNotifications.includes(track.id)) {
+          this.reviewNotifications.push(track.id);
+        }
 
         const criticScore = track.result.criticScore;
-        const moodBoost = criticScore >= 42 ? 16 : criticScore >= 35 ? 10 : criticScore >= 27 ? 5 : -4;
+        const moodBoost = getMoodBoostByCriticScore(criticScore);
         totalMoodBoost += moodBoost;
       }
 
@@ -464,7 +545,7 @@ export class TrackManager {
       if (track.postReleaseComplete && track.result) {
         track.currentViews = this.growReviewedTrackViews(track, ctx.stage, ctx.musicloudPro);
         track.result.views = track.currentViews;
-        track.result.status = getTrackStatus(track.result.grade, track.result.views);
+        track.result.status = getTrackStatus(track.result.grade, track.result.views, track.result.criticScore);
 
         if (ctx.monetizationUnlocked) {
           const perView = ctx.musicloudPro ? PASSIVE_REVENUE_PER_VIEW * 1.3 : PASSIVE_REVENUE_PER_VIEW;
@@ -504,7 +585,7 @@ export class TrackManager {
         track.result.views = track.accruedViews;
         track.result.fanGain = track.accruedFanGain;
         track.result.popularityGain = track.accruedPopGain;
-        track.result.status = getTrackStatus(track.result.grade, track.accruedViews);
+        track.result.status = getTrackStatus(track.result.grade, track.accruedViews, track.result.criticScore);
       }
 
       // Record daily gains for sparkline
@@ -557,11 +638,32 @@ export class TrackManager {
       critics.individualityCharisma +
       critics.atmosphereVibe;
 
-    const criticQuality = Math.round((criticScore / 50) * 100);
+    const fans = Math.max(0, ctx.fans ?? 0);
+    const totalReleases = Math.max(0, ctx.totalReleases ?? 0);
+    const stress = Phaser.Math.Clamp(ctx.stress ?? 0, 0, 100);
+    const burnout = Phaser.Math.Clamp(ctx.burnout ?? 0, 0, 100);
+
+    const stagePenalty = ctx.stage <= 1 ? 7 : ctx.stage === 2 ? 3 : 0;
+    const releasePracticeBonus = Math.min(4, Math.log2(totalReleases + 1) * 1.1);
+    const conditionPenaltyScore = Math.min(5, Math.round((stress / 40) + (burnout / 45)));
+    const criticQuality = Phaser.Math.Clamp(
+      Math.round((criticScore / 50) * 100 - stagePenalty + releasePracticeBonus - conditionPenaltyScore),
+      0,
+      100,
+    );
     const grade = getGrade(criticQuality);
 
     const viralChanceBase = VIRAL_CHANCE[grade] ?? 0;
-    const viralChance = Phaser.Math.Clamp(viralChanceBase + criticScore * 0.003, 0, 0.95);
+    const momentumMultiplier = Phaser.Math.Clamp(1 + Math.log2(totalReleases + 1) * 0.06, 1, 1.35);
+    const fanBaseMultiplier = Phaser.Math.Clamp(1 + Math.log10(fans + 1) * 0.22, 1, 2.2);
+    const conditionPenaltyMultiplier = Phaser.Math.Clamp(1 - (stress / 260 + burnout / 320), 0.72, 1);
+    const featureSynergyMultiplier = track.components.hasFeature ? 1.08 + Math.min(0.12, ctx.stage * 0.015) : 1;
+
+    const viralChance = Phaser.Math.Clamp(
+      viralChanceBase + criticScore * 0.0016 + (momentumMultiplier - 1) * 0.08,
+      0,
+      0.6,
+    );
     const viralHit = Math.random() < viralChance;
 
     const baseViews = calcBaseViews(
@@ -572,7 +674,7 @@ export class TrackManager {
       viralHit,
     );
     const promoMult = getPromoMultiplier(track.components.promoScore);
-    const criticMultiplier = Phaser.Math.Clamp(0.25 + criticScore / 22, 0.35, 2.6);
+    const criticMultiplier = Phaser.Math.Clamp(0.24 + criticScore / 27, 0.35, 2.2);
     const phaseMultiplier = getPhaseMultiplier(ctx.stage);
     const adBoostMultiplier = track.adBoosted ? 1.2 : 1;
     const viralMultiplier = viralHit
@@ -580,7 +682,16 @@ export class TrackManager {
       : 1;
 
     let views = Math.round(
-      baseViews * criticMultiplier * phaseMultiplier * promoMult * adBoostMultiplier * viralMultiplier
+      baseViews *
+      criticMultiplier *
+      phaseMultiplier *
+      promoMult *
+      adBoostMultiplier *
+      viralMultiplier *
+      momentumMultiplier *
+      fanBaseMultiplier *
+      featureSynergyMultiplier *
+      conditionPenaltyMultiplier
     );
     if (track.components.hasClip) {
       views = Math.round(views * CLIP_BONUS);
@@ -591,20 +702,61 @@ export class TrackManager {
     views = Math.max(track.currentViews + 1, views);
 
     const retentionRate = Phaser.Math.Clamp(
-      0.012 + quality / 2200 + criticScore / 900 + (ctx.stage - 1) * 0.01 + ctx.skills.flow * 0.0015,
-      0.01,
-      0.24,
+      0.008 +
+        quality / 2500 +
+        criticScore / 1400 +
+        (ctx.stage - 1) * 0.0035 +
+        ctx.skills.flow * 0.0007 +
+        (momentumMultiplier - 1) * 0.08,
+      0.006,
+      0.14,
     );
     const fanGain = Math.round(views * retentionRate);
-    const popularityGain = Math.max(0, Math.round(criticScore / 8 + (viralHit ? 4 : 0) + ctx.stage * 0.6));
+    const popularityGain = Math.max(
+      0,
+      Math.round(criticScore / 10 + (viralHit ? 3 : 0) + ctx.stage * 0.45 + (momentumMultiplier - 1) * 7),
+    );
     const revenuePerView = ctx.musicloudPro ? REVENUE_PER_VIEW * 1.3 : REVENUE_PER_VIEW;
     const revenue = ctx.monetizationUnlocked ? Math.round(views * revenuePerView) : 0;
-    const status = getTrackStatus(grade, views);
+    const status = getTrackStatus(grade, views, criticScore);
+    const moodBoost = getMoodBoostByCriticScore(criticScore);
+    const summary = getReleaseSummary(criticScore, status);
+    const verdict = getVerdictByScore(criticScore);
 
-    const moodBoost = criticScore >= 42 ? 16 : criticScore >= 35 ? 10 : criticScore >= 27 ? 5 : -4;
+    const insights: string[] = [];
+    if (quality >= 78) {
+      insights.push('Сильная музыкальная база подтянула оценку критиков.');
+    } else if (quality < 56) {
+      insights.push('Качество трека ограничило реакцию критиков.');
+    }
 
-    const summaries = GRADE_SUMMARIES[grade];
-    const summary = summaries[Math.floor(Math.random() * summaries.length)];
+    if (track.components.promoScore >= 70) {
+      insights.push('Промо сработало заметно выше среднего.');
+    } else if (track.components.promoScore < 40) {
+      insights.push('Слабое промо урезало стартовый охват.');
+    }
+
+    if (track.components.hasFeature) {
+      insights.push('Фит добавил синергию и расширил охват релиза.');
+    }
+
+    if (fans < 250) {
+      insights.push('База фанатов пока небольшая, поэтому разгон ограничен.');
+    } else if (fans > 5000) {
+      insights.push('Сформированная база фанатов ускорила разгон трека.');
+    }
+
+    if (totalReleases > 0) {
+      insights.push(`Стабильные релизы дали бонус инерции +${Math.round((momentumMultiplier - 1) * 100)}%.`);
+    }
+
+    if (conditionPenaltyMultiplier < 0.97) {
+      insights.push(`Стресс/выгорание снизили эффективность релиза на ${Math.round((1 - conditionPenaltyMultiplier) * 100)}%.`);
+    }
+
+    if (viralHit) {
+      insights.push('Сработал вирусный буст и усилил охват.');
+    }
 
     return {
       quality,
@@ -619,6 +771,8 @@ export class TrackManager {
       grade,
       status,
       summary,
+      verdict,
+      insights: insights.slice(0, 4),
     };
   }
 
@@ -780,7 +934,7 @@ export class TrackManager {
     track.result.views = newViews;
     track.currentViews = newViews;
     track.result.fanGain += fansGained; // Or just add to totals later
-    track.result.status = getTrackStatus(track.result.grade, track.result.views);
+    track.result.status = getTrackStatus(track.result.grade, track.result.views, track.result.criticScore);
 
     let message = `Клип снят! Просмотры выросли на ${viewsGained}.`;
     if (isViral) message = `🔥 Клип ЗАЛЕТЕЛ в тренды! Огромный приток просмотров (+${viewsGained})!`;

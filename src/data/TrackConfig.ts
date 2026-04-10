@@ -26,7 +26,11 @@ export interface TrackReleaseResult {
   grade: 'S' | 'A' | 'B' | 'C' | 'F';
   status: 'flop' | 'norm' | 'hit';
   summary: string;         // short human-readable result
+  verdict?: string;        // readable verdict aligned with score scale
+  insights?: string[];     // short player-facing reasons for the result
 }
+
+export type CriticScoreBand = 'collapse' | 'weak' | 'mid' | 'good' | 'strong' | 'elite';
 
 export interface CriticBreakdown {
   rhymesImagery: number;
@@ -75,24 +79,24 @@ export function calcBaseViews(
   viralHit: boolean
 ): number {
   const stageLevel = Math.max(1, Math.min(5, stage));
-  const stageBase = [0, 20, 65, 140, 260, 500][stageLevel];
+  const stageBase = [0, 45, 130, 320, 760, 1800][stageLevel];
 
-  const qualityImpact = Math.max(0, quality - 20) * 2.8;
-  const promoImpact = promotionSkill * 2.2;
-  const popularityImpact = popularity * 1.5;
+  const qualityImpact = Math.max(0, quality - 15) * 4.2;
+  const promoImpact = promotionSkill * 4;
+  const popularityImpact = popularity * 3.2;
 
   let views = stageBase + qualityImpact + promoImpact + popularityImpact;
-  const noise = 0.82 + Math.random() * 0.38;
+  const noise = 0.88 + Math.random() * 0.36;
   views *= noise;
 
   if (viralHit) {
-    const viralMult = 1.28 + stageLevel * 0.14 + Math.random() * 0.35;
+    const viralMult = 1.35 + stageLevel * 0.16 + Math.random() * 0.45;
     views *= viralMult;
   }
 
-  // Phase 1 is intentionally brutal.
+  // Stage 1 is capped by reach, but a strong track still gets a noticeable breakthrough.
   if (stageLevel === 1) {
-    const hardCap = viralHit ? 180 : 110;
+    const hardCap = viralHit ? 16000 : 9000;
     views = Math.min(views, hardCap);
   }
 
@@ -100,13 +104,13 @@ export function calcBaseViews(
 }
 
 // ----- Revenue: small at the beginning, meaningful later via scale -----
-export const REVENUE_PER_VIEW = 0.0007;
+export const REVENUE_PER_VIEW = 0.0011;
 
 // ----- Critic delay by career stage (days after release) -----
 export const CRITIC_DELAY_BY_STAGE: Record<number, number> = {
-  1: 5,
-  2: 4,
-  3: 1,
+  1: 0,
+  2: 0,
+  3: 0,
   4: 0,
   5: 0,
 };
@@ -123,25 +127,113 @@ export const POST_RELEASE_DAILY_SHARE = [0.10, 0.30, 0.30, 0.20, 0.10];
 
 // Stage multiplier for post-release speed
 export function getPostReleaseStageMultiplier(stage: number): number {
-  if (stage <= 2) return 0.85;
-  if (stage >= 4) return 1.15;
-  return 1.0;
+  if (stage <= 2) return 1.0;
+  if (stage >= 4) return 1.12;
+  return 1.05;
 }
 
 // ----- Grade thresholds -----
 export function getGrade(quality: number): TrackReleaseResult['grade'] {
-  if (quality >= 85) return 'S';
-  if (quality >= 70) return 'A';
-  if (quality >= 52) return 'B';
-  if (quality >= 35) return 'C';
+  if (quality >= 96) return 'S';
+  if (quality >= 86) return 'A';
+  if (quality >= 70) return 'B';
+  if (quality >= 50) return 'C';
   return 'F';
 }
 
-export function getTrackStatus(grade: TrackReleaseResult['grade'], views: number): TrackReleaseResult['status'] {
-  if (views >= 100000) return 'hit';
-  if ((grade === 'S' || grade === 'A') && views >= 100) return 'hit';
-  if (grade === 'F' || views < 80) return 'flop';
-  return 'norm';
+export function getCriticScoreBand(criticScore: number): CriticScoreBand {
+  if (criticScore >= 48) return 'elite';
+  if (criticScore >= 43) return 'strong';
+  if (criticScore >= 35) return 'good';
+  if (criticScore >= 25) return 'mid';
+  if (criticScore >= 15) return 'weak';
+  return 'collapse';
+}
+
+export function getVerdictByScore(criticScore: number): string {
+  const band = getCriticScoreBand(criticScore);
+  if (band === 'elite') return 'ХИТ / ПОЧТИ ИДЕАЛ';
+  if (band === 'strong') return 'ОЧЕНЬ СИЛЬНЫЙ РЕЛИЗ';
+  if (band === 'good') return 'ХОРОШИЙ РЕЛИЗ';
+  if (band === 'mid') return 'СРЕДНИЙ РЕЗУЛЬТАТ';
+  if (band === 'weak') return 'СЛАБЫЙ РЕЛИЗ';
+  return 'ПРОВАЛ';
+}
+
+export function getMoodBoostByCriticScore(criticScore: number): number {
+  const band = getCriticScoreBand(criticScore);
+  if (band === 'elite') return 18;
+  if (band === 'strong') return 12;
+  if (band === 'good') return 7;
+  if (band === 'mid') return 2;
+  if (band === 'weak') return -2;
+  return -6;
+}
+
+export function getTrackStatus(
+  grade: TrackReleaseResult['grade'],
+  views: number,
+  criticScore?: number
+): TrackReleaseResult['status'] {
+  const fallbackScoreByGrade: Record<TrackReleaseResult['grade'], number> = {
+    S: 49,
+    A: 45,
+    B: 38,
+    C: 30,
+    F: 12,
+  };
+  const score = criticScore ?? fallbackScoreByGrade[grade];
+  const band = getCriticScoreBand(score);
+
+  if (band === 'elite') {
+    return 'hit';
+  }
+  if (band === 'strong') {
+    return views >= 3000 ? 'hit' : 'norm';
+  }
+  if (band === 'good') {
+    return views >= 90000 ? 'hit' : 'norm';
+  }
+  if (band === 'mid') {
+    return views < 450 ? 'flop' : 'norm';
+  }
+  if (band === 'weak') {
+    return views < 800 ? 'flop' : 'norm';
+  }
+
+  return views >= 2500 ? 'norm' : 'flop';
+}
+
+export function getReleaseSummary(criticScore: number, status: TrackReleaseResult['status']): string {
+  const band = getCriticScoreBand(criticScore);
+
+  if (band === 'elite') {
+    return 'Почти идеальный релиз: критики и аудитория сработали в унисон.';
+  }
+  if (band === 'strong') {
+    return status === 'hit'
+      ? 'Очень сильный трек: заметный прорыв по охвату и росту аудитории.'
+      : 'Сильная музыка, но охват пока ограничен размером текущей базы.';
+  }
+  if (band === 'good') {
+    return status === 'hit'
+      ? 'Хороший материал сработал выше ожиданий и выбил трек в хиты.'
+      : 'Ровный качественный релиз: есть рост, но без взрывного эффекта.';
+  }
+  if (band === 'mid') {
+    return status === 'flop'
+      ? 'Материал средний, а старт охвата слабый — релиз не закрепился.'
+      : 'Средний релиз: часть аудитории зацепил, но без мощного рывка.';
+  }
+  if (band === 'weak') {
+    return status === 'norm'
+      ? 'Музыка слабовата, но промо и инерция удержали релиз от провала.'
+      : 'Слабый трек: не хватило качества и вовлечения аудитории.';
+  }
+
+  return status === 'norm'
+    ? 'Критика провальная, но охват позволил дотянуть до нейтрального итога.'
+    : 'Провал: критики и аудитория не приняли релиз.';
 }
 
 // ----- Summary strings (Russian) -----

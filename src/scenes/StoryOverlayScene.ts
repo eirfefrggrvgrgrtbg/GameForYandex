@@ -1,10 +1,13 @@
 import Phaser from 'phaser';
+import { GameStateManager } from '../core/GameStateManager';
 
 interface StoryOverlayData {
   title: string;
   lines: string[];
   nextScene?: string;
   resumeScene?: string;
+  completeButtonText?: string;
+  onCompleteAction?: 'family_crisis_payment' | 'unlock_concerts';
 }
 
 export default class StoryOverlayScene extends Phaser.Scene {
@@ -12,6 +15,8 @@ export default class StoryOverlayScene extends Phaser.Scene {
   private lines: string[] = [];
   private nextScene?: string;
   private resumeScene?: string;
+  private completeButtonText?: string;
+  private onCompleteAction?: 'family_crisis_payment' | 'unlock_concerts';
 
   private lineIndex = 0;
   private isTyping = false;
@@ -20,6 +25,8 @@ export default class StoryOverlayScene extends Phaser.Scene {
   private typingEvent?: Phaser.Time.TimerEvent;
 
   private bodyText?: Phaser.GameObjects.Text;
+  private completeButton?: Phaser.GameObjects.Text;
+  private completeButtonVisible = false;
 
   constructor() {
     super('StoryOverlayScene');
@@ -30,10 +37,14 @@ export default class StoryOverlayScene extends Phaser.Scene {
     this.lines = data.lines;
     this.nextScene = data.nextScene;
     this.resumeScene = data.resumeScene;
+    this.completeButtonText = data.completeButtonText;
+    this.onCompleteAction = data.onCompleteAction;
     this.lineIndex = 0;
     this.isTyping = false;
     this.fullLine = '';
     this.currentTyped = '';
+    this.completeButtonVisible = false;
+    this.completeButton = undefined;
     this.typingEvent?.remove(false);
     this.typingEvent = undefined;
   }
@@ -61,12 +72,33 @@ export default class StoryOverlayScene extends Phaser.Scene {
       wordWrap: { width: Math.min(width * 0.86, 920) },
     }).setOrigin(0.5, 0);
 
-    this.add.text(width / 2, height - Math.round(height * 0.08), 'Нажми в любом месте, чтобы продолжить', {
+    const hintText = this.completeButtonText
+      ? 'Нажми в любом месте, чтобы листать реплики'
+      : 'Нажми в любом месте, чтобы продолжить';
+
+    this.add.text(width / 2, height - Math.round(height * 0.08), hintText, {
       fontFamily: 'Arial',
       fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.024), 12, 18)}px`,
       color: '#8a84a5',
       align: 'center',
     }).setOrigin(0.5);
+
+    if (this.completeButtonText) {
+      this.completeButton = this.add.text(width / 2, height - Math.round(height * 0.16), this.completeButtonText, {
+        fontFamily: 'Arial',
+        fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.028), 14, 20)}px`,
+        color: '#0b0b0b',
+        backgroundColor: '#ff8844',
+        padding: { x: 18, y: 10 },
+      }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setVisible(false);
+
+      this.completeButton.on('pointerdown', () => {
+        if (!this.completeButtonVisible) {
+          return;
+        }
+        this.completeAndClose();
+      });
+    }
 
     this.input.on('pointerdown', this.onAdvance, this);
     this.input.keyboard?.on('keydown-SPACE', this.onAdvance, this);
@@ -116,6 +148,10 @@ export default class StoryOverlayScene extends Phaser.Scene {
   }
 
   private onAdvance() {
+    if (this.completeButtonText && this.completeButtonVisible) {
+      return;
+    }
+
     if (this.isTyping) {
       this.finishTyping();
       return;
@@ -127,10 +163,20 @@ export default class StoryOverlayScene extends Phaser.Scene {
       return;
     }
 
+    if (this.completeButtonText) {
+      this.completeButtonVisible = true;
+      this.completeButton?.setVisible(true);
+      return;
+    }
+
     this.completeAndClose();
   }
 
   private completeAndClose() {
+    if (this.onCompleteAction) {
+      GameStateManager.getInstance().runStoryAction(this.onCompleteAction);
+    }
+
     if (this.nextScene) {
       this.scene.start(this.nextScene);
       return;

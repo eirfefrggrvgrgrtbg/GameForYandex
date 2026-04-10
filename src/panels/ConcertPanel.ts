@@ -2,6 +2,36 @@ import BasePanel from './BasePanel';
 import { CareerManager } from '../logic/CareerManager';
 import { GameStateManager } from '../core/GameStateManager';
 import { UIFactory } from '../ui/UIFactory';
+import type { ConcertModeConfig } from '../logic/CareerManager';
+import type { ConcertTier } from '../data/ConcertScenarios';
+
+type ConcertCardDef = {
+  tier: ConcertTier;
+  icon: string;
+  title: string;
+  desc: string;
+};
+
+const CONCERT_CARD_DEFS: ConcertCardDef[] = [
+  {
+    tier: 'niche',
+    icon: '🎸',
+    title: 'Нишевая сцена',
+    desc: 'Камерный зал, быстрые решения и мягкий риск.',
+  },
+  {
+    tier: 'medium',
+    icon: '🪩',
+    title: 'Клубный сет',
+    desc: 'Средняя площадка: ставки выше, ошибок не прощают.',
+  },
+  {
+    tier: 'high',
+    icon: '🔥',
+    title: 'Большой лайв',
+    desc: 'Арена и максимум давления. Большие цифры, большие потери.',
+  },
+];
 
 export default class ConcertPanel extends BasePanel {
   constructor() {
@@ -11,117 +41,78 @@ export default class ConcertPanel extends BasePanel {
 
   create() {
     super.create();
+
     this.buildUI();
   }
 
   private buildUI() {
     const width = this.cameras.main.width;
+    const height = this.cameras.main.height;
     const state = GameStateManager.getInstance().getState();
-    const localEconomy = CareerManager.getConcertEconomy('local', state.stage);
-    const clubEconomy = CareerManager.getConcertEconomy('club', state.stage);
-    const majorEconomy = CareerManager.getConcertEconomy('major', state.stage);
 
-    this.add.text(width / 2, 75, 'Выбирай площадку с умом. Назад дороги нет:', {
-      fontFamily: 'Arial', fontSize: '13px', color: '#ff80ab', fontStyle: 'italic'
+    this.add.text(width / 2, Math.max(76, Math.round(height * 0.1)), 'Отдельный режим концерта: решения на сцене и живые последствия.', {
+      fontFamily: 'Arial', fontSize: '13px', color: '#ff80ab', fontStyle: 'italic', align: 'center',
+      wordWrap: { width: Math.min(680, width - 30) },
     }).setOrigin(0.5);
 
-    let currentY = 100;
+    let currentY = Math.max(110, Math.round(height * 0.145));
 
-    const createOpt = (icon: string, title: string, desc: string, stats: string, typeKey: 'local' | 'club' | 'major', isLocked: boolean) => {
+    const createOpt = (def: ConcertCardDef, cfg: ConcertModeConfig, isLocked: boolean, blocker?: string) => {
       const cw = Math.min(width - 30, 600);
       const cx = (width - cw) / 2;
+      const costLabel = cfg.entryCost > 0 ? `💰 Вход: $${cfg.entryCost}` : '💰 Вход: бесплатно';
+      const stats = `❓ ${cfg.questionCount} | ⚡ ${cfg.energyCost} | ${costLabel} | 💵 ${cfg.potential.money.min}..${cfg.potential.money.max} | 👥 ${cfg.potential.fans.min}..${cfg.potential.fans.max} | 🎧 ${cfg.potential.listens.min}..${cfg.potential.listens.max}`;
+      const description = `${def.desc} Риск: ${cfg.riskLabel}.`;
 
       const card = UIFactory.createActionCard(
         this, cx, currentY, cw, 90,
-        icon, title, desc, stats,
+        def.icon, `${def.title} • ${cfg.venue}`, description, stats,
         isLocked,
-        () => this.runConcert(typeKey)
+        () => this.launchConcertMode(def.tier)
       );
 
       this.add.existing(card);
-      currentY += 105;
+      if (blocker) {
+        this.add.text(width / 2, currentY + 96, blocker, {
+          fontFamily: 'Arial',
+          fontSize: '11px',
+          color: '#ff6666',
+          align: 'center',
+          wordWrap: { width: Math.min(680, width - 30) },
+        }).setOrigin(0.5);
+        currentY += 122;
+        return;
+      }
+
+      currentY += 104;
     };
 
-    const canLocal = state.energy >= localEconomy.energyCost && state.money >= localEconomy.cost;
-    const canClub = state.energy >= clubEconomy.energyCost && state.money >= clubEconomy.cost;
-    const canMajor = state.energy >= majorEconomy.energyCost && state.money >= majorEconomy.cost;
-
-    createOpt(
-      '🎸',
-      'Сарай на отшибе (Бар)',
-      'Локальный разогрев аудитории. Низкий риск, скромные деньги.',
-      `⚡ ${localEconomy.energyCost} | ${localEconomy.cost > 0 ? `💰 Вложение: $${localEconomy.cost}` : 'Бесплатно'}`,
-      'local',
-      !canLocal,
-    );
-    createOpt(
-      '🪩',
-      'Рент клуба',
-      'Средний риск и вложения. Хороший буст при удачном выступлении.',
-      `⚡ ${clubEconomy.energyCost} | 💰 Вложение: $${clubEconomy.cost}`,
-      'club',
-      !canClub,
-    );
-    createOpt(
-      '🔥',
-      'Арена, полный зал',
-      'Большая ставка: дорогой вход, высокий риск и крупный куш.',
-      `⚡ ${majorEconomy.energyCost} | 💰 Вложение: $${majorEconomy.cost}`,
-      'major',
-      !canMajor,
-    );
+    CONCERT_CARD_DEFS.forEach((def) => {
+      const cfg = CareerManager.getConcertModeConfig(def.tier, state.stage, state.fans);
+      const blocker = this.getConcertBlocker(cfg);
+      createOpt(def, cfg, !!blocker, blocker);
+    });
   }
 
-  private runConcert(type: 'local' | 'club' | 'major') {
+  private getConcertBlocker(cfg: ConcertModeConfig): string | undefined {
     const state = GameStateManager.getInstance().getState();
-    const economy = CareerManager.getConcertEconomy(type, state.stage);
-
-    if (state.energy < economy.energyCost) {
-      UIFactory.createToast(this, this.cameras.main.width / 2, this.cameras.main.height - 100, 'Мало энергии!', true);
-      return;
+    if (state.stage < cfg.minStage) {
+      return `Нужен этап ${cfg.minStage}.`;
     }
-    if (state.money < economy.cost) {
-      UIFactory.createToast(this, this.cameras.main.width / 2, this.cameras.main.height - 100, 'Мало денег для организации!', true);
-      return;
+    if (state.fans < cfg.minFans) {
+      return `Нужно минимум ${cfg.minFans} фанатов.`;
     }
-
-    const res = CareerManager.processConcert(type);
-    
-    if (res.success) {
-      GameStateManager.getInstance().incrementConcerts();
+    if (state.energy < cfg.energyCost) {
+      return `Нужно энергии: ${cfg.energyCost}.`;
     }
-
-    this.children.removeAll();
-    const width = this.cameras.main.width;
-    const height = this.cameras.main.height;
-
-    UIFactory.createModalBackground(this, width, height);
-
-    const titleText = res.success ? 'УСПЕШНЫЙ КОНЦЕРТ' : 'ПОЛНЫЙ ПРОВАЛ';
-
-    UIFactory.createHeader(this, titleText, width);
-    // Since Header adds to 40, push down. It also colors it e0aaff by default but that's fine.
-    
-    // I can manually draw result
-    this.add.text(width / 2, height / 2 - 20, res.message, { 
-       fontFamily: '"Helvetica Neue", Helvetica, sans-serif', fontSize: '14px', color: '#ffffff', wordWrap: { width: width * 0.8 }, align: 'center' 
-    }).setOrigin(0.5);
-
-    if (res.success) {
-      const stats = this.add.graphics();
-      stats.fillStyle(0x1a1525, 1);
-      stats.fillRoundedRect(30, height / 2 + 30, width - 60, 60, 8);
-      stats.lineStyle(1, 0x00ff88, 0.5);
-      stats.strokeRoundedRect(30, height / 2 + 30, width - 60, 60, 8);
-      
-      this.add.text(width / 2, height / 2 + 60, `+${res.fansGained} Фанатов | +$${res.moneyGained}`, { 
-        fontFamily: 'monospace', fontSize: '14px', color: '#00ff88', fontStyle: 'bold' 
-      }).setOrigin(0.5);
+    if (state.money < cfg.entryCost) {
+      return `Нужно денег: $${cfg.entryCost}.`;
     }
+    return undefined;
+  }
 
-    UIFactory.createCloseButton(this, width, height, 'ДАЛЕЕ', () => {
-      this.scene.stop();
-      this.scene.resume('HubScene');
-    });
+  private launchConcertMode(tier: ConcertTier) {
+    this.scene.pause();
+    this.scene.launch('ConcertRunPanel', { tier });
   }
 }

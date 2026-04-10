@@ -121,16 +121,8 @@ export default class EndOfDayPanel extends Phaser.Scene {
         this.scene.launch('SchoolExamPanel');
       } else {
         mgr.advanceDay();
-
-        // Show critic review panel immediately after day advance if a review became due.
-        const reviewedTrack = TrackManager.getInstance().consumeNextReviewNotification();
-
         this.scene.stop();
         this.scene.resume('HubScene');
-
-        if (reviewedTrack?.result) {
-          this.scene.launch('TrackReviewPanel', { trackId: reviewedTrack.id });
-        }
       }
     });
   }

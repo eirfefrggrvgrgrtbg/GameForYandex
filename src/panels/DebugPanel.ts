@@ -914,6 +914,12 @@ export default class DebugPanel extends Phaser.Scene {
       state.stage,
       state.premiumUpgrades.musicloudPro,
       gsm.getSetupBonuses(),
+      {
+        fans: state.fans,
+        totalReleases: state.totalReleases,
+        stress: state.stress,
+        burnout: state.burnout,
+      },
     );
 
     state.totalReleases += 1;

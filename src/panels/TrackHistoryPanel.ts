@@ -64,7 +64,7 @@ export default class TrackHistoryPanel extends Phaser.Scene {
         .setStrokeStyle(2, 0xffd700);
       this.add.text(16, 44, '🏆 ЛУЧШИЙ ТРЕК:', { font: '11px Arial', color: '#aaa' });
       this.add.text(16, 58, `"${best.name}"`, { font: 'bold 14px Arial', color: bColor });
-      this.add.text(cx + cw - 8, 58, `${bestResult.grade} | Кач. ${best.quality} | ${STATUS_LABELS[bestResult.status]}`, {
+      this.add.text(cx + cw - 8, 58, `${bestResult.grade} | ${bestResult.criticScore}/50 | ${STATUS_LABELS[bestResult.status]}`, {
         font: 'bold 13px Arial', color: bColor
       }).setOrigin(1, 0);
     }
@@ -104,7 +104,7 @@ export default class TrackHistoryPanel extends Phaser.Scene {
       const fmtV = (v: number) => v >= 1000000 ? `${(v/1000000).toFixed(1)}M` : v >= 1000 ? `${(v/1000).toFixed(1)}K` : String(v);
       if (track.postReleaseComplete && r) {
         this.add.text(cx + cw - 6, y + 8, `👁 ${fmtV(r.views)}`, { font: '12px Arial', color: '#88CCFF' }).setOrigin(1, 0);
-        this.add.text(cx + cw - 6, y + 26, `Кач. ${track.quality} | ${STATUS_LABELS[r.status]}`, { font: '12px Arial', color: STATUS_COLORS[r.status] }).setOrigin(1, 0);
+        this.add.text(cx + cw - 6, y + 26, `${r.grade} | ${r.criticScore}/50 | ${STATUS_LABELS[r.status]}`, { font: '12px Arial', color: STATUS_COLORS[r.status] }).setOrigin(1, 0);
         this.add.text(cx + cw - 6, y + 46, `💵 +$${track.accruedRevenue || r.revenue} | 👥 +${fmtV(track.accruedFanGain || r.fanGain)}`, { font: '11px Arial', color: '#aaffaa' }).setOrigin(1, 0);
       } else {
         const daysLeft = Math.max(0, 4 - track.postReleaseDay);

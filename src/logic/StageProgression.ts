@@ -63,6 +63,11 @@ export const STAGE_DEFINITIONS: StageInfo[] = [
 ];
 
 export class StageProgression {
+  static getStageInfoByLevel(level: number): StageInfo {
+    const safeLevel = Math.max(1, Math.min(5, level));
+    return STAGE_DEFINITIONS[safeLevel - 1];
+  }
+
   static getStageName(fans: number): string {
     const stage = this.getStageInfo(fans);
     return stage.nameRu;

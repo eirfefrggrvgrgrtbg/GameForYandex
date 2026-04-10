@@ -133,6 +133,11 @@ export default class HubScene extends Phaser.Scene {
         return; // Don't process other notifications until cutscene finishes
       }
 
+      if (this.checkForStoryArcCutscene()) {
+        this.notificationsShownThisResume = false;
+        return;
+      }
+
       // Only show notifications once per resume cycle
       if (!this.notificationsShownThisResume) {
         const hasPendingEvent = this.checkForPendingEvent();
@@ -164,6 +169,11 @@ export default class HubScene extends Phaser.Scene {
         return;
       }
 
+      if (this.checkForStoryArcCutscene()) {
+        this.notificationsShownThisResume = false;
+        return;
+      }
+
       this.notificationsShownThisResume = false; // Reset on wake
       const hasPendingEvent = this.checkForPendingEvent();
       if (!hasPendingEvent) {
@@ -184,6 +194,10 @@ export default class HubScene extends Phaser.Scene {
         this.playPendingStageUp();
       }
     } else {
+      if (this.checkForStoryArcCutscene()) {
+        return;
+      }
+
       const hasPendingEvent = this.checkForPendingEvent();
       if (!hasPendingEvent) {
         const hasAdminMessage = this.checkForAdminMessage();
@@ -319,10 +333,14 @@ export default class HubScene extends Phaser.Scene {
   private updateHUDText() {
     const width = this.cameras.main.width;
     const isMobileNarrow = width < 480;
-    const state = GameStateManager.getInstance().getState();
+    const gsm = GameStateManager.getInstance();
+    const state = gsm.getState();
+    const burnoutActive = gsm.isBurnoutActive(state);
     const phaseRu = state.phase === 'Morning' ? 'Утро' : (state.phase === 'Day' ? 'День' : 'Вечер');
     
-    const stageName = isMobileNarrow ? this.getCompactStageName(state.fans) : StageProgression.getStageName(state.fans);
+    const stageName = isMobileNarrow
+      ? this.getCompactStageName(state.stage)
+      : StageProgression.getStageInfoByLevel(state.stage).nameRu;
     const topLine = isMobileNarrow
       ? `Д${state.day} | ${phaseRu.toUpperCase()} | ${stageName.toUpperCase()}`
       : `ДЕНЬ ${state.day} | ${phaseRu.toUpperCase()} | ${stageName.toUpperCase()}`;
@@ -349,7 +367,12 @@ export default class HubScene extends Phaser.Scene {
       this.studyText.setText(isMobileNarrow ? '📚 Выпуск: ✔' : '📚 Школа: окончена');
     }
 
-    this.moodText.setText(isMobileNarrow ? `😊 ${state.mood}% | 😰 ${state.stress}%` : `😊 Настр.: ${state.mood}% | 😰 Стресс: ${state.stress}%`);
+    const burnoutSuffix = burnoutActive ? (isMobileNarrow ? ' | 🔥' : ' | 🔥 ВЫГОРАНИЕ') : '';
+    this.moodText.setText(
+      isMobileNarrow
+        ? `😊 ${state.mood}% | 😰 ${state.stress}%${burnoutSuffix}`
+        : `😊 Настр.: ${state.mood}% | 😰 Стресс: ${state.stress}%${burnoutSuffix}`
+    );
     
     let fDisplay = state.fans.toString();
     if (state.fans > 1000) fDisplay = (state.fans / 1000).toFixed(1) + 'K';
@@ -358,6 +381,9 @@ export default class HubScene extends Phaser.Scene {
 
     if (state.creativeDebtLock && state.livingCostDebt > 0) {
       this.messageText.setText(`⚠ Оплати жильё ($${state.livingCostDebt}), иначе запись треков заблокирована.`);
+    } else if (gsm.getStoryObjectiveText()) {
+      this.messageText.setText(gsm.getStoryObjectiveText() || '');
+      this.messageText.setColor('#ffd27f');
     } else if (state.stage === 1) {
       const daysToControl = getDaysUntilNextStage1Control(state.day);
       const daysToFinal = getDaysUntilStage1Final(state.day);
@@ -374,11 +400,19 @@ export default class HubScene extends Phaser.Scene {
       } else if (daysToFinal === 1) {
         this.messageText.setText('⚠ ЗАВТРА ФИНАЛ! Нужно 70% знаний.');
         this.messageText.setColor('#ffbb44');
+      } else if (burnoutActive) {
+        this.messageText.setText('🔥 Выгорание: работа -30%, музыка -20%, остальные действия ослаблены.');
+        this.messageText.setColor('#ff8f6a');
       } else {
         this.messageText.setText('');
       }
     } else {
-      this.messageText.setText('');
+      if (burnoutActive) {
+        this.messageText.setText('🔥 Выгорание: эффективность снижена. Отдохни, чтобы вернуться в норму.');
+        this.messageText.setColor('#ff8f6a');
+      } else {
+        this.messageText.setText('');
+      }
     }
   }
 
@@ -389,8 +423,7 @@ export default class HubScene extends Phaser.Scene {
     this.navContainer.add(bg);
 
     const state = GameStateManager.getInstance().getState();
-    const level = StageProgression.getStageLevel(state.fans);
-    const showCareerTab = level >= 3;
+    const showCareerTab = state.stage >= 3;
 
     if (!showCareerTab && this.currentTab === 'career') {
       this.currentTab = 'home';
@@ -461,7 +494,8 @@ export default class HubScene extends Phaser.Scene {
     
     const state = GameStateManager.getInstance().getState();
     const gsm = GameStateManager.getInstance();
-    const level = StageProgression.getStageLevel(state.fans);
+    const stageLevel = state.stage;
+    const burnoutActive = gsm.isBurnoutActive(state);
 
     type CardDef = {
       title: string;
@@ -489,14 +523,20 @@ export default class HubScene extends Phaser.Scene {
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => {
           const current = gsm.getState();
+          const inBurnout = gsm.isBurnoutActive(current);
+          const stressRecovery = inBurnout ? 20 : 12;
+          const moodRecovery = inBurnout ? 12 : 8;
+          const energyRecovery = inBurnout ? 24 : 20;
           // Balanced recovery: restore some energy but not too much
           const maxEnergy = Math.max(100 - current.burnout, 50);
-          current.energy = Math.min(maxEnergy, current.energy + 20);
-          current.mood = Math.min(100, current.mood + 8);
-          current.stress = Math.max(0, current.stress - 12);
+          current.energy = Math.min(maxEnergy, current.energy + energyRecovery);
+          current.mood = Math.min(100, current.mood + moodRecovery);
+          current.stress = Math.max(0, current.stress - stressRecovery);
           current.burnout = Math.max(0, current.burnout - 2); // Cures burnout!
           gsm.save();
-          this.messageText.setText('😴 Ты отдохнул. Энергия, стресс и выгорание в норме.');
+          this.messageText.setText(inBurnout
+            ? '😴 Глубокий отдых: стресс заметно снижен, выгорание отступает.'
+            : '😴 Ты отдохнул. Энергия, стресс и выгорание в норме.');
           const dayEnded = gsm.advancePhase();
           if (!dayEnded) {
             this.updateAll();
@@ -507,7 +547,11 @@ export default class HubScene extends Phaser.Scene {
     else if (this.currentTab === 'music') {
       const debt = gsm.getCreativeDebtSnapshot();
       cards.push({
-        title: 'Записать Музыку', sub: 'Главный вход в студию: запись, продакшн и релиз', icon: '🎙️',
+        title: 'Записать Музыку',
+        sub: burnoutActive
+          ? 'Главный вход в студию: запись, продакшн и релиз. 🔥 Выгорание: качество -20%.'
+          : 'Главный вход в студию: запись, продакшн и релиз',
+        icon: '🎙️',
         allowedPhases: ['Day', 'Evening'], // Usually studio stuff isn't done right before school
         disabledReason: debt.blocked ? `Погаси долг за жильё: $${debt.debt}.` : undefined,
         action: () => {
@@ -519,7 +563,14 @@ export default class HubScene extends Phaser.Scene {
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => this.launchPanel('TrackHistoryPanel')
       });
-      if (state.stage > 1 && level >= 3) {
+      if (stageLevel >= 3) {
+        cards.push({
+          title: 'Концерты', sub: 'Выступления в клубах и рост живой аудитории', icon: '🎤',
+          allowedPhases: ['Evening'],
+          action: () => this.launchPanel('ConcertPanel')
+        });
+      }
+      if (stageLevel >= 3) {
         cards.push({
           title: 'Клипы', sub: 'Снять клип и усилить охват трека', icon: '🎬',
           allowedPhases: ['Day'], // Best lighting!
@@ -529,7 +580,11 @@ export default class HubScene extends Phaser.Scene {
     }
     else if (this.currentTab === 'work') {
       cards.push({
-        title: 'Работа', sub: 'Смены для заработка на жизнь и биты', icon: '🍔',
+        title: 'Работа',
+        sub: burnoutActive
+          ? 'Смены для заработка на жизнь и биты. 🔥 Выгорание: доход -30%.'
+          : 'Смены для заработка на жизнь и биты',
+        icon: '🍔',
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => this.launchPanel('WorkPanel')
       });
@@ -540,14 +595,14 @@ export default class HubScene extends Phaser.Scene {
       });
     }
     else if (this.currentTab === 'career') {
-      if (level >= 3) {
+      if (stageLevel >= 3) {
         cards.push({
           title: 'Концерты', sub: 'Выступления в клубах города', icon: '🎤',
           allowedPhases: ['Evening'], // Concerts are usually evening
           action: () => this.launchPanel('ConcertPanel')
         });
       }
-      if (level >= 4) {
+      if (stageLevel >= 4) {
         cards.push({
           title: 'Туры', sub: 'Гастроли по всей стране', icon: '🚐',
           allowedPhases: ['Morning', 'Day', 'Evening'],
@@ -555,7 +610,7 @@ export default class HubScene extends Phaser.Scene {
         });
       }
       
-      if (level >= 5) {
+      if (stageLevel >= 5) {
         cards.push({
           title: 'На пенсию в Таиланд', sub: 'Завершить игру', icon: '🌴',
           allowedPhases: ['Morning', 'Day', 'Evening'],
@@ -800,8 +855,7 @@ export default class HubScene extends Phaser.Scene {
     });
   }
 
-  private getCompactStageName(fans: number): string {
-    const level = StageProgression.getStageLevel(fans);
+  private getCompactStageName(level: number): string {
     const compactByLevel: Record<number, string> = {
       1: 'Школа',
       2: 'Локал',
@@ -809,7 +863,7 @@ export default class HubScene extends Phaser.Scene {
       4: 'Легенда',
       5: 'Топ-1',
     };
-    return compactByLevel[level] ?? StageProgression.getStageName(fans);
+    return compactByLevel[level] ?? StageProgression.getStageInfoByLevel(level).nameRu;
   }
 
   private getPhaseUnavailableReason(allowedPhases: string[] | undefined, currentPhase: string): string | null {
@@ -868,6 +922,30 @@ export default class HubScene extends Phaser.Scene {
     return false;
   }
 
+  private checkForStoryArcCutscene(): boolean {
+    const gsm = GameStateManager.getInstance();
+
+    if (gsm.tryTriggerFamilyAccidentStory()) {
+      this.scene.pause();
+      CutsceneManager.playOverlay(this, CutsceneManager.familyAccidentIntro(gsm.getPlayerName(), 'HubScene'));
+      return true;
+    }
+
+    if (gsm.shouldStartFamilyPaymentStory()) {
+      this.scene.pause();
+      CutsceneManager.playOverlay(this, CutsceneManager.familyMoneyTransfer('HubScene'));
+      return true;
+    }
+
+    if (gsm.shouldStartConcertUnlockStory()) {
+      this.scene.pause();
+      CutsceneManager.playOverlay(this, CutsceneManager.concertUnlockMonologue('HubScene'));
+      return true;
+    }
+
+    return false;
+  }
+
   private playPendingStageUp() {
     if (!this.pendingStageUp) return;
 
@@ -913,6 +991,7 @@ export default class HubScene extends Phaser.Scene {
       if (!this.scene.isActive('HubScene')) {
         return;
       }
+      TrackManager.getInstance().markReviewAsShown(reviewedTrack.id);
       this.notificationsShownThisResume = false;
       this.scene.pause();
       this.scene.launch('TrackReviewPanel', { trackId: reviewedTrack.id });
@@ -978,14 +1057,15 @@ export default class HubScene extends Phaser.Scene {
     }
 
     this.messageText.setText(`✅ Выполнено: ${action.name}`);
-    const dayEnded = gsm.applyActionEffects(action.energyCost, action.effect);
+    const context = action.panel === 'StudioPanel' ? 'music' : 'general';
+    const dayEnded = gsm.applyActionEffects(action.energyCost, action.effect, { context });
 
     if (action.skillExp) {
       Object.entries(action.skillExp).forEach(([skillKey, xp]) => {
         if (!xp || xp <= 0) {
           return;
         }
-        gsm.addSkillExp(skillKey as keyof import('../core/PlayerState').PlayerState['skills'], xp);
+        gsm.addSkillExp(skillKey as keyof import('../core/PlayerState').PlayerState['skills'], xp, context);
       });
     }
 

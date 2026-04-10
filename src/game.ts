@@ -11,6 +11,7 @@ import StudioPanel from './panels/StudioPanel';
 import WorkPanel from './panels/WorkPanel';
 import PromotionPanel from './panels/PromotionPanel';
 import ConcertPanel from './panels/ConcertPanel';
+import ConcertRunPanel from './panels/ConcertRunPanel';
 import ClipPanel from './panels/ClipPanel';
 import TourPanel from './panels/TourPanel';
 import SummaryPanel from './panels/SummaryPanel';
@@ -75,6 +76,7 @@ export const GameConfig: Phaser.Types.Core.GameConfig = {
     WorkPanel,
     PromotionPanel,
     ConcertPanel,
+    ConcertRunPanel,
     ClipPanel,
     TourPanel,
     SummaryPanel,

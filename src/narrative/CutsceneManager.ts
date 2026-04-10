@@ -5,6 +5,8 @@ export interface CutscenePayload {
   lines: string[];
   nextScene?: string;
   resumeScene?: string;
+  completeButtonText?: string;
+  onCompleteAction?: 'family_crisis_payment' | 'unlock_concerts';
 }
 
 export class CutsceneManager {
@@ -100,6 +102,51 @@ export class CutsceneManager {
       title: 'ИДЕАЛЬНАЯ КОНЦОВКА',
       lines: [this.PERFECT_ENDING_LINE],
       nextScene,
+    };
+  }
+
+  static familyAccidentIntro(playerName: string, resumeScene: string = 'HubScene'): CutscenePayload {
+    const safeName = playerName.trim() || 'Игрок';
+    return {
+      title: 'НЕИЗВЕСТНЫЙ НОМЕР',
+      lines: [
+        'Доктор: Здравствуйте. Это приемное отделение. Ваши родители попали в аварию.',
+        `${safeName}: Что?.. Нет... Я ничего не знал. Как это вообще произошло?`,
+        `${safeName}: Они живы? Скажите честно, что с ними?!`,
+        'Доктор: Они живы. Состояние тяжелое, но мы можем стабилизировать их лечение.',
+        'Доктор: Нужно срочно внести $5000. Время сейчас решает все.',
+        `${safeName}: Я найду деньги. Любой ценой, но я их найду.`
+      ],
+      resumeScene,
+    };
+  }
+
+  static familyMoneyTransfer(resumeScene: string = 'HubScene'): CutscenePayload {
+    return {
+      title: 'ПРИЕМНОЕ ОТДЕЛЕНИЕ',
+      lines: [
+        'Ты: Доктор, я собрал деньги. Все $5000 у меня на руках.',
+        'Доктор: Хорошо. Мы принимаем оплату и сразу запускаем нужные процедуры.',
+        'Доктор: Вы успели вовремя. Шансы стали заметно лучше.',
+        'Ты: Спасибо... Теперь мне нельзя останавливаться.'
+      ],
+      onCompleteAction: 'family_crisis_payment',
+      resumeScene,
+    };
+  }
+
+  static concertUnlockMonologue(resumeScene: string = 'HubScene'): CutscenePayload {
+    return {
+      title: 'ДВА ДНЯ СПУСТЯ',
+      lines: [
+        'Как же надоело быть бедным... Я вытащил семью, но так жить дальше нельзя.',
+        'Музыка уже двигает меня вперед, но треков в комнате больше недостаточно.',
+        'Пора играть вживую, брать сцену и зарабатывать по-крупному.',
+        'Хватит ждать. Время открывать концерты.'
+      ],
+      completeButtonText: 'Разблокировать концерты',
+      onCompleteAction: 'unlock_concerts',
+      resumeScene,
     };
   }
 }

@@ -60,7 +60,13 @@ export default class WorkPanel extends BasePanel {
       fontFamily: 'Arial', fontSize: '11px', color: state.livingCostDebt > 0 ? '#ff8fab' : '#9ad1ff', align: 'center'
     }).setOrigin(0.5);
 
-    this.listStartY = 110;
+    if (gsm.isBurnoutActive(state)) {
+      this.add.text(width / 2, 91, '🔥 Выгорание активно: эффективность работы -30%', {
+        fontFamily: 'Arial', fontSize: '11px', color: '#ff9f6e', align: 'center', fontStyle: 'bold'
+      }).setOrigin(0.5);
+    }
+
+    this.listStartY = gsm.isBurnoutActive(state) ? 122 : 110;
     this.cardsContainer = this.add.container(0, this.listStartY);
     this.buildJobs(width, height, this.listStartY);
   }
@@ -89,7 +95,7 @@ export default class WorkPanel extends BasePanel {
     const cx = (width - cw) / 2;
 
     availableJobs.forEach(job => {
-      const tuned = this.getJobOutcome(job, state.stage);
+      const tuned = this.getJobOutcome(job, state.stage, state.stress > GameStateManager.BURNOUT_STRESS_THRESHOLD);
       const isLocked = state.energy < tuned.energy;
       const card = this.createJobCard(cx, yOffset, cw, cardH, job, tuned, isLocked, () => this.doJob(job));
 
@@ -236,9 +242,10 @@ export default class WorkPanel extends BasePanel {
     return container;
   }
 
-  private getJobOutcome(job: JobDef, stage: number): { money: number; energy: number; stress: number; mood: number } {
+  private getJobOutcome(job: JobDef, stage: number, burnoutActive: boolean): { money: number; energy: number; stress: number; mood: number } {
     const stageDelta = Math.max(0, stage - 1);
-    const money = Math.round(job.money * (1 + stageDelta * 0.28));
+    const burnoutMult = burnoutActive ? GameStateManager.BURNOUT_WORK_MULTIPLIER : 1;
+    const money = Math.round(job.money * (1 + stageDelta * 0.28) * burnoutMult);
     const energy = Math.max(10, job.energy - stageDelta * 2);
     const stress = Math.max(2, Math.round(job.stress - stageDelta * 1.4));
     const mood = job.mood < 0
@@ -255,7 +262,7 @@ export default class WorkPanel extends BasePanel {
 
     const mgr = GameStateManager.getInstance();
     const state = mgr.getState();
-    const tuned = this.getJobOutcome(job, state.stage);
+    const tuned = this.getJobOutcome(job, state.stage, mgr.isBurnoutActive(state));
 
     if (state.energy < tuned.energy) {
       UIFactory.createFeedbackToast(
@@ -280,7 +287,7 @@ export default class WorkPanel extends BasePanel {
         money: tuned.money,
         mood: tuned.mood,
         stress: tuned.stress
-      });
+      }, { context: 'work', ignoreBurnoutPenalty: true });
 
       mgr.logEvent(`Отработал смену: ${job.name} (+$${tuned.money})`);
 
@@ -374,6 +381,9 @@ export default class WorkPanel extends BasePanel {
   private buildShiftReport(tuned: { money: number; energy: number; stress: number; mood: number }): string {
     const strain = tuned.stress >= 16 ? 'Сильно вымотался.' : tuned.stress >= 10 ? 'Нагрузка ощутимая.' : 'Смена прошла ровно.';
     const emotion = tuned.mood <= -16 ? 'Настроение просело.' : tuned.mood <= -10 ? 'Эмоционально тяжеловато.' : 'Настроение под контролем.';
-    return `${strain} ${emotion} Итог: +$${tuned.money}, -${tuned.energy}⚡.`;
+    const burnoutHint = GameStateManager.getInstance().isBurnoutActive()
+      ? ' Выгорание режет доход на 30%.'
+      : '';
+    return `${strain} ${emotion} Итог: +$${tuned.money}, -${tuned.energy}⚡.${burnoutHint}`;
   }
 }
