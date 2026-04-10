@@ -48,6 +48,8 @@ export default class ConcertRunPanel extends Phaser.Scene {
   private progressText?: Phaser.GameObjects.Text;
   private questionContainer?: Phaser.GameObjects.Container;
   private backButton?: Phaser.GameObjects.Text;
+  private titleText?: Phaser.GameObjects.Text;
+  private subtitleText?: Phaser.GameObjects.Text;
   private result?: ConcertSessionResult;
   private answeringLocked = false;
   private currentPalette: TierPalette = PALETTE_BY_TIER.niche;
@@ -60,6 +62,23 @@ export default class ConcertRunPanel extends Phaser.Scene {
     if (data?.tier) {
       this.tier = data.tier;
     }
+    this.resetRunState();
+  }
+
+  private resetRunState() {
+    this.scenarios = [];
+    this.currentIndex = 0;
+    this.totals = {
+      money: 0,
+      fans: 0,
+      listens: 0,
+      popularity: 0,
+      stress: 0,
+      mood: 0,
+    };
+    this.notes = [];
+    this.result = undefined;
+    this.answeringLocked = false;
   }
 
   create() {
@@ -84,8 +103,8 @@ export default class ConcertRunPanel extends Phaser.Scene {
 
     this.drawBackground(width, height);
 
-    UIFactory.createHeader(this, cfg.title, width);
-    this.add.text(width / 2, 78, `${cfg.venue} • Риск: ${cfg.riskLabel}`, {
+    this.titleText = UIFactory.createHeader(this, cfg.title, width);
+    this.subtitleText = this.add.text(width / 2, 78, `${cfg.venue} • Риск: ${cfg.riskLabel}`, {
       fontFamily: 'Arial',
       fontSize: '13px',
       color: '#f1d4ff',
@@ -362,51 +381,101 @@ export default class ConcertRunPanel extends Phaser.Scene {
     this.progressText = undefined;
     this.backButton?.destroy();
     this.backButton = undefined;
+    this.subtitleText?.destroy();
+    this.subtitleText = undefined;
 
-    const title = result.success ? 'КОНЦЕРТ УДАЛСЯ' : 'СЛОЖНЫЙ КОНЦЕРТ';
-    UIFactory.createHeader(this, title, width);
+    const title = result.success ? 'КОНЦЕРТ УДАЛСЯ' : 'КОНЦЕРТ ЗАВЕРШЕН';
+    this.titleText?.setText(title);
 
-    const panelW = Math.min(width - 22, 720);
-    const panelH = Math.round(height * 0.62);
+    const panelW = Math.min(width - 22, 760);
+    const panelH = Math.round(height * 0.68);
     const panelX = (width - panelW) / 2;
-    const panelY = Math.round(height * 0.16);
+    const panelY = Math.round(height * 0.14);
 
     const bg = this.add.graphics();
-    bg.fillStyle(0x0f0d17, 0.9);
+    bg.fillStyle(0x0d1120, 0.92);
     bg.fillRoundedRect(panelX, panelY, panelW, panelH, 16);
-    bg.lineStyle(2, result.success ? 0x66ffbf : 0xff9aa2, 0.8);
+    bg.fillStyle(this.currentPalette.primary, 0.09);
+    bg.fillRoundedRect(panelX + 2, panelY + 2, panelW - 4, 14, 8);
+    bg.lineStyle(2, result.success ? this.currentPalette.primary : 0xff9aa2, 0.92);
     bg.strokeRoundedRect(panelX, panelY, panelW, panelH, 16);
 
-    this.add.text(width / 2, panelY + 34, result.summary, {
+    this.add.text(width / 2, panelY + 28, result.summary, {
       fontFamily: 'Arial',
-      fontSize: '14px',
+      fontSize: '13px',
       color: '#ffffff',
       align: 'center',
       wordWrap: { width: panelW - 26, useAdvancedWrap: true },
     }).setOrigin(0.5);
 
-    const lines: string[] = [
-      `Деньги: ${this.formatSigned(result.moneyDelta)} (чистыми)`,
-      `Фанаты: ${this.formatSigned(result.fansDelta)}`,
-      `Прослушивания: ${this.formatSigned(result.listensDelta)}`,
-      `Популярность: ${this.formatSigned(result.popularityDelta)}`,
-      `Стресс: ${this.formatSigned(result.stressDelta)} | Настроение: ${this.formatSigned(result.moodDelta)}`,
-      `XP Харизмы: +${result.performanceExp}`,
+    const metricCardW = Math.floor((panelW - 32 - 10) / 2);
+    const metricCardH = 56;
+    const metricStartY = panelY + 58;
+
+    const metrics = [
+      { label: 'Деньги', value: `${this.formatSigned(result.moneyDelta)} (чистыми)`, accent: 0x6dffb8 },
+      { label: 'Фанаты', value: this.formatSigned(result.fansDelta), accent: 0x8ac7ff },
+      { label: 'Прослушивания', value: this.formatSigned(result.listensDelta), accent: 0xffdf73 },
+      { label: 'Популярность', value: this.formatSigned(result.popularityDelta), accent: 0xff9bd6 },
+      { label: 'Стресс / Настроение', value: `${this.formatSigned(result.stressDelta)} / ${this.formatSigned(result.moodDelta)}`, accent: 0xffa882 },
+      { label: 'XP Харизмы', value: `+${result.performanceExp}`, accent: 0xb9a1ff },
     ];
 
+    metrics.forEach((item, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const x = panelX + 12 + col * (metricCardW + 10);
+      const y = metricStartY + row * (metricCardH + 8);
+
+      const card = this.add.graphics();
+      card.fillStyle(0x11182a, 0.88);
+      card.fillRoundedRect(x, y, metricCardW, metricCardH, 10);
+      card.fillStyle(item.accent, 0.16);
+      card.fillRoundedRect(x + 2, y + 2, metricCardW - 4, 8, 6);
+      card.lineStyle(1.2, item.accent, 0.7);
+      card.strokeRoundedRect(x, y, metricCardW, metricCardH, 10);
+
+      this.add.text(x + 8, y + 16, item.label, {
+        fontFamily: 'Arial',
+        fontSize: '11px',
+        color: '#cdd8ff',
+      }).setOrigin(0, 0.5);
+
+      this.add.text(x + 8, y + 38, item.value, {
+        fontFamily: 'monospace',
+        fontSize: '12px',
+        color: '#ffffff',
+        fontStyle: 'bold',
+      }).setOrigin(0, 0.5);
+    });
+
+    const notesY = metricStartY + 3 * (metricCardH + 8) + 4;
+    const notesH = panelY + panelH - notesY - 14;
+    const notesBg = this.add.graphics();
+    notesBg.fillStyle(0x0e1320, 0.9);
+    notesBg.fillRoundedRect(panelX + 12, notesY, panelW - 24, notesH, 12);
+    notesBg.lineStyle(1.2, 0x6d4ea1, 0.55);
+    notesBg.strokeRoundedRect(panelX + 12, notesY, panelW - 24, notesH, 12);
+
+    const noteLines: string[] = [];
     if (result.affectedTracks.length > 0) {
-      lines.push(`Треки с бустом: ${result.affectedTracks.join(', ')}`);
+      const shown = result.affectedTracks.slice(0, 2).join(', ');
+      const extra = result.affectedTracks.length > 2 ? ` (+${result.affectedTracks.length - 2})` : '';
+      noteLines.push(`Треки с бустом: ${shown}${extra}`);
     }
 
     const sampleNotes = [...this.notes.slice(0, 2), ...result.notes].slice(0, 4);
-    sampleNotes.forEach((note) => lines.push(`• ${note}`));
+    sampleNotes.forEach((note) => noteLines.push(`• ${note.length > 96 ? `${note.slice(0, 93)}...` : note}`));
+    if (noteLines.length === 0) {
+      noteLines.push('• Концерт завершен. Подробностей нет.');
+    }
 
-    this.add.text(panelX + 14, panelY + 76, lines.join('\n'), {
+    this.add.text(panelX + 20, notesY + 18, noteLines.join('\n'), {
       fontFamily: 'Arial',
-      fontSize: '13px',
-      color: '#d4d9ff',
+      fontSize: '12px',
+      color: '#d6dcff',
       lineSpacing: 5,
-      wordWrap: { width: panelW - 28, useAdvancedWrap: true },
+      wordWrap: { width: panelW - 40, useAdvancedWrap: true },
     });
 
     UIFactory.createCloseButton(this, width, height, result.dayEnded ? 'ДАЛЕЕ' : 'В ХАБ', () => {

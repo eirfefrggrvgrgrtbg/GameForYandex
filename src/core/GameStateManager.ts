@@ -607,10 +607,11 @@ export class GameStateManager {
   public applyActionEffects(
     energyCost: number,
     stateMods: Partial<PlayerState>,
-    options: { context?: ActionEffectContext; ignoreBurnoutPenalty?: boolean } = {}
+    options: { context?: ActionEffectContext; ignoreBurnoutPenalty?: boolean; consumePhase?: boolean } = {}
   ): boolean {
     const context = options.context ?? 'general';
     const multiplier = options.ignoreBurnoutPenalty ? 1 : this.getActionEfficiencyMultiplier(context);
+    const consumePhase = options.consumePhase ?? true;
 
     this.state.energy = Math.max(0, this.state.energy - energyCost);
 
@@ -643,6 +644,11 @@ export class GameStateManager {
       this.save();
       this.onDayEnd();
       return true; // Day ended, don't advance phase
+    }
+
+    if (!consumePhase) {
+      this.save();
+      return false;
     }
 
     // Executing an action consumes the phase.
