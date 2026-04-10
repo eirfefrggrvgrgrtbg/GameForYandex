@@ -67,6 +67,7 @@ export interface PlayerState {
     royaltyManager: boolean;
     autoHustle: boolean;
     musicloudPro: boolean;
+    unlimitedCard: boolean;
   };
   premiumNotifications: string[];
 

@@ -15,22 +15,29 @@ const SHOP_ITEMS: ShopItem[] = [
     key: 'royaltyManager',
     icon: '👑',
     title: 'Менеджер Роялти',
-    price: 8000,
+    price: 199,
     effect: 'Ежедневный пассивный доход: +10% от суммарного дохода твоего лучшего трека.',
   },
   {
     key: 'autoHustle',
     icon: '⚙️',
-    title: 'Авто-Хасл',
-    price: 12000,
+    title: 'Автокач',
+    price: 199,
     effect: 'Каждое утро: 3 случайных навыка автоматически получают +1 уровень.',
   },
   {
     key: 'musicloudPro',
     icon: '💎',
     title: 'Подписка Musicloud Pro',
-    price: 25000,
+    price: 399,
     effect: 'Постоянный глобальный буст: +50% просмотров и +30% дохода за просмотр для всех треков.',
+  },
+  {
+    key: 'unlimitedCard',
+    icon: '🌌',
+    title: 'Безлимитная карта',
+    price: 2999,
+    effect: 'Условные читы: макс. уровень всех навыков, бесконечная энергия и 5,000,000 денег. Оставляет в игре только творчество!',
   },
 ];
 
@@ -67,7 +74,7 @@ export default class PremiumShopPanel extends Phaser.Scene {
 
     SHOP_ITEMS.forEach((item) => {
       const owned = state.premiumUpgrades[item.key];
-      const canBuy = !owned && state.money >= item.price;
+      const canBuy = !owned;
 
       const bg = this.add.graphics();
       bg.fillStyle(0x1a1525, 0.92);
@@ -97,7 +104,7 @@ export default class PremiumShopPanel extends Phaser.Scene {
       });
       list.add(effect);
 
-      const priceLabel = owned ? 'АКТИВНО (НАВСЕГДА)' : `ЦЕНА: $${item.price.toLocaleString()}`;
+      const priceLabel = owned ? 'АКТИВНО (НАВСЕГДА)' : `${item.price.toLocaleString()} рублей`;
       const price = this.add.text(cardX + 74, y + cardH - 24, priceLabel, {
         fontFamily: 'monospace',
         fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.09), 11, 14)}px`,
@@ -105,8 +112,8 @@ export default class PremiumShopPanel extends Phaser.Scene {
       });
       list.add(price);
 
-      const btnLabel = owned ? 'КУПЛЕНО' : (canBuy ? 'КУПИТЬ' : 'НЕДОСТУПНО');
-      const btnColor = owned ? '#2a7f4f' : (canBuy ? '#3a0ca3' : '#4a4a4a');
+      const btnLabel = owned ? 'КУПЛЕНО' : 'КУПИТЬ';
+      const btnColor = owned ? '#2a7f4f' : '#3a0ca3';
 
       const btn = this.add.text(cardX + cardW - 18, y + cardH / 2, btnLabel, {
         fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
@@ -131,7 +138,7 @@ export default class PremiumShopPanel extends Phaser.Scene {
         btn.on('pointerup', (p: Phaser.Input.Pointer) => {
           if (Math.abs(p.y - pointerDownY) > 8) return; // it was a drag
 
-          const result = gsm.purchasePremiumUpgrade(item.key, item.price);
+          const result = gsm.purchasePremiumUpgrade(item.key);
           UIFactory.createFeedbackToast(
             this,
             width / 2,

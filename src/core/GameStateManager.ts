@@ -14,7 +14,7 @@ import {
 import { getFeatArtistById } from '../data/FeatArtistsConfig';
 
 export type { PlayerState, TimePhase } from './PlayerState';
-export type PremiumUpgradeKey = 'royaltyManager' | 'autoHustle' | 'musicloudPro';
+export type PremiumUpgradeKey = 'royaltyManager' | 'autoHustle' | 'musicloudPro' | 'unlimitedCard';
 
 export class GameStateManager {
   private static instance: GameStateManager;
@@ -38,13 +38,12 @@ export class GameStateManager {
   }
 
   private getDefaultState(): PlayerState {
-    const isPremium = localStorage.getItem('premium_donation') === 'true';
-    const startLvl = isPremium ? 100 : 1;
+    const startLvl = 1;
 
     return {
       playerName: 'Игрок',
-      money: isPremium ? 5000000 : 25,
-      energy: isPremium ? 9999999 : 100,
+      money: 25,
+      energy: 100,
       day: 1,
       phase: 'Morning',
       mood: 80,
@@ -84,6 +83,7 @@ export class GameStateManager {
         royaltyManager: false,
         autoHustle: false,
         musicloudPro: false,
+        unlimitedCard: false,
       },
       premiumNotifications: [],
       ownedEquipment: [],
@@ -173,7 +173,6 @@ export class GameStateManager {
   }
 
   public applyPremiumDonation() {
-    localStorage.setItem('premium_donation', 'true');
     if (this.state) {
       this.state.money += 5000000;
       this.state.energy = Math.max(this.state.energy, 9999999);
@@ -530,17 +529,16 @@ export class GameStateManager {
     return byStage[stageLevel] ?? 35000;
   }
 
-  public purchasePremiumUpgrade(key: PremiumUpgradeKey, price: number): { ok: boolean; message: string } {
+  public purchasePremiumUpgrade(key: PremiumUpgradeKey): { ok: boolean; message: string } {
     if (this.state.premiumUpgrades[key]) {
       return { ok: false, message: 'Улучшение уже куплено.' };
     }
 
-    if (this.state.money < price) {
-      return { ok: false, message: `Нужно $${price.toLocaleString()}.` };
-    }
-
-    this.state.money -= price;
     this.state.premiumUpgrades[key] = true;
+
+    if (key === 'unlimitedCard') {
+      this.applyPremiumDonation();
+    }
 
     if (key === 'musicloudPro') {
       const boosted = TrackManager.getInstance().applyMusicloudProToCurrentTracks();

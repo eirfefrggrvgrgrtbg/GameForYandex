@@ -51,9 +51,6 @@ export default class MainMenuScene extends Phaser.Scene {
         GameStateManager.getInstance().resetForNewGame();
         this.showNameInputOverlay();
       });
-      this.createGlassButton(width / 2, startY + spacing * 2, buttonWidth, buttonHeight, 'СУПЕР ПРЕДЛОЖЕНИЕ', 0xffd700, false, () => {
-        this.showDonateOverlay();
-      });
     } else {
       this.createGlassButton(width / 2, startY, buttonWidth, buttonHeight, 'НАЧАТЬ КАРЬЕРУ', 0x9d4edd, true, () => {
         GameStateManager.getInstance().resetForNewGame();
@@ -61,9 +58,6 @@ export default class MainMenuScene extends Phaser.Scene {
       });
       this.createGlassButton(width / 2, startY + spacing, buttonWidth, buttonHeight, 'КАК ИГРАТЬ', 0xffffff, false, () => {
         console.log('How to play clicked');
-      });
-      this.createGlassButton(width / 2, startY + spacing * 2, buttonWidth, buttonHeight, 'СУПЕР ПРЕДЛОЖЕНИЕ', 0xffd700, false, () => {
-        this.showDonateOverlay();
       });
     }
 
@@ -74,36 +68,6 @@ export default class MainMenuScene extends Phaser.Scene {
       color: '#555566',
       align: 'center'
     }).setOrigin(0.5);
-  }
-
-  private showDonateOverlay() {
-    const { width, height } = this.cameras.main;
-    this.add.rectangle(0, 0, width, height, 0x000000, 0.85).setOrigin(0).setInteractive();
-    
-    const panelW = Math.min(width - 40, 500);
-    const panelH = 340;
-    this.add.rectangle(width / 2, height / 2, panelW, panelH, 0x1f1f33).setStrokeStyle(2, 0xffd700);
-
-    this.add.text(width / 2, height / 2 - 120, 'ПРЕМИУМ ПАК', {
-      font: 'bold 28px Arial', color: '#ffd700'
-    }).setOrigin(0.5);
-
-    this.add.text(width / 2, height / 2 - 20, '+5,000,000 Валюты\nБЕСКОНЕЧНАЯ ЭНЕРГИЯ\nНАВЫКИ НА МАКСИМУМ\n\nСтоимость: 5000 руб.', {
-      font: '20px Arial', color: '#ffffff', align: 'center', lineSpacing: 10
-    }).setOrigin(0.5);
-
-    const closeBtn = this.add.text(width / 2 + panelW / 2 - 30, height / 2 - panelH / 2 + 30, 'X', {
-      font: 'bold 24px Arial', color: '#a39bc5'
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    
-    closeBtn.on('pointerdown', () => {
-      this.scene.restart();
-    });
-
-    this.createGlassButton(width / 2, height / 2 + 100, 240, 50, 'ОПЛАТИТЬ', 0xffd700, true, () => {
-      GameStateManager.getInstance().applyPremiumDonation();
-      this.scene.restart(); // easy clean up and state reload
-    });
   }
 
   private showNameInputOverlay() {
