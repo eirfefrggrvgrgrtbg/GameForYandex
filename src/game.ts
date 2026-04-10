@@ -45,6 +45,7 @@ import TapGame from './minigames/TapGame';
 import TimingGame from './minigames/TimingGame';
 import HoldZoneGame from './minigames/HoldZoneGame';
 import SequenceGame from './minigames/SequenceGame';
+import ClipShootingGame from './minigames/ClipShootingGame';
 
 export const GameConfig: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -105,6 +106,7 @@ export const GameConfig: Phaser.Types.Core.GameConfig = {
     TimingGame,
     HoldZoneGame,
     SequenceGame,
+    ClipShootingGame,
     DebugPanel,
   ],
 };

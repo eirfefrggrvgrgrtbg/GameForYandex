@@ -1,6 +1,7 @@
 import BasePanel from './BasePanel';
 import { TrackManager } from '../core/TrackManager';
 import { GameStateManager } from '../core/GameStateManager';
+import type { ClipMinigameResult } from '../minigames/ClipShootingGame';
 
 export default class ClipPanel extends BasePanel {
 
@@ -111,7 +112,7 @@ export default class ClipPanel extends BasePanel {
   }
 
   private shootClip(trackId: string, type: 'home' | 'decent' | 'pro', moneyCost: number, energyCost: number) {
-    const mgr = GameStateManager.getInstance();
+    const mgr   = GameStateManager.getInstance();
     const state = mgr.getState();
 
     if (state.money < moneyCost) {
@@ -123,38 +124,89 @@ export default class ClipPanel extends BasePanel {
       return;
     }
 
+    // Deduct costs before launching the mini-game
     const dayEnded = mgr.applyActionEffects(energyCost, { money: -moneyCost });
-
-    const result = TrackManager.getInstance().shootClip(trackId, type, state.popularity, state.skills.visual.level);
-    
-    if (result.success) {
-      mgr.addFans(result.fansGained);
-    }
-
     if (dayEnded) {
       this.scene.stop();
       return;
     }
 
+    // Find the track name for the mini-game header
+    const track = TrackManager.getInstance().getTrackById(trackId);
+    const trackName = track?.name ?? 'Неизвестный трек';
+
+    // Launch mini-game overlay
+    this.scene.launch('ClipShootingGame', {
+      config: { trackName, type },
+      onComplete: (miniResult: ClipMinigameResult) => {
+        this._finishShootClip(trackId, type, miniResult);
+      },
+    });
+  }
+
+  private _finishShootClip(
+    trackId: string,
+    type: 'home' | 'decent' | 'pro',
+    miniResult: ClipMinigameResult
+  ) {
+    const mgr   = GameStateManager.getInstance();
+    const state = mgr.getState();
+
+    const result = TrackManager.getInstance().shootClip(
+      trackId, type, state.popularity, state.skills.visual.level, miniResult.bonus
+    );
+
+    if (result.success) {
+      mgr.addFans(result.fansGained);
+    }
+
     // Replace screen with summary
     this.children.removeAll();
     super.create();
-    
-    const width = this.cameras.main.width;
+
+    const width  = this.cameras.main.width;
     const height = this.cameras.main.height;
 
-    this.add.text(width / 2, height / 2 - 40, 'РЕЛИЗ КЛИПА', { font: 'bold 24px Arial', color: '#00ff88' }).setOrigin(0.5);
-    this.add.text(width / 2, height / 2, result.message, { font: '16px Arial', color: '#fff', wordWrap: { width: width * 0.8 }, align: 'center' }).setOrigin(0.5);
-    
+    // Grade-color mapping
+    const gradeColors: Record<ClipMinigameResult['grade'], string> = {
+      gold:   '#ffd166',
+      silver: '#88ccff',
+      bronze: '#cc8833',
+      miss:   '#ff4455',
+    };
+    const gradeColor = gradeColors[miniResult.grade];
+
+    this.add.text(width / 2, height / 2 - 90, 'КЛИП ГОТОВ', {
+      font: 'bold 26px Arial', color: '#00ff88',
+    }).setOrigin(0.5);
+
+    // Mini-game result badge
+    this.add.text(width / 2, height / 2 - 54, `Кадров поймано: ${miniResult.score} / 30`, {
+      font: 'bold 16px Arial', color: gradeColor,
+    }).setOrigin(0.5);
+
+    this.add.text(width / 2, height / 2 - 14, result.message, {
+      font: '15px Arial', color: '#fff',
+      wordWrap: { width: width * 0.82 }, align: 'center',
+    }).setOrigin(0.5);
+
     if (result.fansGained > 0) {
-      this.add.text(width / 2, height / 2 + 50, `+${result.fansGained} Фанатов`, { font: 'bold 18px Arial', color: '#ffcc00' }).setOrigin(0.5);
+      this.add.text(width / 2, height / 2 + 34, `+${result.fansGained} Фанатов`, {
+        font: 'bold 20px Arial', color: '#ffcc00',
+      }).setOrigin(0.5);
     }
 
-    // Add back to overview button manually since we removed children
+    if (miniResult.bonus > 1.0) {
+      const bonusPct = Math.round((miniResult.bonus - 1) * 100);
+      this.add.text(width / 2, height / 2 + 62, `Бонус за съёмку: +${bonusPct}% к просмотрам`, {
+        font: '13px Arial', color: gradeColor,
+      }).setOrigin(0.5);
+    }
+
     const backBtn = this.add.text(width / 2, height - 70, 'Назад', {
-      font: '18px Arial', color: '#fff', backgroundColor: '#444', padding: { x:20, y:10 }
-    }).setOrigin(0.5).setInteractive();
-    
+      font: '18px Arial', color: '#fff', backgroundColor: '#444', padding: { x: 20, y: 10 },
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+
     backBtn.on('pointerdown', () => {
       this.children.removeAll();
       super.create();

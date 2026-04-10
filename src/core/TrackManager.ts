@@ -885,13 +885,15 @@ export class TrackManager {
   }
 
   /**
-   * Shoot a clip for a track
+   * Shoot a clip for a track.
+   * @param minigameBonus - view-multiplier bonus from ClipShootingGame (1.0 = no bonus, 1.5 = max bonus)
    */
   shootClip(
     trackId: string,
     type: 'home' | 'decent' | 'pro',
     popularity: number,
-    visualSkill: number
+    visualSkill: number,
+    minigameBonus: number = 1.0
   ): { success: boolean; viewsGained: number; fansGained: number; message: string } {
     const track = this.tracks.find(t => t.id === trackId);
     if (!track) return { success: false, viewsGained: 0, fansGained: 0, message: 'Трек не найден.' };
@@ -920,6 +922,9 @@ export class TrackManager {
     const isViral = Math.random() < viralChance;
     if (isViral) viewMultiplier *= 1.5;
 
+    // Apply minigame bonus on top of base multiplier (clamped to safe range)
+    const safebonus = Math.max(1.0, Math.min(2.0, minigameBonus));
+    viewMultiplier *= safebonus;
 
     // Apply retroactively (simulate jump in views)
     const baseViews = track.result.views;
