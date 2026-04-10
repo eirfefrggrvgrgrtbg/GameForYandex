@@ -102,15 +102,19 @@ export default class TrackHistoryPanel extends Phaser.Scene {
 
       // Stats
       const fmtV = (v: number) => v >= 1000000 ? `${(v/1000000).toFixed(1)}M` : v >= 1000 ? `${(v/1000).toFixed(1)}K` : String(v);
-      if (r) {
+      if (track.postReleaseComplete && r) {
         this.add.text(cx + cw - 6, y + 8, `👁 ${fmtV(r.views)}`, { font: '12px Arial', color: '#88CCFF' }).setOrigin(1, 0);
         this.add.text(cx + cw - 6, y + 26, `Кач. ${track.quality} | ${STATUS_LABELS[r.status]}`, { font: '12px Arial', color: STATUS_COLORS[r.status] }).setOrigin(1, 0);
-        this.add.text(cx + cw - 6, y + 46, `💵 +$${r.revenue} | 👥 +${fmtV(r.fanGain)}`, { font: '11px Arial', color: '#aaffaa' }).setOrigin(1, 0);
+        this.add.text(cx + cw - 6, y + 46, `💵 +$${track.accruedRevenue || r.revenue} | 👥 +${fmtV(track.accruedFanGain || r.fanGain)}`, { font: '11px Arial', color: '#aaffaa' }).setOrigin(1, 0);
       } else {
+        const daysLeft = Math.max(0, 4 - track.postReleaseDay);
         const daysUntilReview = Math.max(0, track.reviewDueDay - currentDay);
         this.add.text(cx + cw - 6, y + 8, `👁 ${fmtV(track.currentViews)}`, { font: '12px Arial', color: '#88CCFF' }).setOrigin(1, 0);
-        this.add.text(cx + cw - 6, y + 26, `ДРОП | до ревью ${daysUntilReview} дн.`, { font: '12px Arial', color: '#ffcc88' }).setOrigin(1, 0);
-        this.add.text(cx + cw - 6, y + 46, `Критики еще не выставили оценку`, { font: '11px Arial', color: '#9999aa' }).setOrigin(1, 0);
+        const statusLine = daysUntilReview > 0
+          ? `📈 День ${track.postReleaseDay + 1}/4 | ревью ${daysUntilReview} дн.`
+          : `📈 День ${track.postReleaseDay + 1}/4 | осталось ${daysLeft} дн.`;
+        this.add.text(cx + cw - 6, y + 26, statusLine, { font: '12px Arial', color: '#ffcc88' }).setOrigin(1, 0);
+        this.add.text(cx + cw - 6, y + 46, `Набирает обороты...`, { font: '11px Arial', color: '#9999aa' }).setOrigin(1, 0);
       }
 
       if (r?.viralHit) {

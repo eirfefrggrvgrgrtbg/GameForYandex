@@ -33,6 +33,7 @@ import CareerSummaryPanel from './panels/CareerSummaryPanel';
 import PremiumShopPanel from './panels/PremiumShopPanel';
 import EquipmentShopPanel from './panels/EquipmentShopPanel';
 import FeatPanel from './panels/FeatPanel';
+import TrackSummaryPanel from './panels/TrackSummaryPanel';
 
 // Scenes
 import EndingScene from './scenes/EndingScene';
@@ -95,6 +96,7 @@ export const GameConfig: Phaser.Types.Core.GameConfig = {
     PremiumShopPanel,
     EquipmentShopPanel,
     FeatPanel,
+    TrackSummaryPanel,
     EndingScene,
     TapGame,
     TimingGame,

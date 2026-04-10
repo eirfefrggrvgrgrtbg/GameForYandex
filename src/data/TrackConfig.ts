@@ -100,7 +100,33 @@ export function calcBaseViews(
 }
 
 // ----- Revenue: small at the beginning, meaningful later via scale -----
-export const REVENUE_PER_VIEW = 0.001;
+export const REVENUE_PER_VIEW = 0.0007;
+
+// ----- Critic delay by career stage (days after release) -----
+export const CRITIC_DELAY_BY_STAGE: Record<number, number> = {
+  1: 5,
+  2: 4,
+  3: 1,
+  4: 0,
+  5: 0,
+};
+
+export function getCriticDelay(stage: number): number {
+  const s = Math.max(1, Math.min(5, stage));
+  return CRITIC_DELAY_BY_STAGE[s] ?? 0;
+}
+
+// ----- Post-release daily share distribution -----
+// Day 0 (release) = 10%, Day 1 = 30%, Day 2 = 30%, Day 3 = 20%, Day 4 = 10%
+export const POST_RELEASE_DAYS = 4;
+export const POST_RELEASE_DAILY_SHARE = [0.10, 0.30, 0.30, 0.20, 0.10];
+
+// Stage multiplier for post-release speed
+export function getPostReleaseStageMultiplier(stage: number): number {
+  if (stage <= 2) return 0.85;
+  if (stage >= 4) return 1.15;
+  return 1.0;
+}
 
 // ----- Grade thresholds -----
 export function getGrade(quality: number): TrackReleaseResult['grade'] {
@@ -146,3 +172,68 @@ export const GRADE_SUMMARIES: Record<TrackReleaseResult['grade'], string[]> = {
     'Ноль просмотров, минус репутация. Сначала.',
   ],
 };
+
+// ----- Critic reactions: stage-aware templates -----
+// Stages 1-2: unknown artist (nobody)
+export const CRITIC_REACTIONS_NOBODY: Record<TrackReleaseResult['grade'], string[]> = {
+  S: [
+    'Кто этот парень?! Это бомба для новичка! 🔥',
+    'Откуда он взялся? Трек на уровне звёзд!',
+    'Неизвестный артист, а талант — на миллион.',
+  ],
+  A: [
+    'Неплохо для неизвестного исполнителя. У парня есть потенциал.',
+    'Интересный дебют. Стоит приглядеться к этому артисту.',
+    'Для ноунейма — очень крепко. Уважение.',
+  ],
+  B: [
+    'Сыровато, но интересно. Стоит следить за ним.',
+    'У парня есть потенциал, но нужно поработать.',
+    'Средненько, но для новичка — сойдёт.',
+  ],
+  C: [
+    'Неожиданно достойно… ну, для ноунейма.',
+    'Слабовато. Но кто знает — может, в следующий раз повезёт.',
+    'Пока что это уровень гаража. Но амбиции видны.',
+  ],
+  F: [
+    'Кто тебя вообще пустил к микрофону?',
+    'Лучше бы занялся чем-то другим. Серьёзно.',
+    'Это было... больно слушать. Мимо.',
+  ],
+};
+
+// Stages 3+: known artist with expectations
+export const CRITIC_REACTIONS_EXPECTED: Record<TrackReleaseResult['grade'], string[]> = {
+  S: [
+    'От него ждали — и он не подвёл! Это новый уровень. 🔥',
+    'Хайп оправдан! Трек превзошёл все ожидания.',
+    'Слушатели ждали — и получили бомбу. Респект.',
+  ],
+  A: [
+    'Новый дроп оправдал ожидания. Планка держится.',
+    'Интересно, оправдал ли он ожидания? Да, вполне.',
+    'Сильный релиз от артиста, за которым уже следят.',
+  ],
+  B: [
+    'Ожидали большего, но в целом — достойно.',
+    'Новый трек удерживает планку, но не выше.',
+    'Фанаты ждали возвращения — получили ровный трек.',
+  ],
+  C: [
+    'Не дотянул до ожиданий. Слушатели разочарованы.',
+    'После прошлого успеха ждали большего. Мимо.',
+    'Аудитория ждала камбэк — а получила проходняк.',
+  ],
+  F: [
+    'После такого релиза карьера под вопросом.',
+    'Фанаты в шоке. Это провал для артиста его уровня.',
+    'Ожидания были высоки. Результат — катастрофа.',
+  ],
+};
+
+// Helper to pick a critic reaction
+export function pickCriticReaction(grade: TrackReleaseResult['grade'], stage: number): string {
+  const pool = stage >= 3 ? CRITIC_REACTIONS_EXPECTED[grade] : CRITIC_REACTIONS_NOBODY[grade];
+  return pool[Math.floor(Math.random() * pool.length)];
+}

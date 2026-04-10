@@ -1,27 +1,10 @@
 import Phaser from 'phaser';
 import { TrackManager } from '../core/TrackManager';
+import { GameStateManager } from '../core/GameStateManager';
 import { UIFactory } from '../ui/UIFactory';
 
 export default class TrackReviewPanel extends Phaser.Scene {
   private trackId = '';
-
-  private getHarshCriticText(criticScore: number): string {
-    const percent = (criticScore / 50) * 100;
-
-    if (percent < 20) {
-      return 'Звучит как запись на тапок. Тебе лучше вернуться к домашке.';
-    }
-    if (percent < 40) {
-      return 'Биты мимо, флоу деревянный. Но амбиции есть.';
-    }
-    if (percent < 60) {
-      return 'Слушать можно, но забудется через минуту. Средняк.';
-    }
-    if (percent < 80) {
-      return 'А вот это уже уровень. Местами качает очень сильно.';
-    }
-    return 'Бэнгер. Идеальное сведение и сумасшедшая харизма.';
-  }
 
   constructor() {
     super('TrackReviewPanel');
@@ -33,7 +16,10 @@ export default class TrackReviewPanel extends Phaser.Scene {
 
   create() {
     const { width, height } = this.cameras.main;
-    const cw = Math.min(width - 20, 640);
+    const cw = Math.min(width - 24, Math.round(width * 0.92));
+    const panelTop = Math.round(height * 0.11);
+    const panelH = Math.round(height * 0.74);
+    const panelBottom = panelTop + panelH;
 
     const track = TrackManager.getInstance().getTrackById(this.trackId);
     if (!track || !track.result) {
@@ -53,7 +39,11 @@ export default class TrackReviewPanel extends Phaser.Scene {
     }
 
     const result = track.result;
-    const harshReview = this.getHarshCriticText(result.criticScore);
+    const stage = GameStateManager.getInstance().getState().stage;
+
+    // Use the stage-aware critic reaction stored on the track
+    const criticReaction = track.criticReaction ?? this.getFallbackCriticText(result.criticScore);
+    
     const statusLabels: Record<'flop' | 'norm' | 'hit', string> = {
       flop: 'ПРОВАЛ',
       norm: 'НОРМА',
@@ -63,15 +53,20 @@ export default class TrackReviewPanel extends Phaser.Scene {
     this.add.rectangle(0, 0, width, height, 0x060814, 0.96).setOrigin(0);
     this.add.rectangle(width / 2, 0, width, 4, 0xff8844).setOrigin(0.5, 0);
 
-    this.add.text(width / 2, 30, 'ЛЕНТА КРИТИКОВ', {
-      font: 'bold 21px Arial', color: '#ffb26b'
+    this.add.text(width / 2, Math.round(height * 0.04), 'ЛЕНТА КРИТИКОВ', {
+      font: 'bold 24px Arial', color: '#ffb26b'
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, 56, `Критики оценили трек: "${track.name}"`, {
-      font: 'bold 14px Arial', color: '#ffffff', align: 'center', wordWrap: { width: cw }
+    // Stage-aware subtitle
+    const subtitle = stage >= 3
+      ? `Индустрия обсуждает новый дроп: "${track.name}"`
+      : `Критики заметили трек: "${track.name}"`;
+
+    this.add.text(width / 2, Math.round(height * 0.075), subtitle, {
+      font: 'bold 15px Arial', color: '#ffffff', align: 'center', wordWrap: { width: cw }
     }).setOrigin(0.5);
 
-    this.add.rectangle(width / 2, height / 2 + 8, cw, 336, 0x111325, 0.94)
+    this.add.rectangle(width / 2, panelTop + panelH / 2, cw, panelH, 0x111325, 0.94)
       .setOrigin(0.5)
       .setStrokeStyle(1.5, 0x3f3f66, 0.9);
 
@@ -83,18 +78,18 @@ export default class TrackReviewPanel extends Phaser.Scene {
       { label: 'АТМОСФЕРА / ВАЙБ', value: result.criticBreakdown.atmosphereVibe, color: '#c77dff' },
     ];
 
-    const startY = 108;
-    const rowH = 50;
+    const startY = panelTop + Math.round(panelH * 0.14);
+    const rowH = Math.max(42, Math.round(panelH * 0.11));
 
     rows.forEach((row, i) => {
       const y = startY + i * rowH;
 
-      this.add.text(width / 2 - cw / 2 + 16, y, row.label, {
+      this.add.text(width / 2 - cw / 2 + 20, y, row.label, {
         font: 'bold 12px Arial', color: '#d4d7f1'
       }).setOrigin(0, 0.5);
 
-      const barX = width / 2 + 12;
-      const barW = cw / 2 - 46;
+      const barX = width / 2 + 18;
+      const barW = cw / 2 - 56;
       this.add.rectangle(barX, y, barW, 14, 0x20243a, 0.95).setOrigin(0, 0.5);
 
       const fillW = Math.max(8, Math.round((row.value / 10) * barW));
@@ -114,28 +109,34 @@ export default class TrackReviewPanel extends Phaser.Scene {
       }).setOrigin(1, 0.5);
     });
 
-    this.add.text(width / 2, 368, `ИТОГОВАЯ ОЦЕНКА КРИТИКОВ: ${result.criticScore}/50`, {
+    const scoreY = startY + rowH * rows.length + Math.round(panelH * 0.05);
+    this.add.text(width / 2, scoreY, `ИТОГОВАЯ ОЦЕНКА КРИТИКОВ: ${result.criticScore}/50`, {
       font: 'bold 22px Arial', color: '#ffcc88'
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, 398, `Итог: ${result.grade} • ${statusLabels[result.status]}`, {
+    this.add.text(width / 2, scoreY + 28, `Итог: ${result.grade} • ${statusLabels[result.status]}`, {
       font: 'bold 14px Arial', color: '#a0ffcf'
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, 430, `👁 ${result.views}   👥 +${result.fanGain}   ⭐ +${result.popularityGain}   💵 +$${result.revenue}`, {
+    // Show accrued metrics so far (not final)
+    const isComplete = track.postReleaseComplete;
+    const metricsLabel = isComplete ? 'Итого' : 'Текущие';
+    this.add.text(width / 2, scoreY + 58, `${metricsLabel}: 👁 ${this.fmtViews(track.accruedViews)}   👥 +${track.accruedFanGain}   ⭐ +${track.accruedPopGain}`, {
       font: '13px Arial', color: '#cbe0ff', align: 'center'
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, 456, `"${harshReview}"`, {
-      font: 'italic 12px Arial', color: '#e7b7ff', align: 'center', wordWrap: { width: cw - 30 }
+    // Stage-aware critic reaction text
+    this.add.text(width / 2, scoreY + 84, `"${criticReaction}"`, {
+      font: 'italic 12px Arial', color: '#e7b7ff', align: 'center', wordWrap: { width: cw - 44 }
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, 478, `Сводка: ${result.summary}`, {
-      font: '11px Arial', color: '#9ea5cc', align: 'center', wordWrap: { width: cw - 32 }
+    this.add.text(width / 2, scoreY + 110, `Сводка: ${result.summary}`, {
+      font: '11px Arial', color: '#9ea5cc', align: 'center', wordWrap: { width: cw - 44 }
     }).setOrigin(0.5);
 
+    const adY = Math.min(panelBottom - 28, scoreY + 144);
     if (!track.adBoosted) {
-      const adBtn = this.add.text(width / 2, 510, 'Продвинуть трек (реклама) [СМОТРЕТЬ РЕКЛАМУ]', {
+      const adBtn = this.add.text(width / 2, adY, 'Продвинуть трек (реклама) [СМОТРЕТЬ РЕКЛАМУ]', {
         font: 'bold 13px Arial',
         color: '#0b0b0b',
         backgroundColor: '#ffd166',
@@ -158,12 +159,13 @@ export default class TrackReviewPanel extends Phaser.Scene {
         }
       });
     } else {
-      this.add.text(width / 2, 510, 'Рекламный буст уже активен (+20%)', {
+      this.add.text(width / 2, adY, 'Рекламный буст уже активен (+20%)', {
         font: '12px Arial', color: '#9fe2b4'
       }).setOrigin(0.5);
     }
 
-    const historyBtn = this.add.text(width / 2 - 84, height - 30, '📋 История', {
+    const buttonsY = height - 30;
+    const historyBtn = this.add.text(width / 2 - 84, buttonsY, '📋 История', {
       font: '15px Arial', color: '#aaa', backgroundColor: '#222233', padding: { x: 12, y: 8 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     historyBtn.on('pointerdown', () => {
@@ -171,12 +173,27 @@ export default class TrackReviewPanel extends Phaser.Scene {
       this.scene.launch('TrackHistoryPanel');
     });
 
-    const closeBtn = this.add.text(width / 2 + 86, height - 30, '✓ Продолжить', {
+    const closeBtn = this.add.text(width / 2 + 86, buttonsY, '✓ Продолжить', {
       font: '15px Arial', color: '#0b0b0b', backgroundColor: '#ff8844', padding: { x: 14, y: 8 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     closeBtn.on('pointerdown', () => {
       this.scene.stop();
       this.scene.resume('HubScene');
     });
+  }
+
+  private getFallbackCriticText(criticScore: number): string {
+    const percent = (criticScore / 50) * 100;
+    if (percent < 20) return 'Звучит как запись на тапок. Тебе лучше вернуться к домашке.';
+    if (percent < 40) return 'Биты мимо, флоу деревянный. Но амбиции есть.';
+    if (percent < 60) return 'Слушать можно, но забудется через минуту. Средняк.';
+    if (percent < 80) return 'А вот это уже уровень. Местами качает очень сильно.';
+    return 'Бэнгер. Идеальное сведение и сумасшедшая харизма.';
+  }
+
+  private fmtViews(v: number): string {
+    if (v >= 1000000) return `${(v / 1000000).toFixed(1)}M`;
+    if (v >= 1000) return `${(v / 1000).toFixed(1)}K`;
+    return String(v);
   }
 }

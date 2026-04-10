@@ -1,4 +1,5 @@
 import { GameStateManager } from '../core/GameStateManager';
+import { QuestManager } from '../core/QuestManager';
 import BasePanel from './BasePanel';
 import { UIFactory } from '../ui/UIFactory';
 
@@ -59,31 +60,7 @@ export default class WorkPanel extends BasePanel {
       fontFamily: 'Arial', fontSize: '11px', color: state.livingCostDebt > 0 ? '#ff8fab' : '#9ad1ff', align: 'center'
     }).setOrigin(0.5);
 
-    const tabsY = 104;
-    this.add.text(width / 2 - 84, tabsY, '🍔 Подработки', {
-      fontFamily: 'Arial',
-      fontSize: '12px',
-      color: '#0b0b0b',
-      backgroundColor: '#ffb26b',
-      fontStyle: 'bold',
-      padding: { x: 12, y: 6 },
-    }).setOrigin(0.5);
-
-    const shopBtn = this.add.text(width / 2 + 88, tabsY, '🛒 Магазин', {
-      fontFamily: 'Arial',
-      fontSize: '12px',
-      color: '#0b0b0b',
-      backgroundColor: '#ffd166',
-      padding: { x: 12, y: 6 },
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-    shopBtn.on('pointerover', () => shopBtn.setBackgroundColor('#ffe08a'));
-    shopBtn.on('pointerout', () => shopBtn.setBackgroundColor('#ffd166'));
-    shopBtn.on('pointerdown', () => {
-      this.scene.stop();
-      this.scene.launch('EquipmentShopPanel', { returnTo: 'WorkPanel' });
-    });
-
+    this.listStartY = 110;
     this.cardsContainer = this.add.container(0, this.listStartY);
     this.buildJobs(width, height, this.listStartY);
   }
@@ -296,6 +273,9 @@ export default class WorkPanel extends BasePanel {
     this.shiftInProgress = true;
 
     this.playShiftSequence(job, tuned, () => {
+      // Quest tracking: a completed shift counts toward job-related quests.
+      QuestManager.getInstance().incrementCounter('jobs_done', 1);
+
       const dayEnded = mgr.applyActionEffects(tuned.energy, {
         money: tuned.money,
         mood: tuned.mood,

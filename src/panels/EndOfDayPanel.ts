@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
+import { TrackManager } from '../core/TrackManager';
 import {
   isStage1ControlDay,
   shouldTriggerStage1FinalExam,
@@ -57,6 +58,24 @@ export default class EndOfDayPanel extends Phaser.Scene {
       info += `\nИтоговый экзамен открывается на ${STAGE1_FINAL_EXAM_DAY}-й день.`;
     }
 
+    // Show active post-release tracks
+    const activeTracks = TrackManager.getInstance().getActivePostReleaseTracks();
+    if (activeTracks.length > 0) {
+      info += '\n📈 Активные треки:\n';
+      activeTracks.forEach(t => {
+        const dayNum = t.postReleaseDay + 1;
+        info += `  • "${t.name}" — день ${dayNum}/4\n`;
+      });
+    }
+
+    const completedTracks = TrackManager.getInstance().getPendingPayoutTracks();
+    if (completedTracks.length > 0) {
+      info += '\n💰 Ожидают выплаты:\n';
+      completedTracks.forEach(t => {
+        info += `  • "${t.name}" — $${t.accruedRevenue}\n`;
+      });
+    }
+
     this.add.text(width / 2, height * 0.45, info, {
       font: '16px monospace', color: '#ccc', align: 'center', wordWrap: { width: width * 0.8 }
     }).setOrigin(0.5);
@@ -96,8 +115,16 @@ export default class EndOfDayPanel extends Phaser.Scene {
         this.scene.launch('SchoolExamPanel');
       } else {
         GameStateManager.getInstance().advanceDay();
+
+        // Show critic review panel immediately after day advance if a review became due.
+        const reviewedTrack = TrackManager.getInstance().consumeNextReviewNotification();
+
         this.scene.stop();
         this.scene.resume('HubScene');
+
+        if (reviewedTrack?.result) {
+          this.scene.launch('TrackReviewPanel', { trackId: reviewedTrack.id });
+        }
       }
     });
   }
@@ -130,6 +157,7 @@ export default class EndOfDayPanel extends Phaser.Scene {
       'PremiumShopPanel',
       'EquipmentShopPanel',
       'FeatPanel',
+      'TrackSummaryPanel',
       'TapGame',
       'TimingGame',
       'HoldZoneGame',

@@ -1,11 +1,14 @@
 import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
 import { TrackManager } from '../core/TrackManager';
+import { QuestManager } from '../core/QuestManager';
+import type { ReleasedTrack } from '../core/TrackManager';
 import { ActionsConfig } from '../data/ActionsConfig';
 import { StageProgression } from '../logic/StageProgression';
 import { UIFactory } from '../ui/UIFactory';
 import { CutsceneManager } from '../narrative/CutsceneManager';
 import { getDaysUntilNextStage1Control, getDaysUntilStage1Final } from '../data/SchoolTimeline';
+import { POST_RELEASE_DAYS } from '../data/TrackConfig';
 import type { PlayerState } from '../core/PlayerState';
 
 type TabKey = 'home' | 'music' | 'work' | 'career' | 'skills';
@@ -16,6 +19,11 @@ export default class HubScene extends Phaser.Scene {
   private navHeight = 72;
   private notificationsShownThisResume = false; // Prevent notification spam
   private pendingStageUp: any = null; // Stash stage transition until scene is awake
+  private trackWidgetContainer: Phaser.GameObjects.Container | null = null;
+  private trackWidgetCollapsed = false;
+  private pendingCycleComplete: string[] = []; // track IDs that finished post-release cycle
+  private questWidgetContainer: Phaser.GameObjects.Container | null = null;
+  private hudBottomY = 0;
 
   // Text elements
   private TopPhaseStageText!: Phaser.GameObjects.Text;
@@ -57,10 +65,10 @@ export default class HubScene extends Phaser.Scene {
     }
 
     this.createAtmosphere(width, height);
-    const hudBottomY = this.createHUD(width, height);
+    this.hudBottomY = this.createHUD(width, height);
     this.createPremiumShopButton(width, height);
     
-    this.cardsContainer = this.add.container(0, hudBottomY + Math.round(height * 0.02));
+    this.cardsContainer = this.add.container(0, this.hudBottomY + Math.round(height * 0.02));
     this.navContainer = this.add.container(0, height - this.navHeight);
 
     this.createBottomNav(width, this.navHeight);
@@ -93,6 +101,13 @@ export default class HubScene extends Phaser.Scene {
       this.scene.start('EndingScene');
     };
 
+    mgr.onTrackCycleComplete = (trackIds: string[]) => {
+      this.pendingCycleComplete.push(...trackIds);
+      if (this.scene.isActive()) {
+        this.processPendingPayouts();
+      }
+    };
+
     this.events.on('resume', () => {
       this.updateAll();
 
@@ -103,15 +118,25 @@ export default class HubScene extends Phaser.Scene {
 
       // Only show notifications once per resume cycle
       if (!this.notificationsShownThisResume) {
-        this.notificationsShownThisResume = true;
         const hasPendingEvent = this.checkForPendingEvent();
-        if (!hasPendingEvent) {
-          const hasAdminMessage = this.checkForAdminMessage();
-          if (!hasAdminMessage) {
-            this.showPremiumNotifications();
-            this.checkForTrackReviews();
-          }
+        if (hasPendingEvent) {
+          // Keep queue processing available for next resume after event is closed.
+          this.notificationsShownThisResume = false;
+          return;
         }
+
+        const hasAdminMessage = this.checkForAdminMessage();
+        if (hasAdminMessage) {
+          this.notificationsShownThisResume = false;
+          return;
+        }
+
+        this.showPremiumNotifications();
+        if (!this.checkForTrackReviews()) {
+          this.checkForTrackPayouts();
+        }
+
+        this.notificationsShownThisResume = true;
       }
     });
     this.events.on('wake', () => {
@@ -128,7 +153,9 @@ export default class HubScene extends Phaser.Scene {
         const hasAdminMessage = this.checkForAdminMessage();
         if (!hasAdminMessage) {
           this.showPremiumNotifications();
-          this.checkForTrackReviews();
+          if (!this.checkForTrackReviews()) {
+            this.checkForTrackPayouts();
+          }
         }
       }
     });
@@ -145,7 +172,9 @@ export default class HubScene extends Phaser.Scene {
         const hasAdminMessage = this.checkForAdminMessage();
         if (!hasAdminMessage) {
           this.showPremiumNotifications();
-          this.checkForTrackReviews();
+          if (!this.checkForTrackReviews()) {
+            this.checkForTrackPayouts();
+          }
         }
       }
     }
@@ -266,6 +295,8 @@ export default class HubScene extends Phaser.Scene {
   private updateAll() {
     this.updateHUDText();
     this.rebuildCards();
+    this.renderTrackLifeWidget();
+    this.renderQuestWidget();
   }
 
   private updateHUDText() {
@@ -481,9 +512,14 @@ export default class HubScene extends Phaser.Scene {
     }
     else if (this.currentTab === 'work') {
       cards.push({
-        title: 'Подработки и магазин', sub: 'Смены + быстрый вход в оборудование', icon: '🍔',
+        title: 'Работа', sub: 'Смены для заработка на жизнь и биты', icon: '🍔',
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => this.launchPanel('WorkPanel')
+      });
+      cards.push({
+        title: 'Магазин', sub: 'Покупка микрофонов, звуковых карт и ПК', icon: '🛒',
+        allowedPhases: ['Morning', 'Day', 'Evening'],
+        action: () => this.launchPanel('EquipmentShopPanel')
       });
     }
     else if (this.currentTab === 'career') {
@@ -860,6 +896,7 @@ export default class HubScene extends Phaser.Scene {
       if (!this.scene.isActive('HubScene')) {
         return;
       }
+      this.notificationsShownThisResume = false;
       this.scene.pause();
       this.scene.launch('TrackReviewPanel', { trackId: reviewedTrack.id });
     });
@@ -1009,4 +1046,381 @@ export default class HubScene extends Phaser.Scene {
     });
   }
 
+  // =================== TRACK LIFE WIDGET ===================
+
+  private renderTrackLifeWidget() {
+    // Clean up previous widget
+    if (this.trackWidgetContainer) {
+      this.trackWidgetContainer.destroy();
+      this.trackWidgetContainer = null;
+    }
+
+    const tm = TrackManager.getInstance();
+    const activeTracks = tm.getActivePostReleaseTracks();
+
+    if (activeTracks.length === 0) return;
+
+    const width = this.cameras.main.width;
+    const isMobile = width < 480;
+    const widgetW = isMobile ? Math.min(width - 10, 200) : Math.min(220, width * 0.3);
+    const widgetX = width - widgetW - 8;
+    const widgetTopOffset = 6;
+    const widgetY = isMobile ? Math.max(90, this.hudBottomY + widgetTopOffset) : this.hudBottomY + widgetTopOffset;
+    const maxVisible = this.trackWidgetCollapsed ? 0 : Math.min(4, activeTracks.length);
+
+    this.trackWidgetContainer = this.add.container(0, 0).setDepth(50);
+
+    // Toggle button (collapse/expand)
+    const toggleY = widgetY;
+    const toggleLabel = this.trackWidgetCollapsed
+      ? `📈 Треки (${activeTracks.length}) ▸`
+      : `📈 Треки (${activeTracks.length}) ▾`;
+
+    const toggleBtn = this.add.text(width - 8, toggleY, toggleLabel, {
+      fontFamily: 'Arial', fontSize: `${isMobile ? 10 : 11}px`,
+      color: '#b8c8ff', backgroundColor: '#1a1525',
+      padding: { x: 6, y: 3 },
+    }).setOrigin(1, 0).setInteractive({ useHandCursor: true }).setDepth(51);
+
+    toggleBtn.on('pointerdown', () => {
+      this.trackWidgetCollapsed = !this.trackWidgetCollapsed;
+      this.renderTrackLifeWidget();
+    });
+
+    this.trackWidgetContainer.add(toggleBtn);
+
+    if (maxVisible === 0) return;
+
+    const cardH = isMobile ? 56 : 86;
+    const cardGap = 4;
+    const startY = toggleY + 22;
+
+    activeTracks.slice(0, maxVisible).forEach((track, i) => {
+      const cardY = startY + i * (cardH + cardGap);
+      this.renderTrackWidgetCard(track, widgetX, cardY, widgetW, cardH, isMobile);
+    });
+  }
+
+  private renderTrackWidgetCard(
+    track: ReleasedTrack, x: number, y: number, w: number, h: number, isMobile: boolean
+  ) {
+    if (!this.trackWidgetContainer) return;
+
+    // Card background
+    const cardBg = this.add.graphics().setDepth(50);
+    cardBg.fillStyle(0x111525, 0.92);
+    cardBg.fillRoundedRect(x, y, w, h, 8);
+    cardBg.lineStyle(1, 0x3a4a7a, 0.6);
+    cardBg.strokeRoundedRect(x, y, w, h, 8);
+    this.trackWidgetContainer.add(cardBg);
+
+    const textX = x + 8;
+    const sparkW = Math.round(w * 0.28);
+    const sparkX = x + w - sparkW - 6;
+
+    // Track name (truncated)
+    const maxNameLen = isMobile ? 10 : 14;
+    const displayName = track.name.length > maxNameLen
+      ? track.name.substring(0, maxNameLen) + '…'
+      : track.name;
+
+    this.trackWidgetContainer.add(
+      this.add.text(textX, y + 5, `🎵 ${displayName}`, {
+        fontFamily: 'Arial', fontSize: `${isMobile ? 9 : 10}px`,
+        color: '#e0e0ff', fontStyle: 'bold',
+      }).setDepth(51)
+    );
+
+    // Status line
+    const dayNum = track.postReleaseDay + 1;
+    const statusTexts = ['набирает обороты', 'на подъёме', 'пик интереса', 'затухает'];
+    const statusIdx = Math.min(track.postReleaseDay, statusTexts.length - 1);
+    const status = `День ${dayNum}/${POST_RELEASE_DAYS} · ${statusTexts[statusIdx]}`;
+    
+    this.trackWidgetContainer.add(
+      this.add.text(textX, y + (isMobile ? 17 : 19), status, {
+        fontFamily: 'Arial', fontSize: `${isMobile ? 8 : 9}px`,
+        color: '#8fb8ff',
+      }).setDepth(51)
+    );
+
+    // Daily gain metrics
+    const lastGain = track.dailyGains.length > 0
+      ? track.dailyGains[track.dailyGains.length - 1]
+      : null;
+    if (lastGain) {
+      const gainText = `+${this.fmtNum(lastGain.views)}👁 +${lastGain.fans}👥`;
+      this.trackWidgetContainer.add(
+        this.add.text(textX, y + (isMobile ? 29 : 33), gainText, {
+          fontFamily: 'Arial', fontSize: `${isMobile ? 8 : 9}px`,
+          color: '#a0ffcf',
+        }).setDepth(51)
+      );
+    }
+
+    // Sparkline
+    if (track.dailyGains.length > 0) {
+      this.drawSparkline(sparkX, y + 8, sparkW, h - 16, track.dailyGains);
+    }
+    // Critic Reaction
+    if (track.criticReaction && !isMobile) {
+      const criticWrapWidth = Math.max(86, sparkX - textX - 6);
+      this.trackWidgetContainer.add(
+        this.add.text(textX, y + 44, `"${track.criticReaction}"`, {
+          fontFamily: 'Arial', fontSize: '9px',
+          color: '#e2d7f8', fontStyle: 'italic',
+          wordWrap: { width: criticWrapWidth }
+        }).setDepth(51)
+      );
+    }
+  }
+
+  private drawSparkline(x: number, y: number, w: number, h: number, dailyGains: ReleasedTrack['dailyGains']) {
+    if (!this.trackWidgetContainer || dailyGains.length === 0) return;
+
+    const g = this.add.graphics().setDepth(51);
+    const values = dailyGains.map(d => d.views);
+    const maxVal = Math.max(1, ...values);
+    const minVal = Math.min(...values);
+    const range = Math.max(1, maxVal - minVal);
+
+    // Determine trend for color
+    const lastVal = values[values.length - 1];
+    const prevVal = values.length > 1 ? values[values.length - 2] : lastVal;
+    const trendColor = lastVal >= prevVal ? 0x00e676 : 0xff5252;
+
+    // Draw area fill
+    g.beginPath();
+    g.fillStyle(trendColor, 0.12);
+    const stepX = values.length > 1 ? w / (values.length - 1) : w;
+
+    values.forEach((val, i) => {
+      const px = x + i * stepX;
+      const py = y + h - ((val - minVal) / range) * h;
+      if (i === 0) {
+        g.moveTo(px, y + h);
+        g.lineTo(px, py);
+      } else {
+        g.lineTo(px, py);
+      }
+    });
+    g.lineTo(x + (values.length - 1) * stepX, y + h);
+    g.closePath();
+    g.fillPath();
+
+    // Draw line
+    g.lineStyle(1.5, trendColor, 0.8);
+    g.beginPath();
+    values.forEach((val, i) => {
+      const px = x + i * stepX;
+      const py = y + h - ((val - minVal) / range) * h;
+      if (i === 0) g.moveTo(px, py);
+      else g.lineTo(px, py);
+    });
+    g.strokePath();
+
+    // Dot at last point
+    const lastPx = x + (values.length - 1) * stepX;
+    const lastPy = y + h - ((lastVal - minVal) / range) * h;
+    g.fillStyle(trendColor, 1);
+    g.fillCircle(lastPx, lastPy, 2.5);
+
+    this.trackWidgetContainer.add(g);
+  }
+
+  private fmtNum(v: number): string {
+    if (v >= 1000000) return `${(v / 1000000).toFixed(1)}M`;
+    if (v >= 1000) return `${(v / 1000).toFixed(1)}K`;
+    return String(v);
+  }
+
+  // =================== PAYOUT PROCESSING ===================
+
+  private processPendingPayouts() {
+    if (this.pendingCycleComplete.length === 0) return;
+
+    const trackId = this.pendingCycleComplete.shift()!;
+    const track = TrackManager.getInstance().getTrackById(trackId);
+    if (!track) {
+      // Try next
+      if (this.pendingCycleComplete.length > 0) {
+        this.time.delayedCall(300, () => this.processPendingPayouts());
+      }
+      return;
+    }
+
+    UIFactory.createFeedbackToast(
+      this,
+      this.cameras.main.width / 2,
+      Math.max(130, this.cameras.main.height * 0.24),
+      '📊 ЦИКЛ ТРЕКА ЗАВЕРШЁН',
+      `"${track.name}" — итоговая сводка готова`,
+      false,
+    );
+
+    this.time.delayedCall(900, () => {
+      if (!this.scene.isActive('HubScene')) return;
+      this.scene.pause();
+      this.scene.launch('TrackSummaryPanel', { trackId: track.id });
+    });
+  }
+
+  private checkForTrackPayouts(): boolean {
+    const payoutTrack = TrackManager.getInstance().consumeNextPayoutNotification();
+    if (!payoutTrack) return false;
+
+    UIFactory.createFeedbackToast(
+      this,
+      this.cameras.main.width / 2,
+      Math.max(130, this.cameras.main.height * 0.24),
+      '📊 ЦИКЛ ТРЕКА ЗАВЕРШЁН',
+      `"${payoutTrack.name}" — итоговая сводка готова`,
+      false,
+    );
+
+    this.time.delayedCall(700, () => {
+      if (!this.scene.isActive('HubScene')) return;
+      this.notificationsShownThisResume = false;
+      this.scene.pause();
+      this.scene.launch('TrackSummaryPanel', { trackId: payoutTrack.id });
+    });
+
+    return true;
+  }
+
+  // --- QUESTS WIDGET ---
+
+  private renderQuestWidget() {
+    if (this.questWidgetContainer) {
+      this.questWidgetContainer.destroy();
+      this.questWidgetContainer = null;
+    }
+
+    const width = this.cameras.main.width;
+    if (width < 900) return; // Only for PC/Desktop
+
+    const questsData = QuestManager.getInstance().getActiveQuests();
+    if (questsData.length === 0) return;
+
+    this.questWidgetContainer = this.add.container(0, 0).setDepth(45);
+
+    const widgetW = 280;
+    const widgetX = 16;
+    const widgetTopOffset = 6;
+    const state = GameStateManager.getInstance().getState();
+    const widgetY = this.hudBottomY + widgetTopOffset;
+
+    const questRowH = 82;
+    const bgH = 40 + questsData.length * questRowH;
+    // Widget background
+    const bg = this.add.graphics();
+    bg.fillStyle(0x111525, 0.92);
+    bg.fillRoundedRect(widgetX, widgetY, widgetW, bgH, 8);
+    bg.lineStyle(1, 0x3a4a7a, 0.6);
+    bg.strokeRoundedRect(widgetX, widgetY, widgetW, bgH, 8);
+    this.questWidgetContainer!.add(bg);
+
+    const titleStr = `🎯 ЗАДАНИЯ (ЭТАП ${state.stage})`;
+    const title = this.add.text(widgetX + 15, widgetY + 10, titleStr, {
+      fontFamily: 'Arial',
+      fontSize: '14px',
+      color: '#ffffff',
+      fontStyle: 'bold'
+    });
+    this.questWidgetContainer!.add(title);
+
+    let currentY = widgetY + 40;
+    
+    questsData.forEach(({ quest, progress }) => {
+      // Icon
+      const icon = this.add.text(widgetX + 15, currentY, quest.icon, { fontSize: '20px' }).setOrigin(0, 0.5);
+      this.questWidgetContainer!.add(icon);
+
+      // Title
+      const qt = this.add.text(widgetX + 45, currentY - 12, quest.title, {
+        fontFamily: 'Arial',
+        fontSize: '13px',
+        color: '#b8c8ff'
+      });
+      this.questWidgetContainer!.add(qt);
+
+      // Action hint (secondary hierarchy)
+      const actionHint = this.add.text(widgetX + 45, currentY + 4, quest.description, {
+        fontFamily: 'Arial',
+        fontSize: '11px',
+        color: '#8ea2c9',
+        wordWrap: { width: widgetW - 120 }
+      });
+      this.questWidgetContainer!.add(actionHint);
+
+      if (progress.completed && !progress.rewardClaimed) {
+        // Claim Button
+        const claimBg = this.add.graphics();
+        claimBg.fillStyle(0x0f5132, 1);
+        claimBg.fillRoundedRect(widgetX + 45, currentY + 34, 80, 20, 4);
+        this.questWidgetContainer!.add(claimBg);
+
+        const claimBtn = this.add.text(widgetX + 85, currentY + 44, ' ЗАБРАТЬ ', {
+          fontFamily: 'Arial',
+          fontSize: '11px',
+          color: '#4ade80'
+        }).setOrigin(0.5, 0.5).setInteractive({ useHandCursor: true }).setDepth(50);
+        
+        claimBtn.on('pointerdown', () => {
+          this.claimQuestReward(quest.id);
+        });
+        
+        this.questWidgetContainer!.add(claimBtn);
+      } else {
+        // Progress text
+        const progStr = `${progress.current} / ${quest.target}`;
+        const progColor = progress.completed ? '#4ade80' : '#8892b0';
+        
+        const qp = this.add.text(widgetX + 45, currentY + 36, progStr, {
+          fontFamily: 'Arial',
+          fontSize: '12px',
+          color: progColor
+        });
+        this.questWidgetContainer!.add(qp);
+      }
+
+      // Reward label
+      const qr = this.add.text(widgetX + widgetW - 15, currentY - 12, quest.rewardLabel, {
+        fontFamily: 'Arial',
+        fontSize: '12px',
+        color: '#fcd34d'
+      }).setOrigin(1, 0);
+      this.questWidgetContainer!.add(qr);
+
+      currentY += questRowH;
+    });
+
+    this.checkQuestNotifications();
+  }
+
+  private claimQuestReward(questId: string) {
+    const res = QuestManager.getInstance().claimReward(questId);
+    if (res) {
+      UIFactory.createToast(
+        this, 
+        this.cameras.main.width / 2, 
+        this.cameras.main.height / 2, 
+        `Выполнено!\n${res.quest.rewardLabel}`
+      );
+      this.updateAll();
+    }
+  }
+
+  private checkQuestNotifications() {
+    const completed = QuestManager.getInstance().consumeRecentlyCompleted();
+    if (completed.length > 0) {
+      UIFactory.createToast(
+        this,
+        this.cameras.main.width / 2,
+        Math.max(160, this.cameras.main.height * 0.28),
+        `Задание выполнено!\nЗаберите награду.`
+      );
+    }
+  }
 }
+

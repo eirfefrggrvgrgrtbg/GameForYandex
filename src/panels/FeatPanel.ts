@@ -25,7 +25,7 @@ type FeatDealOption = {
 const FEAT_DEAL_OPTIONS: FeatDealOption[] = [
   { id: 'rush', title: 'Срочный дедлайн', fee: 20, qualityBonus: 1, promoBonus: 0, fanBoost: 0 },
   { id: 'exclusiveVerse', title: 'Эксклюзивный куплет', fee: 35, qualityBonus: 2, promoBonus: 0, fanBoost: 4 },
-  { id: 'socialPush', title: 'Совместный прогрев (сторис/тизеры)', fee: 25, qualityBonus: 0, promoBonus: 2, fanBoost: 8 },
+  { id: 'socialPush', title: 'Совместный прогрев', fee: 25, qualityBonus: 0, promoBonus: 2, fanBoost: 8 },
 ];
 
 export default class FeatPanel extends Phaser.Scene {
@@ -69,12 +69,6 @@ export default class FeatPanel extends Phaser.Scene {
     return this.region === 'ru' ? RU_FEAT_ARTISTS : WEST_FEAT_ARTISTS;
   }
 
-  private getPageSize(height: number): number {
-    const available = height - 350;
-    const cardHeight = 88;
-    return Phaser.Math.Clamp(Math.floor(available / (cardHeight + 10)), 4, 7);
-  }
-
   private getCollabLabel(artist: FeatArtist): string {
     const parts = artist.name.split(' x ');
     return parts[0] || artist.name;
@@ -114,15 +108,15 @@ export default class FeatPanel extends Phaser.Scene {
     const totalFee = artist.fee + extraFee;
 
     if (selectedId === artist.id) {
-      return { label: 'УЖЕ ВЫБРАН', color: '#8fffd2', canPick: true, priceText: `Итог: $${totalFee.toLocaleString()}` };
+      return { label: 'ВЫБРАН', color: '#4ade80', canPick: true, priceText: `$ ${totalFee.toLocaleString()}` };
     }
 
     if (money < totalFee) {
       return {
-        label: 'НЕДОСТУПЕН',
+        label: 'НЕТ ДЕНЕГ',
         color: '#ff9cb4',
         canPick: false,
-        priceText: `Нужно $${totalFee.toLocaleString()}`,
+        priceText: `$ ${totalFee.toLocaleString()}`,
       };
     }
 
@@ -130,7 +124,7 @@ export default class FeatPanel extends Phaser.Scene {
       label: 'ДОСТУПЕН',
       color: '#9ecbff',
       canPick: true,
-      priceText: `Пригласить за $${totalFee.toLocaleString()}`,
+      priceText: `$ ${totalFee.toLocaleString()}`,
     };
   }
 
@@ -180,198 +174,161 @@ export default class FeatPanel extends Phaser.Scene {
     const selectedId = selected?.id ?? null;
     const dealDraft = this.buildDealDraft();
 
+    UIFactory.createModalBackground(this, width, height);
+
+    // TOP BLOCK
+    this.add.text(width / 2, 45, 'ВЫБОР ФИТА', {
+      fontFamily: 'Trebuchet MS',
+      fontSize: '36px',
+      color: '#ffffff',
+      fontStyle: 'bold',
+      align: 'center',
+    }).setOrigin(0.5);
+
+    this.add.text(width / 2, 80, 'Специальный гость усилит релиз, но снизит вашу долю от продаж.', {
+      fontFamily: 'Arial',
+      fontSize: '15px',
+      color: '#a9b7e8',
+      align: 'center',
+    }).setOrigin(0.5);
+
+    // SCENE SWITCH (Middle-Top)
+    const switchY = 130;
+    
+    // Background for switch
+    this.add.rectangle(width / 2, switchY, 320, 40, 0x141829, 0.8)
+      .setStrokeStyle(1, 0x2a3556, 1)
+      .setInteractive();
+
+    const isRu = this.region === 'ru';
+    
+    const ruBox = this.add.rectangle(width / 2 - 80, switchY, 156, 34, isRu ? 0x3d5af1 : 0x141829, isRu ? 1 : 0)
+      .setInteractive({ useHandCursor: true });
+    
+    this.add.text(width / 2 - 80, switchY, 'СНГ Сцена', {
+      fontFamily: 'Arial',
+      fontSize: '14px',
+      color: isRu ? '#ffffff' : '#6b7a9e',
+      fontStyle: 'bold',
+    }).setOrigin(0.5);
+
+    const westBox = this.add.rectangle(width / 2 + 80, switchY, 156, 34, !isRu ? 0x3d5af1 : 0x141829, !isRu ? 1 : 0)
+      .setInteractive({ useHandCursor: true });
+
+    this.add.text(width / 2 + 80, switchY, 'Западная Сцена', {
+      fontFamily: 'Arial',
+      fontSize: '14px',
+      color: !isRu ? '#ffffff' : '#6b7a9e',
+      fontStyle: 'bold',
+    }).setOrigin(0.5);
+
+    ruBox.on('pointerdown', () => { if (!isRu) { this.region = 'ru'; this.page = 0; this.render(); }});
+    westBox.on('pointerdown', () => { if (isRu) { this.region = 'west'; this.page = 0; this.render(); }});
+
+    // CARDS LIST
     const source = this.getSource();
-    const pageSize = this.getPageSize(height);
+    const bottomH = 80;
+    const bottomY = height - bottomH / 2;
+    const optionsY = height - bottomH - 30; // above bottom bar
+    const pagY = optionsY - 40; // above options
+    
+    // Dynamic page size based on available space
+    const availableForCards = pagY - 170; // startY is 185 but let's say 170 is top
+    const cardH = 74;
+    const cardSpacing = 12;
+    const pageSize = Math.max(2, Math.floor(availableForCards / (cardH + cardSpacing)));
+    
     const pageCount = Math.max(1, Math.ceil(source.length / pageSize));
     this.page = Phaser.Math.Clamp(this.page, 0, pageCount - 1);
     const pageStart = this.page * pageSize;
     const pageItems = source.slice(pageStart, pageStart + pageSize);
 
-    UIFactory.createModalBackground(this, width, height);
-    this.add.rectangle(width / 2, 62, Math.min(width - 22, 820), 104, 0x0b1226, 0.86)
-      .setStrokeStyle(1.2, 0x404f82, 0.7);
+    const cardW = 640;
+    const startY = 185;
 
-    this.add.text(width / 2, 36, 'КАТАЛОГ ФИТОВ', {
-      fontFamily: 'Trebuchet MS',
-      fontSize: '42px',
-      color: '#e7d1ff',
-      fontStyle: 'bold',
-      align: 'center',
-    }).setOrigin(0.5);
-
-    this.add.text(width / 2, 66, 'Подбери артиста под вайб релиза и бюджет.', {
-      fontFamily: 'Arial',
-      fontSize: '14px',
-      color: '#a9b7e8',
-      align: 'center',
-    }).setOrigin(0.5);
-
-    const heroW = Math.min(width - 24, 720);
-
-    const selectedText = selected
-      ? `Ты + ${this.getCollabLabel(selected)} • База $${selected.fee.toLocaleString()} + опции $${dealDraft.extraFee.toLocaleString()}`
-      : 'Соло-режим: фит не выбран.';
-
-    this.add.rectangle(width / 2, 95, heroW, 26, selected ? 0x113829 : 0x3a2a17, 0.92)
-      .setStrokeStyle(1, selected ? 0x4ed7a5 : 0xc89b62, 0.85);
-    this.add.text(width / 2, 95, selectedText, {
-      fontFamily: 'Arial',
-      fontSize: '12px',
-      color: selected ? '#c2ffe5' : '#ffe2ba',
-      fontStyle: 'bold',
-      align: 'center',
-      wordWrap: { width: heroW - 20 },
-    }).setOrigin(0.5);
-
-    const tabY = 126;
-    const ruBtn = this.add.text(width / 2 - 110, tabY, `Местная сцена`, {
-      fontFamily: 'Arial',
-      fontSize: '13px',
-      color: this.region === 'ru' ? '#081018' : '#d0d4f0',
-      backgroundColor: this.region === 'ru' ? '#78f4ff' : '#2a2d44',
-      fontStyle: 'bold',
-      padding: { x: 18, y: 9 },
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-    const westBtn = this.add.text(width / 2 + 110, tabY, `Зарубежная сцена`, {
-      fontFamily: 'Arial',
-      fontSize: '13px',
-      color: this.region === 'west' ? '#081018' : '#d0d4f0',
-      backgroundColor: this.region === 'west' ? '#78f4ff' : '#2a2d44',
-      fontStyle: 'bold',
-      padding: { x: 18, y: 9 },
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-    ruBtn.on('pointerdown', () => {
-      this.region = 'ru';
-      this.page = 0;
-      this.render();
-    });
-    westBtn.on('pointerdown', () => {
-      this.region = 'west';
-      this.page = 0;
-      this.render();
-    });
-
-    this.add.text(width / 2, 156, `Страница ${this.page + 1}/${pageCount} • Баланс: $${state.money.toLocaleString()}`, {
-      fontFamily: 'Arial',
-      fontSize: '12px',
-      color: '#a6aed8',
-      fontStyle: 'bold',
-    }).setOrigin(0.5);
-
-    const checklistY = 186;
-    const checklistW = Math.min(width - 24, 760);
-    this.add.rectangle(width / 2, checklistY, checklistW, 46, 0x101a31, 0.9)
-      .setStrokeStyle(1, 0x3a4c7a, 0.82);
-
-    FEAT_DEAL_OPTIONS.forEach((option, index) => {
-      const x = width / 2 - checklistW / 2 + 20 + index * (checklistW / 3);
-      const checked = this.dealChecks[option.id];
-      const box = this.add.text(x, checklistY - 10, checked ? '☑' : '☐', {
-        fontFamily: 'Arial',
-        fontSize: '18px',
-        color: checked ? '#8bf2ff' : '#94a0cc',
-        fontStyle: 'bold',
-      }).setInteractive({ useHandCursor: true });
-
-      const label = this.add.text(x + 22, checklistY - 10, `${option.title} (+$${option.fee})`, {
-        fontFamily: 'Arial',
-        fontSize: '11px',
-        color: checked ? '#d8f6ff' : '#a8b5dc',
-      }).setInteractive({ useHandCursor: true });
-
-      const toggle = () => {
-        this.dealChecks[option.id] = !this.dealChecks[option.id];
-        this.render();
-      };
-
-      box.on('pointerdown', toggle);
-      label.on('pointerdown', toggle);
-    });
-
-    const cardW = Math.min(width - 24, 760);
-    const cardX = (width - cardW) / 2;
-    const cardH = 88;
-    const startY = 218;
 
     pageItems.forEach((artist, idx) => {
-      const y = startY + idx * (cardH + 10);
-      this.renderArtistCard(cardX, y, cardW, cardH, artist, selectedId, state.money, dealDraft.extraFee);
+      const y = startY + idx * (cardH + 12);
+      this.renderArtistCard(width / 2, y + cardH / 2, cardW, cardH, artist, selectedId, state.money, dealDraft.extraFee);
     });
 
-    const bottomY = height - 44;
-    const navY = height - 82;
+    // PAGINATION
+        // pagY is already computed above
+    
+    const prevBtn = this.add.text(width / 2 - 70, pagY, '◄ НАЗАД', {
+      fontFamily: 'Arial', fontSize: '13px', color: this.page > 0 ? '#b8c8ff' : '#3a4a7a', fontStyle: 'bold'
+    }).setOrigin(0.5).setInteractive({ useHandCursor: this.page > 0 });
+    
+    this.add.text(width / 2, pagY, `${this.page + 1} / ${pageCount}`, {
+      fontFamily: 'Arial', fontSize: '13px', color: '#6b7a9e'
+    }).setOrigin(0.5);
 
-    const prevBtn = this.add.text(width / 2 - 120, navY, '← Предыдущая', {
-      fontFamily: 'Arial',
-      fontSize: '13px',
-      color: '#d0d4f0',
-      backgroundColor: '#2a2d44',
-      fontStyle: 'bold',
-      padding: { x: 14, y: 8 },
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    const nextBtn = this.add.text(width / 2 + 70, pagY, 'ВПЕРЕД ►', {
+      fontFamily: 'Arial', fontSize: '13px', color: this.page < pageCount - 1 ? '#b8c8ff' : '#3a4a7a', fontStyle: 'bold'
+    }).setOrigin(0.5).setInteractive({ useHandCursor: this.page < pageCount - 1 });
 
-    const nextBtn = this.add.text(width / 2 + 120, navY, 'Следующая →', {
-      fontFamily: 'Arial',
-      fontSize: '13px',
-      color: '#d0d4f0',
-      backgroundColor: '#2a2d44',
-      fontStyle: 'bold',
-      padding: { x: 14, y: 8 },
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    if (this.page > 0) prevBtn.on('pointerdown', () => { this.page--; this.render(); });
+    if (this.page < pageCount - 1) nextBtn.on('pointerdown', () => { this.page++; this.render(); });
 
-    if (this.page === 0) {
-      prevBtn.setAlpha(0.45);
-    }
-    if (this.page >= pageCount - 1) {
-      nextBtn.setAlpha(0.45);
-    }
+    // MODIFIERS (Compact block below cards)
+    // optionsY is already computed above
+    FEAT_DEAL_OPTIONS.forEach((option, index) => {
+      const checked = this.dealChecks[option.id];
+      const optW = 200;
+      const x = (width / 2) - 210 + index * 210;
+      
+      const box = this.add.rectangle(x, optionsY, optW - 10, 32, checked ? 0x1f3460 : 0x101423)
+        .setStrokeStyle(1, checked ? 0x4f6bd4 : 0x2a3556)
+        .setInteractive({ useHandCursor: true });
+        
+      const optLabel = this.add.text(x, optionsY, `${option.title} (+$${option.fee})`, {
+        fontFamily: 'Arial', fontSize: '11px', 
+        color: checked ? '#ffffff' : '#6b7a9e',
+        fontStyle: checked ? 'bold' : 'normal'
+      }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+      optLabel.on('pointerdown', () => { this.dealChecks[option.id] = !this.dealChecks[option.id]; this.render(); });
 
-    prevBtn.on('pointerdown', () => {
-      this.page = Phaser.Math.Clamp(this.page - 1, 0, pageCount - 1);
-      this.render();
+      box.on('pointerdown', () => {
+        this.dealChecks[option.id] = !this.dealChecks[option.id];
+        this.render();
+      });
     });
 
-    nextBtn.on('pointerdown', () => {
-      this.page = Phaser.Math.Clamp(this.page + 1, 0, pageCount - 1);
-      this.render();
-    });
+    // BOTTOM SUMMARY BAR
+    // bottomY is already computed above
+    this.add.rectangle(width / 2, bottomY, width, bottomH, 0x0a0e17, 0.95)
+      .setStrokeStyle(1, 0x1f2740)
+      .setDepth(10);
 
-    const resetBtn = this.add.text(width / 2 - 120, bottomY, 'ПИСАТЬ СОЛО', {
+    // Summary Text
+    const summaryText = selected
+      ? `ВЫБРАН: ${this.getCollabLabel(selected)} • ИТОГО: $${(selected.fee + dealDraft.extraFee).toLocaleString()}`
+      : 'ФИТ НЕ ВЫБРАН (СОЛО-ТРЕК)';
+    this.add.text(width / 2 - 220, bottomY, summaryText, {
       fontFamily: 'Arial',
-      fontSize: '12px',
-      color: '#ffe4e4',
-      backgroundColor: '#4f2230',
+      fontSize: '15px',
+      color: selected ? '#4ade80' : '#d0d4f0',
       fontStyle: 'bold',
-      padding: { x: 16, y: 9 },
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    resetBtn.on('pointerdown', () => {
+    }).setOrigin(0, 0.5).setDepth(11);
+
+    // Back / Solo / Confirm buttons
+    const cancelBtn = this.add.text(width / 2 + 30, bottomY, 'СБРОС (СОЛО)', {
+      fontFamily: 'Arial', fontSize: '13px', color: '#ff9cb4',
+      backgroundColor: '#2a141b', padding: { x: 16, y: 10 }, fontStyle: 'bold'
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setDepth(11);
+
+    cancelBtn.on('pointerdown', () => {
       gsm.clearSelectedFeat();
       this.dealChecks = { rush: false, exclusiveVerse: false, socialPush: false };
-      this.closeAndReturn(); // TrackBuilder will auto rollback to option 0
+      this.render(); // Just re-render without feat
     });
 
-    const doneBtn = this.add.text(width / 2 + 120, bottomY, 'ГОТОВО', {
-      fontFamily: 'Arial',
-      fontSize: '12px',
-      color: '#06121a',
-      backgroundColor: '#8bf2ff',
-      padding: { x: 20, y: 9 },
-      fontStyle: 'bold',
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    doneBtn.on('pointerdown', () => this.closeAndReturn());
+    const confirmBtn = this.add.text(width / 2 + 180, bottomY, 'ПОДТВЕРДИТЬ', {
+      fontFamily: 'Arial', fontSize: '14px', color: '#ffffff',
+      backgroundColor: '#3d5af1', padding: { x: 24, y: 10 }, fontStyle: 'bold'
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setDepth(11);
 
-    const summaryText = selected
-      ? `ФИНАЛЬНЫЙ СЧЁТ: $${(selected.fee + dealDraft.extraFee).toLocaleString()} • ${dealDraft.labels.length > 0 ? dealDraft.labels.join(', ') : 'без доп. условий'}`
-      : 'ФИНАЛЬНЫЙ СЧЁТ: $0 • соло';
-    this.add.text(width / 2, navY - 24, summaryText, {
-      fontFamily: 'Arial',
-      fontSize: '11px',
-      color: '#9cd9ff',
-      align: 'center',
-      wordWrap: { width: Math.min(width - 40, 820) },
-    }).setOrigin(0.5);
+    confirmBtn.on('pointerdown', () => this.closeAndReturn());
   }
 
   private renderArtistCard(
@@ -387,73 +344,60 @@ export default class FeatPanel extends Phaser.Scene {
     const gsm = GameStateManager.getInstance();
     const isSelected = selectedId === artist.id;
     const tier = this.getTierMeta(artist);
-    const tierColor = this.hexToColor(tier.color);
     const synergy = this.getSynergyChance(artist);
     const status = this.getArtistStatus(artist, selectedId, money, extraFee);
     const collabName = this.getCollabLabel(artist);
     const styleName = this.getStyleLabel(artist);
 
-    this.add.rectangle(x + w / 2, y + h / 2, w, h, isSelected ? 0x163629 : 0x12182c, 0.95)
-      .setStrokeStyle(1.6, isSelected ? 0x39c6ff : 0x4f5a88, 0.82);
-    this.add.rectangle(x + 6, y + h / 2, 8, h - 10, tierColor, 0.9);
+    // Card BG
+    const bgRender = this.add.rectangle(x, y, w, h, isSelected ? 0x1f3460 : 0x141829)
+      .setStrokeStyle(1.4, isSelected ? 0x4f6bd4 : 0x2a3556);
+      
+    // Left tier color bar
+    this.add.rectangle(x - w / 2 + 4, y, 8, h - 8, this.hexToColor(tier.color));
 
-    this.add.text(x + 20, y + 12, `Ты x ${collabName}`, {
-      fontFamily: 'Arial',
-      fontSize: '18px',
-      color: '#ffffff',
-      fontStyle: 'bold',
-    });
+    // Name and Rarity
+    this.add.text(x - w / 2 + 22, y - 14, collabName.toUpperCase(), {
+      fontFamily: 'Trebuchet MS', fontSize: '18px', color: '#ffffff', fontStyle: 'bold'
+    }).setOrigin(0, 0.5);
 
-    this.add.text(x + 20, y + 36, `${tier.rarity} • ★ ${tier.level}`, {
-      fontFamily: 'Arial',
-      fontSize: '11px',
-      color: tier.color,
-      fontStyle: 'bold',
-    });
+    this.add.text(x - w / 2 + 22, y + 8, `${tier.rarity} • ${styleName}`, {
+      fontFamily: 'Arial', fontSize: '12px', color: tier.color, fontStyle: 'bold'
+    }).setOrigin(0, 0.5);
 
-    this.add.text(x + 20, y + 54, `Стиль: ${styleName} • Кач +${artist.qualityBonus} • Промо +${artist.promoBonus} • Фанаты +${artist.fanBoost}`, {
-      fontFamily: 'Arial',
-      fontSize: '11px',
-      color: '#a8d7ff',
-    });
+    this.add.text(x - w / 2 + 22, y + 24, `Сила: +${artist.qualityBonus + artist.promoBonus + Math.round(artist.fanBoost/10)}`, {
+      fontFamily: 'Arial', fontSize: '11px', color: '#6b7a9e'
+    }).setOrigin(0, 0.5);
 
-    this.add.text(x + w - 18, y + 12, `СИНЕРГИЯ ${synergy}%`, {
-      fontFamily: 'monospace',
-      fontSize: '13px',
-      color: synergy >= 70 ? '#b6f5c5' : synergy >= 40 ? '#ffd166' : '#ff9cb4',
-      fontStyle: 'bold',
-    }).setOrigin(1, 0);
+    // Synergy
+    const synColor = synergy >= 70 ? '#4ade80' : synergy >= 40 ? '#fcd34d' : '#f87171';
+    this.add.text(x, y - 8, `СИНЕРГИЯ
+${synergy}%`, {
+      fontFamily: 'Arial', fontSize: '13px', color: synColor, fontStyle: 'bold', align: 'center'
+    }).setOrigin(0.5);
 
-    const barW = 170;
-    this.add.rectangle(x + w - 18 - barW / 2, y + 34, barW, 8, 0x202643).setOrigin(0.5);
-    this.add.rectangle(x + w - 18 - barW / 2 - barW / 2 + (barW * synergy) / 200, y + 34, Math.max(8, (barW * synergy) / 100), 8, synergy >= 70 ? 0x59f0d5 : synergy >= 40 ? 0xf8d66d : 0xff8fac)
-      .setOrigin(0.5);
+    // Action Right Zone
+    const priceText = status.priceText;
+    const btnBgColor = isSelected ? '#4ade80' : status.canPick ? '#3d5af1' : '#2a2d44';
+    const btnTextColor = isSelected ? '#000000' : status.canPick ? '#ffffff' : '#6b7a9e';
+    const btnText = isSelected ? 'ВЫБРАНО' : status.canPick ? 'ВЫБРАТЬ' : 'НЕТ ДЕНЕГ';
 
-    this.add.text(x + w - 18, y + 50, status.label, {
-      fontFamily: 'Arial',
-      fontSize: '11px',
-      color: status.color,
-      fontStyle: 'bold',
-    }).setOrigin(1, 0);
+    this.add.text(x + w / 2 - 20, y - 10, priceText, {
+      fontFamily: 'Arial', fontSize: '15px', color: status.canPick || isSelected ? '#ffffff' : '#ff9cb4', fontStyle: 'bold'
+    }).setOrigin(1, 0.5);
 
-    const btn = this.add.text(x + w - 18, y + h - 12, isSelected ? '✓ ВЫБРАНО' : status.priceText, {
-      fontFamily: 'Arial',
-      fontSize: '12px',
-      color: status.canPick || isSelected ? '#0b0b0b' : '#ffe4e4',
-      backgroundColor: isSelected ? '#8ef0bf' : status.canPick ? '#8bf2ff' : '#5a3444',
-      fontStyle: 'bold',
-      padding: { x: 14, y: 7 },
-    }).setOrigin(1, 1).setInteractive({ useHandCursor: status.canPick || isSelected });
+    const pickBtn = this.add.text(x + w / 2 - 20, y + 15, btnText, {
+      fontFamily: 'Arial', fontSize: '12px', color: btnTextColor,
+      backgroundColor: btnBgColor, padding: { x: 14, y: 6 }, fontStyle: 'bold'
+    }).setOrigin(1, 0.5).setInteractive({ useHandCursor: status.canPick || isSelected });
+
+    bgRender.setInteractive({ useHandCursor: status.canPick || isSelected });
 
     const pickArtist = () => {
       if (!status.canPick && !isSelected) {
         UIFactory.createFeedbackToast(
-          this,
-          this.cameras.main.width / 2,
-          68,
-          'ФИТ НЕДОСТУПЕН',
-          `Не хватает $${artist.fee + extraFee - money} для приглашения ${collabName}.`,
-          true,
+          this, this.cameras.main.width / 2, 100,
+          'НЕТ ДЕНЕГ', `Не хватает $${Math.max(0, artist.fee + extraFee - money).toLocaleString()}`, true
         );
         return;
       }
@@ -461,11 +405,7 @@ export default class FeatPanel extends Phaser.Scene {
       this.render();
     };
 
-    btn.on('pointerdown', pickArtist);
-
-    if (status.canPick && !isSelected) {
-      btn.on('pointerover', () => btn.setBackgroundColor('#9ef6ff'));
-      btn.on('pointerout', () => btn.setBackgroundColor('#8bf2ff'));
-    }
+    pickBtn.on('pointerdown', pickArtist);
+    bgRender.on('pointerdown', pickArtist);
   }
 }

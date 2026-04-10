@@ -731,29 +731,16 @@ export default class TrackBuilderPanel extends Phaser.Scene {
       setupBonuses,
     );
 
-    const reviewedTrack = tm.finalizeTrackReviewNow(track.id, {
-      day: state.day,
-      stage: state.stage,
-      popularity: state.popularity,
-      monetizationUnlocked: state.monetizationUnlocked,
-      musicloudPro: state.premiumUpgrades.musicloudPro,
-      skills: skillLevels,
-      setupBonuses,
-    });
-
     gsm.incrementReleases();
 
+    // Apply initial 10% fan/pop gain from drop
     const live = gsm.getState();
-    if (reviewedTrack?.result) {
-      live.money += reviewedTrack.result.revenue;
-      live.mood = Math.max(0, Math.min(100, live.mood + reviewedTrack.result.moodBoost + 2));
-      gsm.addFans(reviewedTrack.result.fanGain + featFanBoost);
-      gsm.addPopularity(reviewedTrack.result.popularityGain + (selectedFeat ? 1 : 0));
-    } else {
-      live.mood = Math.min(100, live.mood + 2);
-      if (featFanBoost > 0) {
-        gsm.addFans(featFanBoost);
-      }
+    live.mood = Math.min(100, live.mood + 2);
+    if (track.accruedFanGain > 0 || featFanBoost > 0) {
+      gsm.addFans(track.accruedFanGain + featFanBoost);
+    }
+    if (track.accruedPopGain > 0 || selectedFeat) {
+      gsm.addPopularity(track.accruedPopGain + (selectedFeat ? 1 : 0));
     }
 
     if (selectedFeat) {
@@ -765,10 +752,17 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     this.scene.stop();
     this.events.off('resume', this.handleSceneResume, this);
     if (!dayEnded) {
-      if (reviewedTrack?.result) {
-        this.scene.launch('TrackReviewPanel', { trackId: reviewedTrack.id });
+      // Stage 4+ has zero critic delay: show full review panel right after release.
+      if (reviewDueDay <= state.day && track.result) {
+        track.reviewedDay = state.day;
+        const criticScore = track.result.criticScore;
+        const moodBoost = criticScore >= 42 ? 16 : criticScore >= 35 ? 10 : criticScore >= 27 ? 5 : -4;
+        live.mood = Math.max(0, Math.min(100, live.mood + moodBoost));
+        gsm.save();
+        this.scene.launch('TrackReviewPanel', { trackId: track.id });
         return;
       }
+
       this.scene.launch('TrackReleasePanel', { track, dropViews, reviewDueDay });
     }
   }

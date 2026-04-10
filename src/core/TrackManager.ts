@@ -1,5 +1,6 @@
 /**
  * TrackManager.ts — Manages all released tracks, best track, and stat accumulation.
+ * Now includes post-release lifecycle: gradual metric accrual, delayed critics, deferred payouts.
  */
 import Phaser from 'phaser';
 import {
@@ -16,9 +17,21 @@ import {
   getGrade,
   getTrackStatus,
   GRADE_SUMMARIES,
+  getCriticDelay,
+  POST_RELEASE_DAYS,
+  POST_RELEASE_DAILY_SHARE,
+  getPostReleaseStageMultiplier,
+  pickCriticReaction,
 } from '../data/TrackConfig';
 import type { SetupSkillKey } from '../data/EquipmentConfig';
 export type { TrackReleaseResult } from '../data/TrackConfig';
+
+export interface DailyGainEntry {
+  views: number;
+  fans: number;
+  pop: number;
+  revenue: number;
+}
 
 export interface ReleasedTrack {
   id: string;
@@ -33,6 +46,21 @@ export interface ReleasedTrack {
   lifetimeRevenue?: number;
   adBoosted?: boolean;
   hasShotClip?: boolean;
+
+  // Post-release lifecycle (4 days)
+  postReleaseDay: number;         // 0..4+, current day of lifecycle
+  postReleaseComplete: boolean;   // lifecycle finished?
+  expectedViews: number;          // expected total views
+  expectedFanGain: number;        // expected total fan gain
+  expectedPopGain: number;        // expected total popularity gain
+  expectedRevenue: number;        // expected total revenue
+  accruedViews: number;           // accrued views so far
+  accruedFanGain: number;         // accrued fan gain so far
+  accruedPopGain: number;         // accrued popularity gain so far
+  accruedRevenue: number;         // accrued revenue (not yet paid)
+  dailyGains: DailyGainEntry[];   // history of daily gains (for sparkline)
+  pendingPayout: boolean;         // waiting for final payout?
+  criticReaction?: string;        // critic reaction text
 }
 
 export interface ReviewContext {
@@ -57,6 +85,7 @@ export interface ReviewTickResult {
   totalFanGain: number;
   totalPopularityGain: number;
   totalMoodBoost: number;
+  completedTrackIds: string[];  // tracks that finished post-release cycle
 }
 
 const TRACK_NAMES_A = ['Тёмный', 'Ночной', 'Уличный', 'Холодный', 'Горящий', 'Свежий', 'Сильный', 'Чёрный', 'Красный', 'Золотой'];
@@ -81,6 +110,7 @@ export class TrackManager {
   private tracks: ReleasedTrack[] = [];
   private bestTrackId: string | null = null;
   private reviewNotifications: string[] = [];
+  private payoutNotifications: string[] = [];
 
   static getInstance(): TrackManager {
     if (!TrackManager.instance) {
@@ -93,9 +123,10 @@ export class TrackManager {
     this.tracks = [];
     this.bestTrackId = null;
     this.reviewNotifications = [];
+    this.payoutNotifications = [];
   }
 
-  load(data: { tracks: ReleasedTrack[]; bestId: string | null; reviewNotifications?: string[] }) {
+  load(data: { tracks: ReleasedTrack[]; bestId: string | null; reviewNotifications?: string[]; payoutNotifications?: string[] }) {
     this.tracks = (data.tracks || []).map((track) => {
       const hasResult = !!track.result;
       const reviewDueDay = track.reviewDueDay ?? (track.day + 1);
@@ -108,11 +139,26 @@ export class TrackManager {
         lifetimeRevenue: track.lifetimeRevenue ?? track.result?.revenue ?? 0,
         adBoosted: track.adBoosted ?? false,
         reviewedDay: hasResult ? (track.reviewedDay ?? reviewDueDay) : track.reviewedDay,
+        // Backward compat: old tracks get completed post-release
+        postReleaseDay: track.postReleaseDay ?? (hasResult ? POST_RELEASE_DAYS + 1 : 0),
+        postReleaseComplete: track.postReleaseComplete ?? hasResult,
+        expectedViews: track.expectedViews ?? track.result?.views ?? 0,
+        expectedFanGain: track.expectedFanGain ?? track.result?.fanGain ?? 0,
+        expectedPopGain: track.expectedPopGain ?? track.result?.popularityGain ?? 0,
+        expectedRevenue: track.expectedRevenue ?? track.result?.revenue ?? 0,
+        accruedViews: track.accruedViews ?? track.result?.views ?? 0,
+        accruedFanGain: track.accruedFanGain ?? track.result?.fanGain ?? 0,
+        accruedPopGain: track.accruedPopGain ?? track.result?.popularityGain ?? 0,
+        accruedRevenue: track.accruedRevenue ?? track.result?.revenue ?? 0,
+        dailyGains: track.dailyGains ?? [],
+        pendingPayout: track.pendingPayout ?? false,
+        criticReaction: track.criticReaction,
       };
     });
 
     this.bestTrackId = data.bestId || null;
     this.reviewNotifications = data.reviewNotifications || [];
+    this.payoutNotifications = data.payoutNotifications || [];
     this.recomputeBestTrack();
   }
 
@@ -121,6 +167,7 @@ export class TrackManager {
       tracks: this.tracks,
       bestId: this.bestTrackId,
       reviewNotifications: this.reviewNotifications,
+      payoutNotifications: this.payoutNotifications,
     };
   }
 
@@ -135,6 +182,16 @@ export class TrackManager {
 
   getTrackById(trackId: string): ReleasedTrack | undefined {
     return this.tracks.find(track => track.id === trackId);
+  }
+
+  /** Get tracks currently in post-release lifecycle (not yet complete) */
+  getActivePostReleaseTracks(): ReleasedTrack[] {
+    return this.tracks.filter(t => !t.postReleaseComplete);
+  }
+
+  /** Get tracks with pending payouts */
+  getPendingPayoutTracks(): ReleasedTrack[] {
+    return this.tracks.filter(t => t.pendingPayout);
   }
 
   applyReleaseAdBoost(trackId: string): { ok: boolean; message: string; addedViews: number } {
@@ -213,6 +270,29 @@ export class TrackManager {
     return null;
   }
 
+  consumeNextPayoutNotification(): ReleasedTrack | null {
+    while (this.payoutNotifications.length > 0) {
+      const trackId = this.payoutNotifications.shift()!;
+      const track = this.getTrackById(trackId);
+      if (track && track.pendingPayout) {
+        return track;
+      }
+    }
+    return null;
+  }
+
+  /** Consume the payout for a track: mark as paid, return amount */
+  consumePayout(trackId: string): { amount: number; track: ReleasedTrack } | null {
+    const track = this.getTrackById(trackId);
+    if (!track || !track.pendingPayout) return null;
+
+    const amount = track.accruedRevenue;
+    track.pendingPayout = false;
+    track.lifetimeRevenue = (track.lifetimeRevenue ?? 0) + amount;
+
+    return { amount, track };
+  }
+
   generateTrackName(): string {
     const a = TRACK_NAMES_A[Math.floor(Math.random() * TRACK_NAMES_A.length)];
     const b = TRACK_NAMES_B[Math.floor(Math.random() * TRACK_NAMES_B.length)];
@@ -253,7 +333,8 @@ export class TrackManager {
 
   /**
    * Release to streaming (Phase A: The Drop).
-   * The final result is delayed and resolved in advanceDay().
+   * Now pre-calculates expected metrics but only gives 10% immediately.
+   * The rest accrues over the 4-day post-release lifecycle.
    */
   releaseTrack(
     name: string,
@@ -267,57 +348,120 @@ export class TrackManager {
   ): { track: ReleasedTrack; dropViews: number; reviewDueDay: number } {
     const stageLevel = Math.max(1, Math.min(5, stage));
     const quality = this.calculateQuality(components, skillLevels, setupBonuses);
-    let dropViews = this.calcDropBaselineViews(quality, popularity, stageLevel);
-    if (musicloudPro) {
-      dropViews = Math.max(dropViews + 1, Math.round(dropViews * 1.5));
-    }
-    const reviewDueDay = day + Phaser.Math.Between(1, 2);
 
-    const track: ReleasedTrack = {
+    // Calculate critic delay based on career stage
+    const criticDelay = getCriticDelay(stageLevel);
+    const reviewDueDay = day + criticDelay;
+
+    // Pre-compute expected final metrics via resolveReview
+    const ctx: ReviewContext = {
+      day,
+      stage: stageLevel,
+      popularity,
+      monetizationUnlocked: stageLevel >= 2,
+      musicloudPro,
+      skills: skillLevels,
+      setupBonuses: {
+        text: setupBonuses.text ?? 0,
+        beatmaking: setupBonuses.beatmaking ?? 0,
+        flow: setupBonuses.flow ?? 0,
+        mixing: setupBonuses.mixing ?? 0,
+        promotion: setupBonuses.promotion ?? 0,
+        visual: setupBonuses.visual ?? 0,
+        performance: setupBonuses.performance ?? 0,
+      },
+    };
+
+    // Create a temporary track to compute expected result
+    const tempTrack: ReleasedTrack = {
       id: `track_${Date.now()}`,
       name,
       day,
       components,
       quality,
       reviewDueDay,
-      currentViews: dropViews,
+      currentViews: 0,
+      postReleaseDay: 0,
+      postReleaseComplete: false,
+      expectedViews: 0,
+      expectedFanGain: 0,
+      expectedPopGain: 0,
+      expectedRevenue: 0,
+      accruedViews: 0,
+      accruedFanGain: 0,
+      accruedPopGain: 0,
+      accruedRevenue: 0,
+      dailyGains: [],
+      pendingPayout: false,
       lifetimeRevenue: 0,
+    };
+
+    // Resolve expected final result
+    const expectedResult = this.resolveReview(tempTrack, ctx);
+    const criticReaction = pickCriticReaction(expectedResult.grade, stageLevel);
+
+    // Calculate the initial 10% drop
+    const initialShare = POST_RELEASE_DAILY_SHARE[0]; // 0.10
+    const stageMult = getPostReleaseStageMultiplier(stageLevel);
+    const initialViews = Math.max(1, Math.round(expectedResult.views * initialShare * stageMult));
+    const initialFanGain = Math.max(0, Math.round(expectedResult.fanGain * initialShare * stageMult));
+    const initialPopGain = Math.max(0, Math.round(expectedResult.popularityGain * initialShare * stageMult));
+    const initialRevenue = Math.round(expectedResult.revenue * initialShare * stageMult);
+
+    const track: ReleasedTrack = {
+      ...tempTrack,
+      currentViews: initialViews,
+      expectedViews: expectedResult.views,
+      expectedFanGain: expectedResult.fanGain,
+      expectedPopGain: expectedResult.popularityGain,
+      expectedRevenue: expectedResult.revenue,
+      accruedViews: initialViews,
+      accruedFanGain: initialFanGain,
+      accruedPopGain: initialPopGain,
+      accruedRevenue: initialRevenue,
+      dailyGains: [{
+        views: initialViews,
+        fans: initialFanGain,
+        pop: initialPopGain,
+        revenue: initialRevenue,
+      }],
+      result: expectedResult,
+      criticReaction,
     };
 
     this.tracks.push(track);
 
-    return { track, dropViews, reviewDueDay };
+    return { track, dropViews: initialViews, reviewDueDay };
   }
 
-  finalizeTrackReviewNow(trackId: string, ctx: ReviewContext): ReleasedTrack | null {
-    const track = this.getTrackById(trackId);
-    if (!track) {
-      return null;
-    }
-
-    if (!track.result) {
-      const result = this.resolveReview(track, ctx);
-      track.result = result;
-      track.reviewedDay = ctx.day;
-      track.reviewDueDay = ctx.day;
-      track.currentViews = result.views;
-    }
-
-    // Immediate flow does not need delayed Hub notifications.
-    this.reviewNotifications = this.reviewNotifications.filter((id) => id !== track.id);
-    this.recomputeBestTrack();
-    return track;
-  }
-
+  /**
+   * Advance day: process post-release lifecycle for all active tracks.
+   * Gradually accrues metrics, triggers critic reviews at reviewDueDay,
+   * and marks tracks complete after 4 days.
+   */
   advanceDay(ctx: ReviewContext): ReviewTickResult {
     const reviewedTrackIds: string[] = [];
     let totalRevenue = 0;
     let totalFanGain = 0;
     let totalPopularityGain = 0;
     let totalMoodBoost = 0;
+    const completedTrackIds: string[] = [];
 
     this.tracks.forEach((track) => {
-      if (track.result) {
+      // Review can be due after post-release cycle, especially on early stages.
+      // Process it first so notifications are never skipped.
+      if (!track.reviewedDay && track.result && ctx.day >= track.reviewDueDay) {
+        track.reviewedDay = ctx.day;
+        reviewedTrackIds.push(track.id);
+        this.reviewNotifications.push(track.id);
+
+        const criticScore = track.result.criticScore;
+        const moodBoost = criticScore >= 42 ? 16 : criticScore >= 35 ? 10 : criticScore >= 27 ? 5 : -4;
+        totalMoodBoost += moodBoost;
+      }
+
+      // === Fully completed tracks: passive growth only ===
+      if (track.postReleaseComplete && track.result) {
         track.currentViews = this.growReviewedTrackViews(track, ctx.stage, ctx.musicloudPro);
         track.result.views = track.currentViews;
         track.result.status = getTrackStatus(track.result.grade, track.result.views);
@@ -331,24 +475,63 @@ export class TrackManager {
         return;
       }
 
-      if (ctx.day < track.reviewDueDay) {
-        track.currentViews += this.calcDailyDripViews(track.quality, ctx.stage, ctx.musicloudPro);
-        return;
+      // === Active post-release lifecycle ===
+      track.postReleaseDay++;
+
+      // Calculate daily share of expected metrics
+      const dayIndex = Math.min(track.postReleaseDay, POST_RELEASE_DAILY_SHARE.length - 1);
+      const baseShare = POST_RELEASE_DAILY_SHARE[dayIndex] ?? 0.10;
+      const stageMult = getPostReleaseStageMultiplier(ctx.stage);
+      
+      // Add variability (±15%)
+      const variance = 0.85 + Math.random() * 0.30;
+      const adjustedShare = baseShare * stageMult * variance;
+
+      const dayViews = Math.max(1, Math.round(track.expectedViews * adjustedShare));
+      const dayFans = Math.max(0, Math.round(track.expectedFanGain * adjustedShare));
+      const dayPop = Math.max(0, Math.round(track.expectedPopGain * adjustedShare));
+      const dayRevenue = Math.round(track.expectedRevenue * adjustedShare);
+
+      // Accrue metrics
+      track.accruedViews += dayViews;
+      track.accruedFanGain += dayFans;
+      track.accruedPopGain += dayPop;
+      track.accruedRevenue += dayRevenue;
+      track.currentViews = track.accruedViews;
+
+      // Update result views for display
+      if (track.result) {
+        track.result.views = track.accruedViews;
+        track.result.fanGain = track.accruedFanGain;
+        track.result.popularityGain = track.accruedPopGain;
+        track.result.status = getTrackStatus(track.result.grade, track.accruedViews);
       }
 
-      const result = this.resolveReview(track, ctx);
-      track.result = result;
-      track.reviewedDay = ctx.day;
-      track.currentViews = result.views;
+      // Record daily gains for sparkline
+      track.dailyGains.push({
+        views: dayViews,
+        fans: dayFans,
+        pop: dayPop,
+        revenue: dayRevenue,
+      });
 
-      reviewedTrackIds.push(track.id);
-      this.reviewNotifications.push(track.id);
+      // Apply daily fan + pop gains to player (NOT revenue — that comes at payout)
+      totalFanGain += dayFans;
+      totalPopularityGain += dayPop;
 
-      totalRevenue += result.revenue;
-      track.lifetimeRevenue = (track.lifetimeRevenue ?? 0) + result.revenue;
-      totalFanGain += result.fanGain;
-      totalPopularityGain += result.popularityGain;
-      totalMoodBoost += result.moodBoost;
+      // Check if lifecycle complete (4 days done)
+      if (track.postReleaseDay >= POST_RELEASE_DAYS) {
+        track.postReleaseComplete = true;
+        track.pendingPayout = ctx.monetizationUnlocked;
+        completedTrackIds.push(track.id);
+        this.payoutNotifications.push(track.id);
+
+        // If monetization not unlocked (stage 1), just finalize without payout
+        if (!ctx.monetizationUnlocked) {
+          track.pendingPayout = false;
+          track.accruedRevenue = 0;
+        }
+      }
     });
 
     this.recomputeBestTrack();
@@ -359,27 +542,10 @@ export class TrackManager {
       totalFanGain,
       totalPopularityGain,
       totalMoodBoost,
+      completedTrackIds,
     };
   }
 
-  private calcDropBaselineViews(quality: number, popularity: number, stage: number): number {
-    const stageLevel = Math.max(1, Math.min(5, stage));
-    const stageWeight = [0, 1.0, 1.45, 4.5, 23.0, 102.0][stageLevel];
-    const rough = 8 + quality * 0.25 + popularity * 0.18;
-    const noisy = rough * (0.82 + Math.random() * 0.38);
-    return Math.max(5, Math.round(noisy * stageWeight));
-  }
-
-  private calcDailyDripViews(quality: number, stage: number, musicloudPro: boolean): number {
-    const stageLevel = Math.max(1, Math.min(5, stage));
-    const stageWeight = [0, 1.0, 1.35, 2.45, 6.8, 18.5][stageLevel];
-    const rough = 2 + quality * 0.08;
-    let views = Math.max(2, Math.round(rough * stageWeight * (0.85 + Math.random() * 0.5)));
-    if (musicloudPro) {
-      views = Math.max(1, Math.round(views * 1.5));
-    }
-    return views;
-  }
 
   private resolveReview(track: ReleasedTrack, ctx: ReviewContext): TrackReleaseResult {
     const quality = track.quality;

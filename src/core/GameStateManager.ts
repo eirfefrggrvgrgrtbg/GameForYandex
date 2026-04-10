@@ -4,6 +4,7 @@ import { EventManager } from '../logic/EventManager';
 import { StageProgression } from '../logic/StageProgression';
 import { EndingResolver } from '../logic/EndingResolver';
 import { TrackManager } from './TrackManager';
+import { QuestManager } from './QuestManager';
 import {
   EQUIPMENT_ITEMS,
   isEquipmentId,
@@ -25,6 +26,7 @@ export class GameStateManager {
   public onDayEnd: () => void = () => {};
   public onStageUp: (stageInfo: any) => void = () => {};
   public onEndingTriggered: () => void = () => {};
+  public onTrackCycleComplete: (trackIds: string[]) => void = () => {};
 
   private constructor() {
     this.state = this.getDefaultState();
@@ -163,12 +165,16 @@ export class GameStateManager {
       if (loadedTracks) {
         TrackManager.getInstance().load(loadedTracks);
       }
+
+      const loadedQuests = SaveLoadService.load('quest_manager_save');
+      QuestManager.getInstance().load(loadedQuests || undefined);
     }
   }
 
   public resetForNewGame() {
     this.state = this.getDefaultState();
     TrackManager.getInstance().reset();
+    QuestManager.getInstance().reset();
     this.save();
   }
 
@@ -203,6 +209,8 @@ export class GameStateManager {
     this.settleLivingDebtIfPossible();
     SaveLoadService.save('player_save', this.state);
     SaveLoadService.save('track_manager_save', TrackManager.getInstance().save());
+    SaveLoadService.save('quest_manager_save', QuestManager.getInstance().save());
+    QuestManager.getInstance().checkQuests();
     this.onStateChange();
   }
 
@@ -254,7 +262,7 @@ export class GameStateManager {
       this.applyWeeklyLivingCost();
     }
 
-    // Resolve delayed critic reviews (Drop -> Review -> Boom)
+    // Resolve post-release lifecycle and delayed critic reviews
     const setupBonuses = this.getSetupBonuses();
     const reviewTick = TrackManager.getInstance().advanceDay({
       day: this.state.day,
@@ -272,6 +280,7 @@ export class GameStateManager {
       setupBonuses,
     });
 
+    // Revenue from COMPLETED tracks passive growth only (not post-release cycle)
     if (reviewTick.totalRevenue !== 0) {
       this.state.money += reviewTick.totalRevenue;
     }
@@ -280,6 +289,7 @@ export class GameStateManager {
       this.state.mood = Math.min(100, Math.max(0, this.state.mood + reviewTick.totalMoodBoost));
     }
 
+    // Gradual fan/popularity gains from post-release lifecycle
     if (reviewTick.totalPopularityGain !== 0) {
       this.state.popularity = Math.min(100, Math.max(0, this.state.popularity + reviewTick.totalPopularityGain));
     }
@@ -294,6 +304,11 @@ export class GameStateManager {
         this.checkMonetizationUnlock();
         this.onStageUp(stageUp);
       }
+    }
+
+    // Notify about completed track cycles
+    if (reviewTick.completedTrackIds.length > 0) {
+      this.onTrackCycleComplete(reviewTick.completedTrackIds);
     }
 
     if (this.state.premiumUpgrades.royaltyManager) {
