@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
 
 export default class GraduationPanel extends Phaser.Scene {
+  private static readonly MONETIZATION_GOAL_FANS = 250;
   private isSuccess = false;
   private maxTextWidth = 760;
   private bodyText?: Phaser.GameObjects.Text;
@@ -24,33 +25,56 @@ export default class GraduationPanel extends Phaser.Scene {
     const gsm = GameStateManager.getInstance();
     const state = gsm.getState();
 
-    // Style aligned with StoryOverlayScene: clean dark background + readable narrative block.
-    this.add.rectangle(0, 0, width, height, 0x000000, 0.96).setOrigin(0).setInteractive();
+    // Dark cinematic backdrop.
+    this.add.rectangle(0, 0, width, height, 0x090a0f, 0.97).setOrigin(0).setInteractive();
+    this.add.rectangle(width / 2, height * 0.08, width * 0.8, 2, 0x3b4464, 0.8).setOrigin(0.5);
 
-    this.isSuccess = state.fans >= 800;
+    this.isSuccess = state.fans >= GraduationPanel.MONETIZATION_GOAL_FANS;
     this.maxTextWidth = Math.min(width * 0.86, 900);
 
+    if (this.isSuccess) {
+      // Envelope/paper styling for the successful Musicloud letter.
+      const cardW = Math.min(width * 0.82, 860);
+      const cardH = Math.min(height * 0.54, 430);
+      const cardY = Math.round(height * 0.52);
+      this.add.rectangle(width / 2 + 8, cardY + 10, cardW, cardH, 0x0a0a0d, 0.45).setOrigin(0.5);
+      this.add.rectangle(width / 2, cardY, cardW, cardH, 0xf2ede2, 1).setOrigin(0.5).setStrokeStyle(2, 0xd3c7ad, 1);
+      this.add.rectangle(width / 2, cardY - cardH / 2 + 26, cardW - 30, 2, 0xc7b790, 0.8).setOrigin(0.5);
+      this.add.text(width / 2 - cardW / 2 + 26, cardY - cardH / 2 + 10, 'MUSICLOUD', {
+        fontFamily: 'Georgia',
+        fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.018), 11, 16)}px`,
+        color: '#6c5a3e',
+        fontStyle: 'bold',
+      }).setOrigin(0, 0.5);
+      this.add.text(width / 2 + cardW / 2 - 26, cardY - cardH / 2 + 10, `День ${state.day}`, {
+        fontFamily: 'Georgia',
+        fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.016), 10, 14)}px`,
+        color: '#7a6f5a',
+      }).setOrigin(1, 0.5);
+      this.maxTextWidth = cardW - 90;
+    }
+
     this.add.text(width / 2, Math.round(height * 0.13), this.isSuccess ? 'ПИСЬМО ОТ MUSICLOUD' : 'ШКОЛА ОКОНЧЕНА', {
-      fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+      fontFamily: this.isSuccess ? 'Georgia' : '"Helvetica Neue", Helvetica, Arial, sans-serif',
       fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.042), 20, 34)}px`,
-      color: this.isSuccess ? '#e0aaff' : '#ffcc66',
+      color: this.isSuccess ? '#f4ddb2' : '#ffcc66',
       fontStyle: 'bold',
       align: 'center',
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, Math.round(height * 0.2), this.isSuccess ? 'Новое сообщение платформы' : 'Переходная фаза после школы', {
-      fontFamily: 'Arial',
+    this.add.text(width / 2, Math.round(height * 0.2), this.isSuccess ? 'Официальное уведомление платформы' : 'Переходная фаза после школы', {
+      fontFamily: this.isSuccess ? 'Georgia' : 'Arial',
       fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.022), 12, 17)}px`,
-      color: '#8a84a5',
+      color: this.isSuccess ? '#b4aa93' : '#8a84a5',
       align: 'center',
     }).setOrigin(0.5);
 
-    this.add.rectangle(width / 2, Math.round(height * 0.24), Math.min(width * 0.6, 520), 2, this.isSuccess ? 0x6f42c1 : 0xaa8844, 0.9).setOrigin(0.5);
+    this.add.rectangle(width / 2, Math.round(height * 0.24), Math.min(width * 0.6, 520), 2, this.isSuccess ? 0xc7b790 : 0xaa8844, 0.9).setOrigin(0.5);
 
     this.bodyText = this.add.text(width / 2, Math.round(height * 0.3), '', {
-      fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+      fontFamily: this.isSuccess ? 'Georgia' : '"Helvetica Neue", Helvetica, Arial, sans-serif',
       fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.028), 16, 24)}px`,
-      color: '#d7d7ea',
+      color: this.isSuccess ? '#2c2a24' : '#d7d7ea',
       align: 'left',
       lineSpacing: 8,
       wordWrap: { width: this.maxTextWidth },
@@ -58,16 +82,16 @@ export default class GraduationPanel extends Phaser.Scene {
 
     if (this.isSuccess) {
       this.fullText = [
-        'Привет! Мы видим, что ваши релизы уверенно набирают аудиторию.',
-        'У вас есть потенциал, и это уже заметно по первым результатам.',
-        'Musicloud подключает вам базовую монетизацию с этого момента.',
-        'Продолжайте выпускать музыку: ваш рост теперь приносит доход.',
+        'Здравствуйте! Команда Musicloud проверила вашу статистику и динамику релизов.',
+        `Вы достигли порога в ${GraduationPanel.MONETIZATION_GOAL_FANS} фанатов и показали стабильный рост.`,
+        'С этого момента вам подключена базовая монетизация аккаунта.',
+        'Продолжайте выпускать музыку: каждое прослушивание теперь работает на ваш доход.',
       ].join('\n\n');
     } else {
       this.fullText = [
         'С экзаменами покончено. Школа завершена.',
         'Теперь все зависит только от музыки и твоего темпа.',
-        'Сначала нужна первая серьезная аудитория, чтобы платформа подключила монетизацию.',
+        `Сначала наберите ${GraduationPanel.MONETIZATION_GOAL_FANS} фанатов, чтобы платформа подключила монетизацию.`,
       ].join('\n\n');
     }
 
@@ -161,7 +185,7 @@ export default class GraduationPanel extends Phaser.Scene {
       const goalW = Math.min(width * 0.8, 720);
       const goalY = Math.round(height * 0.66);
       const goalBg = this.add.rectangle(width / 2, goalY, goalW, 72, 0x232327, 0.95).setOrigin(0.5).setStrokeStyle(1, 0x55555f);
-      const goalText = this.add.text(width / 2, goalY, 'ЦЕЛЬ: Наберите 800 фанатов, чтобы Musicloud подключил монетизацию', {
+      const goalText = this.add.text(width / 2, goalY, `ЦЕЛЬ: Наберите ${GraduationPanel.MONETIZATION_GOAL_FANS} фанатов, чтобы Musicloud подключил монетизацию`, {
         fontFamily: 'Arial',
         fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.022), 12, 18)}px`,
         color: '#ffcc66',
@@ -172,8 +196,8 @@ export default class GraduationPanel extends Phaser.Scene {
       this.goalNodes.push(goalBg, goalText);
     }
 
-    const label = this.isSuccess ? 'ПЕРЕЙТИ К СЛЕДУЮЩЕМУ ЭТАПУ' : 'ПОНЯТНО, ПРОДОЛЖАЮ';
-    const bgColor = this.isSuccess ? '#4c2ea7' : '#8a5a00';
+    const label = this.isSuccess ? 'ОТКРЫТЬ КАРЬЕРУ' : 'ПОНЯТНО, ПРОДОЛЖАЮ';
+    const bgColor = this.isSuccess ? '#6f5a3a' : '#8a5a00';
     this.actionBtn = this.add.text(width / 2, height - Math.round(height * 0.12), label, {
       fontFamily: 'Arial',
       fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.02), 12, 16)}px`,

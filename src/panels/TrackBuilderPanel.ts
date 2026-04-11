@@ -5,6 +5,7 @@ import { TrackComponents, getMoodBoostByCriticScore } from '../data/TrackConfig'
 import { TrackManager } from '../core/TrackManager';
 import { UIFactory } from '../ui/UIFactory';
 import { EquipmentId, EQUIPMENT_ITEMS } from '../data/EquipmentConfig';
+import { calcFeatArtistCutPercent, calcFeatSynergyPercent } from '../data/FeatArtistsConfig';
 
 type TrackBuildSkillKey = Exclude<keyof PlayerState['skills'], 'schoolStudy'>;
 
@@ -135,6 +136,7 @@ interface FeatDealDraft {
   qualityBonus: number;
   promoBonus: number;
   fanBoost: number;
+  artistCutDelta: number;
   labels: string[];
 }
 
@@ -143,6 +145,7 @@ const EMPTY_FEAT_DEAL: FeatDealDraft = {
   qualityBonus: 0,
   promoBonus: 0,
   fanBoost: 0,
+  artistCutDelta: 0,
   labels: [],
 };
 
@@ -207,6 +210,7 @@ export default class TrackBuilderPanel extends Phaser.Scene {
         qualityBonus: Math.max(0, Math.floor(data.featDeal.qualityBonus ?? 0)),
         promoBonus: Math.max(0, Math.floor(data.featDeal.promoBonus ?? 0)),
         fanBoost: Math.max(0, Math.floor(data.featDeal.fanBoost ?? 0)),
+        artistCutDelta: Math.max(0, Math.floor(data.featDeal.artistCutDelta ?? 0)),
         labels: Array.isArray(data.featDeal.labels) ? data.featDeal.labels.slice(0, 4) : [],
       };
     }
@@ -292,7 +296,7 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     this.mainContainer.add(this.add.text(width / 2, iconY, stage.icon, {
       fontSize: '48px',
       align: 'center',
-    }).setOrigin(0.5));
+    }).setOrigin(0.5).setPadding(0, 8, 0, 0));
 
     this.mainContainer.add(this.add.text(width / 2, iconY + 60, stage.title, {
       fontFamily: 'Trebuchet MS',
@@ -332,7 +336,9 @@ export default class TrackBuilderPanel extends Phaser.Scene {
       const scaledCost = this.getOptionCostForStage(opt.cost, gState.stage);
 
       let blocker = '';
-      if (opt.reqItem && !gsm.getOwnedEquipmentIds().includes(opt.reqItem)) {
+      if (opt.minSkillLevel && stage.skillKey && gState.skills[stage.skillKey].level < opt.minSkillLevel) {
+        blocker = `Нужен навык: ${opt.minSkillLevel} ур.`;
+      } else if (opt.reqItem && !gsm.getOwnedEquipmentIds().includes(opt.reqItem)) {
         const eqDef = EQUIPMENT_ITEMS.find((e) => e.id === opt.reqItem); 
         blocker = `Нужен предмет: ${eqDef?.icon || ''} ${eqDef?.title || 'Оборудование'}`;
       } else if (gState.money - currentSpent < scaledCost) {
@@ -358,7 +364,7 @@ export default class TrackBuilderPanel extends Phaser.Scene {
 
       // Description with skill level info
       let descText = opt.desc;
-      if (scaledCost === 0 && stage.skillKey) {
+      if (scaledCost === 0 && stage.skillKey && opt.baseQuality <= 0) {
         const playerSkill = gState.skills[stage.skillKey].level;
         descText = `Твой навык: ${playerSkill} ур.`;
       } else if (opt.baseQuality > 0) {
@@ -691,6 +697,21 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     const state = gsm.getState();
     const selectedFeat = gsm.getSelectedFeat();
 
+    const featSynergy = selectedFeat
+      ? calcFeatSynergyPercent(selectedFeat, {
+          text: state.skills.text.level,
+          flow: state.skills.flow.level,
+          promotion: state.skills.promotion.level,
+          performance: state.skills.performance.level,
+        })
+      : 0;
+    const featArtistCutPercent = selectedFeat
+      ? calcFeatArtistCutPercent(selectedFeat, featSynergy, this.featDeal.artistCutDelta)
+      : 0;
+    const featPlayerRevenueShare = selectedFeat
+      ? Phaser.Math.Clamp((100 - featArtistCutPercent) / 100, 0.45, 0.9)
+      : 1;
+
     const trackCosts = this.calculateSpentMoney(true);
 
     const totalMoneySpent = trackCosts > 0 ? -trackCosts : 0;
@@ -699,13 +720,28 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     const featQualityBonus = (selectedFeat?.qualityBonus ?? 0) + this.featDeal.qualityBonus;
     const featPromoBonus = (selectedFeat?.promoBonus ?? 0) + this.featDeal.promoBonus;
     const featFanBoost = (selectedFeat?.fanBoost ?? 0) + this.featDeal.fanBoost;
+    const synergyQualityBonus = selectedFeat
+      ? Math.max(0, Math.round((featSynergy - 50) * 0.08))
+      : 0;
+    const synergyPromoBonus = selectedFeat
+      ? Math.max(0, Math.round((featSynergy - 45) * 0.07))
+      : 0;
+    const featReachMultiplier = selectedFeat
+      ? Phaser.Math.Clamp(1 + (featSynergy - 35) * 0.004 + featPromoBonus * 0.005, 1.02, 1.38)
+      : 1;
+    const featFanMultiplier = selectedFeat
+      ? Phaser.Math.Clamp(1 + (featSynergy - 40) * 0.0035 + featFanBoost * 0.003, 1.03, 1.45)
+      : 1;
+    const featPopularityMultiplier = selectedFeat
+      ? Phaser.Math.Clamp(1 + (featSynergy - 45) * 0.003, 1.0, 1.28)
+      : 1;
 
     const components: TrackComponents = {
-      beatQuality: Phaser.Math.Clamp(this.calculateStageQuality('beat', state) + Math.round(featQualityBonus * 0.8), 1, 100),
-      lyricsQuality: Phaser.Math.Clamp(this.calculateStageQuality('lyrics', state) + featQualityBonus, 1, 100),
-      recordingQuality: Phaser.Math.Clamp(this.calculateStageQuality('vocal', state) + Math.round(featQualityBonus * 0.6), 1, 100),
-      mixingQuality: Phaser.Math.Clamp(this.calculateStageQuality('mixing', state) + Math.round(featQualityBonus * 0.55), 1, 100),
-      promoScore: Phaser.Math.Clamp(this.calculatePromoScore(state) + featPromoBonus, 5, 100),
+      beatQuality: Phaser.Math.Clamp(this.calculateStageQuality('beat', state) + Math.round(featQualityBonus * 0.8) + synergyQualityBonus, 1, 100),
+      lyricsQuality: Phaser.Math.Clamp(this.calculateStageQuality('lyrics', state) + featQualityBonus + synergyQualityBonus, 1, 100),
+      recordingQuality: Phaser.Math.Clamp(this.calculateStageQuality('vocal', state) + Math.round(featQualityBonus * 0.6) + synergyQualityBonus, 1, 100),
+      mixingQuality: Phaser.Math.Clamp(this.calculateStageQuality('mixing', state) + Math.round(featQualityBonus * 0.55) + synergyQualityBonus, 1, 100),
+      promoScore: Phaser.Math.Clamp(this.calculatePromoScore(state) + featPromoBonus + synergyPromoBonus, 5, 100),
       hasFeature: !!selectedFeat,
       hasClip: false,
     };
@@ -746,6 +782,18 @@ export default class TrackBuilderPanel extends Phaser.Scene {
         burnout: state.burnout,
       },
       qualityBonus,
+      selectedFeat
+        ? {
+            artistName: selectedFeat.name,
+            synergyPercent: featSynergy,
+            artistCutPercent: featArtistCutPercent,
+            playerRevenueShare: featPlayerRevenueShare,
+            reachMultiplier: featReachMultiplier,
+            fanMultiplier: featFanMultiplier,
+            popularityMultiplier: featPopularityMultiplier,
+            dealLabels: this.featDeal.labels,
+          }
+        : undefined,
     );
 
     gsm.incrementReleases();
@@ -753,11 +801,17 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     // Apply initial 10% fan/pop gain from drop
     const live = gsm.getState();
     live.mood = Math.min(100, live.mood + 2);
+    const immediateFeatFans = selectedFeat
+      ? Math.round(featFanBoost * Phaser.Math.Clamp(0.55 + featSynergy / 120, 0.7, 1.35))
+      : 0;
+    const immediateFeatPop = selectedFeat
+      ? Math.max(1, Math.round((featSynergy - 30) / 26))
+      : 0;
     if (track.accruedFanGain > 0 || featFanBoost > 0) {
-      gsm.addFans(track.accruedFanGain + featFanBoost);
+      gsm.addFans(track.accruedFanGain + immediateFeatFans);
     }
     if (track.accruedPopGain > 0 || selectedFeat) {
-      gsm.addPopularity(track.accruedPopGain + (selectedFeat ? 1 : 0));
+      gsm.addPopularity(track.accruedPopGain + immediateFeatPop);
     }
 
     if (selectedFeat) {

@@ -71,7 +71,7 @@ export default class TrackSummaryPanel extends Phaser.Scene {
 
     // Main metrics card
     const cardY = 185;
-    const cardH = 200;
+    const cardH = 216;
     this.add.rectangle(width / 2, cardY + cardH / 2, cw, cardH, 0x111325, 0.94)
       .setOrigin(0.5).setStrokeStyle(1.5, 0x3f3f66, 0.9);
 
@@ -112,20 +112,29 @@ export default class TrackSummaryPanel extends Phaser.Scene {
       font: 'bold 18px Arial', color: revenueColor
     }).setOrigin(1, 0);
 
+    if (track.featArtistName && track.featPlayerRevenueShare !== undefined) {
+      const playerShare = Math.round(track.featPlayerRevenueShare * 100);
+      const artistShare = track.featArtistCutPercent ?? Math.max(0, 100 - playerShare);
+      const synergy = track.featSynergyPercent ?? 0;
+      this.add.text(leftX, cardY + 146, `🤝 Синергия ${synergy}% • твоя доля ${playerShare}% / артист ${artistShare}%`, {
+        font: '12px Arial', color: '#9fe2b4'
+      });
+    }
+
     // Status
     const statusLabels: Record<string, string> = { flop: 'ПРОВАЛ', norm: 'НОРМА', hit: 'ХИТ' };
     const statusColors: Record<string, string> = { flop: '#ff5d73', norm: '#9fb3c8', hit: '#00ff88' };
-    this.add.text(leftX, cardY + 160, 'Статус:', {
+    this.add.text(leftX, cardY + 168, 'Статус:', {
       font: '13px Arial', color: '#a3b7cf'
     });
-    this.add.text(rightX, cardY + 160, statusLabels[result.status] ?? '—', {
+    this.add.text(rightX, cardY + 168, statusLabels[result.status] ?? '—', {
       font: 'bold 18px Arial', color: statusColors[result.status] ?? '#fff'
     }).setOrigin(1, 0);
 
-    this.add.text(leftX, cardY + 182, 'Вердикт:', {
+    this.add.text(leftX, cardY + 192, 'Вердикт:', {
       font: '12px Arial', color: '#a3b7cf'
     });
-    this.add.text(rightX, cardY + 182, result.verdict ?? '—', {
+    this.add.text(rightX, cardY + 192, result.verdict ?? '—', {
       font: 'bold 12px Arial', color: '#d7ffe8'
     }).setOrigin(1, 0);
 

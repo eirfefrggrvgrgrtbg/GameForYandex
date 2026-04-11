@@ -87,6 +87,13 @@ export interface ReleasedTrack {
   dailyGains: DailyGainEntry[];   // history of daily gains (for sparkline)
   pendingPayout: boolean;         // waiting for final payout?
   criticReaction?: string;        // critic reaction text
+
+  // Feat context for release economy and UI
+  featArtistName?: string;
+  featSynergyPercent?: number;
+  featArtistCutPercent?: number;
+  featPlayerRevenueShare?: number;
+  featDealLabels?: string[];
 }
 
 export interface ReviewContext {
@@ -123,6 +130,17 @@ export interface ReleasePerformanceContext {
   totalReleases: number;
   stress: number;
   burnout: number;
+}
+
+export interface FeatReleaseContext {
+  artistName: string;
+  synergyPercent: number;
+  artistCutPercent: number;
+  playerRevenueShare: number;
+  reachMultiplier: number;
+  fanMultiplier: number;
+  popularityMultiplier: number;
+  dealLabels?: string[];
 }
 
 const TRACK_NAMES_A = ['Тёмный', 'Ночной', 'Уличный', 'Холодный', 'Горящий', 'Свежий', 'Сильный', 'Чёрный', 'Красный', 'Золотой'];
@@ -191,6 +209,11 @@ export class TrackManager {
         dailyGains: track.dailyGains ?? [],
         pendingPayout: track.pendingPayout ?? false,
         criticReaction: track.criticReaction,
+        featArtistName: track.featArtistName,
+        featSynergyPercent: track.featSynergyPercent,
+        featArtistCutPercent: track.featArtistCutPercent,
+        featPlayerRevenueShare: track.featPlayerRevenueShare,
+        featDealLabels: track.featDealLabels ?? [],
       };
     });
 
@@ -458,7 +481,8 @@ export class TrackManager {
     musicloudPro: boolean = false,
     setupBonuses: Partial<Record<SetupSkillKey, number>> = {},
     releaseContext: Partial<ReleasePerformanceContext> = {},
-    bonusQuality: number = 0
+    bonusQuality: number = 0,
+    featContext?: FeatReleaseContext,
   ): { track: ReleasedTrack; dropViews: number; reviewDueDay: number } {
     const stageLevel = Math.max(1, Math.min(5, stage));
     const baseQuality = this.calculateQuality(components, skillLevels, setupBonuses);
@@ -514,10 +538,31 @@ export class TrackManager {
       dailyGains: [],
       pendingPayout: false,
       lifetimeRevenue: 0,
+      featArtistName: featContext?.artistName,
+      featSynergyPercent: featContext?.synergyPercent,
+      featArtistCutPercent: featContext?.artistCutPercent,
+      featPlayerRevenueShare: featContext?.playerRevenueShare,
+      featDealLabels: featContext?.dealLabels?.slice(0, 4) ?? [],
     };
 
     // Resolve expected final result
     const expectedResult = this.resolveReview(tempTrack, ctx);
+
+    if (featContext) {
+      const reachMultiplier = Phaser.Math.Clamp(featContext.reachMultiplier, 1, 1.5);
+      const fanMultiplier = Phaser.Math.Clamp(featContext.fanMultiplier, 1, 1.6);
+      const popularityMultiplier = Phaser.Math.Clamp(featContext.popularityMultiplier, 1, 1.4);
+      const playerShare = Phaser.Math.Clamp(featContext.playerRevenueShare, 0.35, 0.95);
+
+      expectedResult.views = Math.max(1, Math.round(expectedResult.views * reachMultiplier));
+      expectedResult.fanGain = Math.max(0, Math.round(expectedResult.fanGain * fanMultiplier));
+      expectedResult.popularityGain = Math.max(0, Math.round(expectedResult.popularityGain * popularityMultiplier));
+      expectedResult.revenue = Math.max(0, Math.round(expectedResult.revenue * reachMultiplier * playerShare));
+
+      const featInsight = `Фит: синергия ${featContext.synergyPercent}% | твоя доля ${Math.round(playerShare * 100)}%.`;
+      expectedResult.insights = [featInsight, ...(expectedResult.insights ?? [])].slice(0, 4);
+    }
+
     const criticReaction = pickCriticReaction(expectedResult.grade, stageLevel);
 
     // Calculate the initial 10% drop

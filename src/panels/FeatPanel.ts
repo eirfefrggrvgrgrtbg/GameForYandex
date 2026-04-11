@@ -1,7 +1,15 @@
 import Phaser from 'phaser';
 import { UIFactory } from '../ui/UIFactory';
 import { GameStateManager } from '../core/GameStateManager';
-import { RU_FEAT_ARTISTS, WEST_FEAT_ARTISTS, type FeatArtist, type FeatRegion } from '../data/FeatArtistsConfig';
+import {
+  RU_FEAT_ARTISTS,
+  WEST_FEAT_ARTISTS,
+  calcFeatArtistCutPercent,
+  calcFeatPowerScore,
+  calcFeatSynergyPercent,
+  type FeatArtist,
+  type FeatRegion,
+} from '../data/FeatArtistsConfig';
 
 type FeatDealOptionId = 'rush' | 'exclusiveVerse' | 'socialPush';
 
@@ -10,6 +18,7 @@ type FeatDealDraft = {
   qualityBonus: number;
   promoBonus: number;
   fanBoost: number;
+  artistCutDelta: number;
   labels: string[];
 };
 
@@ -20,12 +29,13 @@ type FeatDealOption = {
   qualityBonus: number;
   promoBonus: number;
   fanBoost: number;
+  artistCutDelta: number;
 };
 
 const FEAT_DEAL_OPTIONS: FeatDealOption[] = [
-  { id: 'rush', title: 'Срочный дедлайн', fee: 20, qualityBonus: 1, promoBonus: 0, fanBoost: 0 },
-  { id: 'exclusiveVerse', title: 'Эксклюзивный куплет', fee: 35, qualityBonus: 2, promoBonus: 0, fanBoost: 4 },
-  { id: 'socialPush', title: 'Совместный прогрев', fee: 25, qualityBonus: 0, promoBonus: 2, fanBoost: 8 },
+  { id: 'rush', title: 'Срочный дедлайн', fee: 20, qualityBonus: 1, promoBonus: 0, fanBoost: 0, artistCutDelta: 2 },
+  { id: 'exclusiveVerse', title: 'Эксклюзивный куплет', fee: 35, qualityBonus: 2, promoBonus: 0, fanBoost: 4, artistCutDelta: 5 },
+  { id: 'socialPush', title: 'Совместный прогрев', fee: 25, qualityBonus: 0, promoBonus: 2, fanBoost: 8, artistCutDelta: 3 },
 ];
 
 export default class FeatPanel extends Phaser.Scene {
@@ -80,23 +90,12 @@ export default class FeatPanel extends Phaser.Scene {
   }
 
   private getTierMeta(artist: FeatArtist): { rarity: string; level: number; color: string } {
-    const power = artist.qualityBonus * 2 + artist.promoBonus * 2 + Math.round(artist.fanBoost / 8);
+    const power = calcFeatPowerScore(artist);
     if (power >= 24) return { rarity: 'ЛЕГЕНДА', level: 5, color: '#ffd166' };
     if (power >= 20) return { rarity: 'ЭПИК', level: 4, color: '#e0aaff' };
     if (power >= 16) return { rarity: 'РЕДКИЙ', level: 3, color: '#90f1ff' };
     if (power >= 12) return { rarity: 'ПРОФИ', level: 2, color: '#b6f5c5' };
     return { rarity: 'НОВИЧОК', level: 1, color: '#c5c7d7' };
-  }
-
-  private getSynergyChance(artist: FeatArtist): number {
-    const state = GameStateManager.getInstance().getState();
-    const synergySkill =
-      state.skills.flow.level * 1.2 +
-      state.skills.text.level * 0.9 +
-      state.skills.promotion.level * 0.8 +
-      state.skills.performance.level * 0.5;
-    const demandPenalty = artist.fee / 55 + artist.qualityBonus * 1.6 + artist.promoBonus * 1.2;
-    return Phaser.Math.Clamp(Math.round(54 + synergySkill * 2.6 - demandPenalty), 18, 95);
   }
 
   private getArtistStatus(
@@ -137,6 +136,7 @@ export default class FeatPanel extends Phaser.Scene {
     let qualityBonus = 0;
     let promoBonus = 0;
     let fanBoost = 0;
+    let artistCutDelta = 0;
     const labels: string[] = [];
 
     FEAT_DEAL_OPTIONS.forEach((option) => {
@@ -147,10 +147,11 @@ export default class FeatPanel extends Phaser.Scene {
       qualityBonus += option.qualityBonus;
       promoBonus += option.promoBonus;
       fanBoost += option.fanBoost;
+      artistCutDelta += option.artistCutDelta;
       labels.push(option.title);
     });
 
-    return { extraFee, qualityBonus, promoBonus, fanBoost, labels };
+    return { extraFee, qualityBonus, promoBonus, fanBoost, artistCutDelta, labels };
   }
 
   private closeAndReturn() {
@@ -185,10 +186,17 @@ export default class FeatPanel extends Phaser.Scene {
       align: 'center',
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, 80, 'Специальный гость усилит релиз, но снизит вашу долю от продаж.', {
+    this.add.text(width / 2, 78, 'Специальный гость усиливает релиз, но забирает часть роялти.', {
       fontFamily: 'Arial',
       fontSize: '15px',
       color: '#a9b7e8',
+      align: 'center',
+    }).setOrigin(0.5);
+
+    this.add.text(width / 2, 100, 'Синергия = совместимость твоих навыков и гостя: выше % -> сильнее буст и мягче потеря доли.', {
+      fontFamily: 'Arial',
+      fontSize: '12px',
+      color: '#90a6d8',
       align: 'center',
     }).setOrigin(0.5);
 
@@ -249,7 +257,7 @@ export default class FeatPanel extends Phaser.Scene {
 
     pageItems.forEach((artist, idx) => {
       const y = startY + idx * (cardH + 12);
-      this.renderArtistCard(width / 2, y + cardH / 2, cardW, cardH, artist, selectedId, state.money, dealDraft.extraFee);
+      this.renderArtistCard(width / 2, y + cardH / 2, cardW, cardH, artist, selectedId, state.money, dealDraft.extraFee, dealDraft.artistCutDelta);
     });
 
     // PAGINATION
@@ -281,7 +289,7 @@ export default class FeatPanel extends Phaser.Scene {
         .setStrokeStyle(1, checked ? 0x4f6bd4 : 0x2a3556)
         .setInteractive({ useHandCursor: true });
         
-      const optLabel = this.add.text(x, optionsY, `${option.title} (+$${option.fee})`, {
+      const optLabel = this.add.text(x, optionsY, `${option.title} (+$${option.fee}, -${option.artistCutDelta}% доля)`, {
         fontFamily: 'Arial', fontSize: '11px', 
         color: checked ? '#ffffff' : '#6b7a9e',
         fontStyle: checked ? 'bold' : 'normal'
@@ -304,11 +312,34 @@ export default class FeatPanel extends Phaser.Scene {
     const summaryText = selected
       ? `ВЫБРАН: ${this.getCollabLabel(selected)} • ИТОГО: $${(selected.fee + dealDraft.extraFee).toLocaleString()}`
       : 'ФИТ НЕ ВЫБРАН (СОЛО-ТРЕК)';
-    this.add.text(width / 2 - 220, bottomY, summaryText, {
+
+    const selectedSynergy = selected
+      ? calcFeatSynergyPercent(selected, {
+          text: state.skills.text.level,
+          flow: state.skills.flow.level,
+          promotion: state.skills.promotion.level,
+          performance: state.skills.performance.level,
+        })
+      : 0;
+    const selectedArtistCut = selected
+      ? calcFeatArtistCutPercent(selected, selectedSynergy, dealDraft.artistCutDelta)
+      : 0;
+    const selectedPlayerShare = selected ? Math.max(45, 100 - selectedArtistCut) : 100;
+
+    this.add.text(width / 2 - 220, bottomY - 11, summaryText, {
       fontFamily: 'Arial',
-      fontSize: '15px',
+      fontSize: '14px',
       color: selected ? '#4ade80' : '#d0d4f0',
       fontStyle: 'bold',
+    }).setOrigin(0, 0.5).setDepth(11);
+
+    const splitText = selected
+      ? `Синергия ${selectedSynergy}% • Твоя доля ${selectedPlayerShare}% / Доля фита ${selectedArtistCut}%`
+      : 'Соло: 100% роялти остаётся тебе';
+    this.add.text(width / 2 - 220, bottomY + 11, splitText, {
+      fontFamily: 'Arial',
+      fontSize: '12px',
+      color: '#8fb8ff',
     }).setOrigin(0, 0.5).setDepth(11);
 
     // Back / Solo / Confirm buttons
@@ -340,11 +371,20 @@ export default class FeatPanel extends Phaser.Scene {
     selectedId: string | null,
     money: number,
     extraFee: number,
+    artistCutDelta: number,
   ) {
     const gsm = GameStateManager.getInstance();
+    const state = gsm.getState();
     const isSelected = selectedId === artist.id;
     const tier = this.getTierMeta(artist);
-    const synergy = this.getSynergyChance(artist);
+    const synergy = calcFeatSynergyPercent(artist, {
+      text: state.skills.text.level,
+      flow: state.skills.flow.level,
+      promotion: state.skills.promotion.level,
+      performance: state.skills.performance.level,
+    });
+    const artistCut = calcFeatArtistCutPercent(artist, synergy, artistCutDelta);
+    const playerShare = Math.max(45, 100 - artistCut);
     const status = this.getArtistStatus(artist, selectedId, money, extraFee);
     const collabName = this.getCollabLabel(artist);
     const styleName = this.getStyleLabel(artist);
@@ -365,7 +405,7 @@ export default class FeatPanel extends Phaser.Scene {
       fontFamily: 'Arial', fontSize: '12px', color: tier.color, fontStyle: 'bold'
     }).setOrigin(0, 0.5);
 
-    this.add.text(x - w / 2 + 22, y + 24, `Сила: +${artist.qualityBonus + artist.promoBonus + Math.round(artist.fanBoost/10)}`, {
+    this.add.text(x - w / 2 + 22, y + 24, `Сила: +${artist.qualityBonus + artist.promoBonus + Math.round(artist.fanBoost/10)} • Доля тебе ${playerShare}%`, {
       fontFamily: 'Arial', fontSize: '11px', color: '#6b7a9e'
     }).setOrigin(0, 0.5);
 

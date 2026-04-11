@@ -27,11 +27,11 @@ const PHASE_LABELS: Record<ObjState['phase'], string> = {
   Evening: 'Вечер',
 };
 
-const OBJECTIVE_STATES = ['story', 'exam', 'post_school_800', 'musicloud_letter', 'stage_transition', 'economy'];
+const OBJECTIVE_STATES = ['story', 'exam', 'post_school_250', 'musicloud_letter', 'stage_transition', 'economy'];
 const OBJECTIVE_STATE_LABELS: Record<string, string> = {
   story: 'Сюжет',
   exam: 'Экзамен',
-  post_school_800: 'После школы: 800 фанатов',
+  post_school_250: 'После школы: 250 фанатов',
   musicloud_letter: 'Письмо Musicloud',
   stage_transition: 'Переход этапа',
   economy: 'Экономика',
@@ -361,14 +361,14 @@ export default class DebugPanel extends Phaser.Scene {
     this.addToggleControl('Письмо Musicloud просмотрено', s.devOverrides?.musicloudLetterSeen ?? false, (v) => this.patchState((st) => { if (st.devOverrides) st.devOverrides.musicloudLetterSeen = v; }));
     this.addToggleControl('Монетизация Musicloud включена', s.monetizationUnlocked, (v) => this.patchState((st) => { st.monetizationUnlocked = v; }));
 
-    const needs800 = s.stage === 1 && s.examsPassed > 0 && s.fans < 800;
-    this.addToggleControl('Нужна цель 800 фанатов', needs800, (v) => this.patchState((st) => {
+    const needs250 = s.stage === 1 && s.examsPassed > 0 && s.fans < 250;
+    this.addToggleControl('Нужна цель 250 фанатов', needs250, (v) => this.patchState((st) => {
       if (v) {
         st.stage = 1;
         st.examsPassed = 1;
-        st.fans = Math.min(st.fans, 799);
+        st.fans = Math.min(st.fans, 249);
       } else {
-        st.fans = Math.max(st.fans, 800);
+        st.fans = Math.max(st.fans, 250);
       }
     }));
 
@@ -424,7 +424,7 @@ export default class DebugPanel extends Phaser.Scene {
       this.patchState((st) => {
         st.examsPassed = 1;
         st.stage = 1;
-        st.fans = Math.min(st.fans, 750);
+        st.fans = Math.min(st.fans, 200);
       });
       this.scene.launch('GraduationPanel');
       this.scene.bringToTop('DebugPanel');
@@ -434,7 +434,7 @@ export default class DebugPanel extends Phaser.Scene {
       this.patchState((st) => {
         st.examsPassed = 1;
         st.stage = 1;
-        st.fans = Math.max(st.fans, 800);
+        st.fans = Math.max(st.fans, 250);
       });
       this.scene.launch('GraduationPanel');
       this.scene.bringToTop('DebugPanel');
@@ -1015,7 +1015,7 @@ export default class DebugPanel extends Phaser.Scene {
       s.monetizationUnlocked = false;
       s.pendingAdminMessage = null;
       if (s.devOverrides) {
-        s.devOverrides.currentObjectiveState = 'post_school_800';
+        s.devOverrides.currentObjectiveState = 'post_school_250';
       }
     });
   }

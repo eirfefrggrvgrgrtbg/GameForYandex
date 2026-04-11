@@ -728,8 +728,8 @@ export class GameStateManager {
     const currentStage = this.state.stage;
     const fanBasedStage = StageProgression.getStageLevel(this.state.fans);
     
-    // Popularity thresholds for each stage: 50% for stage 2, 65% for stage 3, 80% for stage 4, 95% for stage 5
-    const popularityRequirements = [0, 50, 65, 80, 95];
+    // Stricter popularity thresholds to avoid skipping too fast.
+    const popularityRequirements = [0, 70, 82, 92, 98];
     
     // Check if we can advance to the next stage based on popularity
     for (let targetStage = currentStage + 1; targetStage <= 5; targetStage++) {
@@ -738,8 +738,8 @@ export class GameStateManager {
         break;
       }
       
-      // Can advance if: 1) have enough popularity, 2) not more than 1 stage ahead of fan-based stage
-      if (this.state.popularity >= popRequired && targetStage <= fanBasedStage + 1 && targetStage > this.state.stage) {
+      // Can advance if: 1) have enough popularity, 2) no ahead-of-fans jump.
+      if (this.state.popularity >= popRequired && targetStage <= fanBasedStage && targetStage > this.state.stage) {
         // Only trigger if this is a new threshold crossing
         if (oldPopularity < popRequired) {
           const stageInfo = StageProgression.getStageInfoByLevel(targetStage);

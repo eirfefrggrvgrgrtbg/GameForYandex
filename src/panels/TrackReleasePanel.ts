@@ -84,11 +84,20 @@ export default class TrackReleasePanel extends Phaser.Scene {
       font: '12px Arial', color: '#a7a7bf', align: 'center', wordWrap: { width: cw - 40 }
     }).setOrigin(0.5);
 
+    if (this.track.featArtistName && this.track.featPlayerRevenueShare !== undefined) {
+      const playerShare = Math.round(this.track.featPlayerRevenueShare * 100);
+      const artistShare = this.track.featArtistCutPercent ?? Math.max(0, 100 - playerShare);
+      const synergy = this.track.featSynergyPercent ?? 0;
+      this.add.text(width / 2, height / 2 + 116, `🤝 Фит: синергия ${synergy}% • твоя доля ${playerShare}% / артист ${artistShare}%`, {
+        font: '12px Arial', color: '#9fe2b4', align: 'center', wordWrap: { width: cw - 40 }
+      }).setOrigin(0.5);
+    }
+
     // Grade preview (small)
     if (this.track.result) {
       const grade = this.track.result.grade;
       const gradeColor: Record<string, string> = { S: '#FFD700', A: '#00FF88', B: '#88CCFF', C: '#FFAA00', F: '#FF4444' };
-      this.add.text(width / 2, height / 2 + 125, `Качество: ${this.track.quality} • Грейд: ${grade}`, {
+      this.add.text(width / 2, height / 2 + 142, `Качество: ${this.track.quality} • Грейд: ${grade}`, {
         font: 'bold 14px Arial', color: gradeColor[grade] ?? '#fff'
       }).setOrigin(0.5);
     }

@@ -10,6 +10,44 @@ export interface FeatArtist {
   fanBoost: number;
 }
 
+export interface FeatSynergySkills {
+  text: number;
+  flow: number;
+  promotion: number;
+  performance: number;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+export function calcFeatPowerScore(artist: FeatArtist): number {
+  return artist.qualityBonus * 2 + artist.promoBonus * 2 + Math.round(artist.fanBoost / 8);
+}
+
+export function calcFeatSynergyPercent(artist: FeatArtist, skills: FeatSynergySkills): number {
+  const synergySkill =
+    skills.flow * 1.2 +
+    skills.text * 0.9 +
+    skills.promotion * 0.8 +
+    skills.performance * 0.5;
+  const demandPenalty = artist.fee / 55 + artist.qualityBonus * 1.6 + artist.promoBonus * 1.2;
+  return clamp(Math.round(54 + synergySkill * 2.6 - demandPenalty), 18, 95);
+}
+
+export function calcFeatArtistCutPercent(
+  artist: FeatArtist,
+  synergyPercent: number,
+  extraCutPercent: number = 0,
+): number {
+  const power = calcFeatPowerScore(artist);
+  const baseCut = 16 + power * 1.1 + artist.fee / 16;
+  const synergyDiscount = Math.max(0, (synergyPercent - 55) * 0.24);
+  const synergyPenalty = Math.max(0, (45 - synergyPercent) * 0.18);
+  const cut = baseCut - synergyDiscount + synergyPenalty + extraCutPercent;
+  return clamp(Math.round(cut), 12, 55);
+}
+
 const RU_ALIASES = [
   'БастаЛайт',
   'ОксиМирк',

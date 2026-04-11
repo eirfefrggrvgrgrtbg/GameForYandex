@@ -291,7 +291,7 @@ export default class HubScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true });
     const journalIcon = this.add.text(journalX, journalY, '📜', {
       fontSize: `${Phaser.Math.Clamp(iconRadius + 4, 14, 22)}px`,
-    }).setOrigin(0.5).setDepth(21);
+    }).setOrigin(0.5).setPadding(0, 3, 0, 0).setDepth(21);
 
     const shopBg = this.add.circle(shopX, shopY, iconRadius, 0x3a0ca3, 0.95)
       .setStrokeStyle(1.2, 0xb29dff, 0.8)
@@ -299,7 +299,7 @@ export default class HubScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true });
     const shopIcon = this.add.text(shopX, shopY, '🛒', {
       fontSize: `${Phaser.Math.Clamp(iconRadius + 4, 14, 22)}px`,
-    }).setOrigin(0.5).setDepth(21);
+    }).setOrigin(0.5).setPadding(0, 3, 0, 0).setDepth(21);
 
     if (!isMobileNarrow) {
       const hintStyle: Phaser.Types.GameObjects.Text.TextStyle = {
@@ -375,7 +375,11 @@ export default class HubScene extends Phaser.Scene {
     );
     
     let fDisplay = state.fans.toString();
-    if (state.fans > 1000) fDisplay = (state.fans / 1000).toFixed(1) + 'K';
+    if (state.fans >= 1000000) {
+      fDisplay = `${Math.floor(state.fans / 1000000)}M`;
+    } else if (state.fans >= 1000) {
+      fDisplay = (state.fans / 1000).toFixed(1) + 'K';
+    }
     this.fansText.setText(isMobileNarrow ? `👥 ${fDisplay}` : `👥 Фанаты: ${fDisplay}`);
     this.popText.setText(isMobileNarrow ? `⭐ ${state.popularity}%` : `🌟 Популярность: ${state.popularity}%`);
 
@@ -446,7 +450,10 @@ export default class HubScene extends Phaser.Scene {
     tabs.forEach((tab, i) => {
       const centerX = i * tabWidth + tabWidth / 2;
       
-      const iconTxt = this.add.text(centerX, Math.round(navHeight * 0.3), tab.icon, { fontSize: `${Phaser.Math.Clamp(Math.round(navHeight * 0.27), 16, 28)}px` }).setOrigin(0.5);
+      const navIconSize = Phaser.Math.Clamp(Math.round(navHeight * 0.27), 16, 28);
+      const iconTxt = this.add.text(centerX, Math.round(navHeight * 0.3), tab.icon, { fontSize: `${navIconSize}px` })
+        .setOrigin(0.5)
+        .setPadding(0, Math.max(2, Math.round(navIconSize * 0.2)), 0, 0);
       const labelTxt = this.add.text(centerX, Math.round(navHeight * 0.66), tab.label, { 
         fontFamily: '"Helvetica Neue", Helvetica, sans-serif', fontSize: `${Phaser.Math.Clamp(Math.round(navHeight * 0.15), 10, 14)}px`, color: '#a39bc5' 
       }).setOrigin(0.5);
@@ -730,7 +737,7 @@ export default class HubScene extends Phaser.Scene {
         const iconSize = Math.round(cellW * 0.32);
         const iconTx = this.add.text(cx + cellW / 2, cy + cellH * 0.38, c.icon, {
           fontSize: `${iconSize}px`
-        }).setOrigin(0.5, 0.5);
+        }).setOrigin(0.5, 0.5).setPadding(0, Math.max(3, Math.round(iconSize * 0.18)), 0, 0);
         
         const titleTx = this.add.text(cx + cellW / 2, cy + cellH * 0.78, c.title, {
           fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
@@ -795,7 +802,10 @@ export default class HubScene extends Phaser.Scene {
         cardBg.strokeRoundedRect(cx, yOffset, cw, cardH, 12);
       }
 
-      const iconTx = this.add.text(cx + Math.round(cardH * 0.38), yOffset + cardH / 2, c.icon, { fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.34), 22, 34)}px` }).setOrigin(0.5);
+      const listIconSize = Phaser.Math.Clamp(Math.round(cardH * 0.34), 22, 34);
+      const iconTx = this.add.text(cx + Math.round(cardH * 0.38), yOffset + cardH / 2, c.icon, { fontSize: `${listIconSize}px` })
+        .setOrigin(0.5)
+        .setPadding(0, Math.max(3, Math.round(listIconSize * 0.16)), 0, 0);
       
       const titleTx = this.add.text(titleX, yOffset + Math.round(cardH * 0.2), c.title, {
         fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
@@ -1459,7 +1469,9 @@ export default class HubScene extends Phaser.Scene {
       const footerY = rowTop + rowH - 22;
 
       // Icon
-      const icon = this.add.text(widgetX + 14, rowTop + 18, quest.icon, { fontSize: '20px' }).setOrigin(0, 0.5);
+      const icon = this.add.text(widgetX + 14, rowTop + 18, quest.icon, { fontSize: '20px' })
+        .setOrigin(0, 0.5)
+        .setPadding(0, 3, 0, 0);
       this.questWidgetContainer!.add(icon);
 
       // Title
