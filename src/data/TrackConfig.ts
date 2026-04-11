@@ -104,7 +104,7 @@ export function calcBaseViews(
 }
 
 // ----- Revenue: small at the beginning, meaningful later via scale -----
-export const REVENUE_PER_VIEW = 0.0011;
+export const REVENUE_PER_VIEW = 0.011;
 
 // ----- Critic delay by career stage (days after release) -----
 export const CRITIC_DELAY_BY_STAGE: Record<number, number> = {

@@ -77,6 +77,9 @@ export interface PlayerState {
   // One-time selected feat for upcoming release
   selectedFeatId: string | null;
 
+  // Pending quality bonus from minigames, consumed on next track release (0–25%)
+  pendingTrackQualityBonus: number;
+
   // Day ending state to force-close side panels
   dayEndPending: boolean;
   dayEndReason: 'night' | 'energy' | null;

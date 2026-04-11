@@ -28,6 +28,29 @@ import {
 import type { SetupSkillKey } from '../data/EquipmentConfig';
 export type { TrackReleaseResult } from '../data/TrackConfig';
 
+/**
+ * Tier-based diminishing returns for skill→critic efficiency.
+ * Each 10-level tier contributes less (70% → 50% → 35% → 25%).
+ * Ensures high-level skills still matter but don't trivially max out scores.
+ */
+function skillEffForCritic(level: number): number {
+  if (level <= 0) return 0;
+  if (level <= 10) return level;
+  let eff = 10;
+  let remaining = level - 10;
+  const tierMults = [0.7, 0.5, 0.35, 0.25];
+  let tierIdx = 0;
+  while (remaining > 0 && tierIdx < tierMults.length) {
+    const inTier = Math.min(remaining, 10);
+    eff += inTier * tierMults[tierIdx];
+    remaining -= inTier;
+    tierIdx++;
+  }
+  // Beyond tier 5+: 0.15 per level
+  if (remaining > 0) eff += remaining * 0.15;
+  return eff;
+}
+
 export interface DailyGainEntry {
   views: number;
   fans: number;
@@ -104,7 +127,7 @@ export interface ReleasePerformanceContext {
 
 const TRACK_NAMES_A = ['Тёмный', 'Ночной', 'Уличный', 'Холодный', 'Горящий', 'Свежий', 'Сильный', 'Чёрный', 'Красный', 'Золотой'];
 const TRACK_NAMES_B = ['поток', 'прайм', 'путь', 'дым', 'огонь', 'блок', 'дрейф', 'ребро', 'знак', 'смысл'];
-const PASSIVE_REVENUE_PER_VIEW = 0.00009;
+const PASSIVE_REVENUE_PER_VIEW = 0.0009;
 
 const CAREER_PHASE_VIEW_MULTIPLIER: Record<number, number> = {
   1: 1,
@@ -218,18 +241,35 @@ export class TrackManager {
       return { ok: false, message: 'Рекламный буст уже применён к этому треку.', addedViews: 0 };
     }
 
-    const previousViews = track.currentViews;
-    const boostedViews = Math.max(previousViews + 1, Math.round(previousViews * 1.2));
-    const addedViews = boostedViews - previousViews;
+    // Apply uniform x1.5 boost to ALL accrued metrics and remaining expected values
+    const BOOST = 1.5;
+
+    const prevViews = track.accruedViews;
+    track.accruedViews  = Math.round(track.accruedViews * BOOST);
+    track.accruedFanGain  = Math.round(track.accruedFanGain * BOOST);
+    track.accruedPopGain  = Math.round(track.accruedPopGain * BOOST);
+    track.accruedRevenue  = Math.round(track.accruedRevenue * BOOST);
+
+    // Also scale expected totals so future daily ticks accrue at the boosted rate
+    track.expectedViews   = Math.round(track.expectedViews * BOOST);
+    track.expectedFanGain = Math.round(track.expectedFanGain * BOOST);
+    track.expectedPopGain = Math.round(track.expectedPopGain * BOOST);
+    track.expectedRevenue = Math.round(track.expectedRevenue * BOOST);
 
     track.adBoosted = true;
-    track.currentViews = boostedViews;
-    track.result.views = boostedViews;
+    track.currentViews = track.accruedViews;
+
+    // Sync result fields for UI display
+    track.result.views            = track.accruedViews;
+    track.result.fanGain          = track.accruedFanGain;
+    track.result.popularityGain   = track.accruedPopGain;
+    track.result.revenue          = track.accruedRevenue;
     track.result.status = getTrackStatus(track.result.grade, track.result.views, track.result.criticScore);
 
+    const addedViews = track.accruedViews - prevViews;
     return {
       ok: true,
-      message: `Рекламный буст дал +${addedViews} просмотров и закрепил +20% для этого трека.`,
+      message: `Рекламный буст ×1.5: +${addedViews} просмотров, +50% фанатов, популярности и дохода.`,
       addedViews,
     };
   }
@@ -384,10 +424,10 @@ export class TrackManager {
     const flowEffSkill = skills.flow + (setupBonuses.flow ?? 0);
     const mixEffSkill = skills.mixing + (setupBonuses.mixing ?? 0);
 
-    const lyricsEff = Math.min(100, components.lyricsQuality + textEffSkill * 0.5);
-    const beatEff = Math.min(100, components.beatQuality + beatEffSkill * 0.5);
-    const recEff = Math.min(100, components.recordingQuality + flowEffSkill * 0.55);
-    const mixEff = Math.min(100, components.mixingQuality + mixEffSkill * 0.5);
+    const lyricsEff = Math.min(100, components.lyricsQuality + textEffSkill * 0.1);
+    const beatEff = Math.min(100, components.beatQuality + beatEffSkill * 0.1);
+    const recEff = Math.min(100, components.recordingQuality + flowEffSkill * 0.11);
+    const mixEff = Math.min(100, components.mixingQuality + mixEffSkill * 0.1);
 
     let q = (
       lyricsEff * QUALITY_WEIGHTS.lyrics +
@@ -417,10 +457,12 @@ export class TrackManager {
     stage: number,
     musicloudPro: boolean = false,
     setupBonuses: Partial<Record<SetupSkillKey, number>> = {},
-    releaseContext: Partial<ReleasePerformanceContext> = {}
+    releaseContext: Partial<ReleasePerformanceContext> = {},
+    bonusQuality: number = 0
   ): { track: ReleasedTrack; dropViews: number; reviewDueDay: number } {
     const stageLevel = Math.max(1, Math.min(5, stage));
-    const quality = this.calculateQuality(components, skillLevels, setupBonuses);
+    const baseQuality = this.calculateQuality(components, skillLevels, setupBonuses);
+    const quality = Math.min(100, baseQuality + Math.max(0, bonusQuality));
 
     // Calculate critic delay based on career stage
     const criticDelay = getCriticDelay(stageLevel);
@@ -777,10 +819,10 @@ export class TrackManager {
   }
 
   private calcCriticBreakdown(components: TrackComponents, quality: number, ctx: ReviewContext): CriticBreakdown {
-    const textEff = ctx.skills.text + (ctx.setupBonuses.text ?? 0);
-    const beatEff = ctx.skills.beatmaking + (ctx.setupBonuses.beatmaking ?? 0);
-    const flowEff = ctx.skills.flow + (ctx.setupBonuses.flow ?? 0);
-    const mixEff = ctx.skills.mixing + (ctx.setupBonuses.mixing ?? 0);
+    const textEff = skillEffForCritic(ctx.skills.text) + (ctx.setupBonuses.text ?? 0);
+    const beatEff = skillEffForCritic(ctx.skills.beatmaking) + (ctx.setupBonuses.beatmaking ?? 0);
+    const flowEff = skillEffForCritic(ctx.skills.flow) + (ctx.setupBonuses.flow ?? 0);
+    const mixEff = skillEffForCritic(ctx.skills.mixing) + (ctx.setupBonuses.mixing ?? 0);
     const stageEff = Math.max(1, ctx.stage);
     const gearEff =
       (ctx.setupBonuses.text ?? 0) +
@@ -811,7 +853,7 @@ export class TrackManager {
   }
 
   private calcHarshCategory(skillEffective: number, qualityPressure: number, beatPressure: number, setupPressure: number, flavorNoise: number): number {
-    const skillPressure = Phaser.Math.Clamp((skillEffective - 1) / 11, 0, 1);
+    const skillPressure = Phaser.Math.Clamp((skillEffective - 1) / 55, 0, 1);
     const hardFloor = 1 + Math.random() * 1.2;
     const baseGrowth =
       skillPressure * 4.8 +
@@ -886,35 +928,37 @@ export class TrackManager {
 
   /**
    * Shoot a clip for a track.
-   * @param minigameBonus - view-multiplier bonus from ClipShootingGame (1.0 = no bonus, 1.5 = max bonus)
+   * @param minigameBonus  - multiplier from ClipShootingGame (1.0–1.5)
+   * @param baseRoyalty    - royalty amount already computed by ClipPanel (type-mult × track royalty)
    */
   shootClip(
     trackId: string,
     type: 'home' | 'decent' | 'pro',
     popularity: number,
     visualSkill: number,
-    minigameBonus: number = 1.0
-  ): { success: boolean; viewsGained: number; fansGained: number; message: string } {
+    minigameBonus: number = 1.0,
+    baseRoyalty: number = 0
+  ): { success: boolean; viewsGained: number; fansGained: number; royaltyGained: number; message: string } {
     const track = this.tracks.find(t => t.id === trackId);
-    if (!track) return { success: false, viewsGained: 0, fansGained: 0, message: 'Трек не найден.' };
-    if (track.hasShotClip) return { success: false, viewsGained: 0, fansGained: 0, message: 'На этот трек уже снят клип.' };
-    if (!track.result) return { success: false, viewsGained: 0, fansGained: 0, message: 'Сначала дождись оценки критиков.' };
+    if (!track) return { success: false, viewsGained: 0, fansGained: 0, royaltyGained: 0, message: 'Трек не найден.' };
+    if (track.hasShotClip) return { success: false, viewsGained: 0, fansGained: 0, royaltyGained: 0, message: 'На этот трек уже снят клип.' };
+    if (!track.result) return { success: false, viewsGained: 0, fansGained: 0, royaltyGained: 0, message: 'Сначала дождись оценки критиков.' };
 
     track.hasShotClip = true;
 
-    // Calculate effect based on clip type and visual skill
+    // View multiplier (cosmetic — for track history display)
     let viewMultiplier = 1;
-    let viralChance = 0;
-    
+    let viralChance    = 0;
+
     if (type === 'home') {
-      viewMultiplier = 1.2 + (visualSkill * 0.05);
-      viralChance = 0.05;
+      viewMultiplier = 1.2 + visualSkill * 0.05;
+      viralChance    = 0.05;
     } else if (type === 'decent') {
-      viewMultiplier = 1.5 + (visualSkill * 0.1);
-      viralChance = 0.15;
-    } else { // pro
-      viewMultiplier = 2.0 + (visualSkill * 0.15);
-      viralChance = 0.30;
+      viewMultiplier = 1.5 + visualSkill * 0.1;
+      viralChance    = 0.15;
+    } else {
+      viewMultiplier = 2.0 + visualSkill * 0.15;
+      viralChance    = 0.30;
     }
 
     if (popularity > 50) viralChance += 0.05;
@@ -922,33 +966,29 @@ export class TrackManager {
     const isViral = Math.random() < viralChance;
     if (isViral) viewMultiplier *= 1.5;
 
-    // Apply minigame bonus on top of base multiplier (clamped to safe range)
     const safebonus = Math.max(1.0, Math.min(2.0, minigameBonus));
     viewMultiplier *= safebonus;
 
-    // Apply retroactively (simulate jump in views)
-    const baseViews = track.result.views;
-    const newViews = Math.round(baseViews * viewMultiplier);
+    const baseViews  = track.result.views;
+    const newViews   = Math.round(baseViews * viewMultiplier);
     const viewsGained = newViews - baseViews;
-    
-    // Fans gained
+
     const retentionRate = 0.05 + (track.quality / 100) * 0.1;
-    const fansGained = Math.round(viewsGained * retentionRate);
+    const fansGained    = Math.round(viewsGained * retentionRate);
 
-    // Update track history
-    track.result.views = newViews;
-    track.currentViews = newViews;
-    track.result.fanGain += fansGained; // Or just add to totals later
-    track.result.status = getTrackStatus(track.result.grade, track.result.views, track.result.criticScore);
+    track.result.views   = newViews;
+    track.currentViews   = newViews;
+    track.result.fanGain += fansGained;
+    track.result.status  = getTrackStatus(track.result.grade, track.result.views, track.result.criticScore);
 
-    let message = `Клип снят! Просмотры выросли на ${viewsGained}.`;
-    if (isViral) message = `🔥 Клип ЗАЛЕТЕЛ в тренды! Огромный приток просмотров (+${viewsGained})!`;
+    // Royalty payout — caller passes the computed base, we apply minigameBonus
+    const royaltyGained = Math.round(baseRoyalty * safebonus);
+    track.lifetimeRevenue = (track.lifetimeRevenue ?? 0) + royaltyGained;
 
-    return {
-      success: true,
-      viewsGained,
-      fansGained,
-      message
-    };
+    let message = isViral
+      ? `🔥 Клип ЗАЛЕТЕЛ в тренды! Просмотры взлетели!`
+      : `Клип снят! Просмотры выросли на ${viewsGained}.`;
+
+    return { success: true, viewsGained, fansGained, royaltyGained, message };
   }
 }

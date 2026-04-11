@@ -82,6 +82,7 @@ export class QuestManager {
       case 'totalTours': return state.totalTours;
       case 'studyReadiness': return state.studyReadiness;
       case 'energy': return state.energy;
+      case 'examsPassed': return state.examsPassed;
 
       // Skill levels
       case 'skill_text': return state.skills.text.level;
@@ -146,6 +147,7 @@ export class QuestManager {
     // Apply reward
     const state = gsm.getState();
     if (quest.reward.money) state.money += quest.reward.money;
+    if (quest.reward.popularity) state.popularity = Math.min(100, state.popularity + quest.reward.popularity);
     if (quest.reward.energy) state.energy = Math.min(100, state.energy + quest.reward.energy);
     if (quest.reward.mood) state.mood = Math.min(100, state.mood + quest.reward.mood);
     gsm.save();
@@ -156,7 +158,8 @@ export class QuestManager {
   /** Get active quests for display (up to maxVisible, prioritizing main > side, uncomplete first) */
   getActiveQuests(): { quest: QuestDef; progress: QuestProgress }[] {
     const gsm = GameStateManager.getInstance();
-    const stage = gsm.getState().stage;
+    const state = gsm.getState();
+    const stage = state.stage;
     const allQuests = getQuestsForStage(stage);
     const maxVisible = getMaxVisibleQuests(stage);
 
@@ -165,14 +168,33 @@ export class QuestManager {
       progress: this.getOrCreateProgress(quest.id),
     }));
 
-    // Separate into unclaimed-complete, incomplete, and fully-claimed
-    const unclaimedComplete = items.filter(i => i.progress.completed && !i.progress.rewardClaimed);
-    const incomplete = items.filter(i => !i.progress.completed);
-    // Prioritize: unclaimed rewards first, then incomplete, skip fully claimed
-    const result = [...unclaimedComplete, ...incomplete];
+    return items
+      .filter(i => !i.progress.rewardClaimed)
+      .filter(i => this.isQuestUnlocked(i.quest, state.day))
+      .sort((a, b) => {
+        const aClaimReady = a.progress.completed && !a.progress.rewardClaimed;
+        const bClaimReady = b.progress.completed && !b.progress.rewardClaimed;
+        if (aClaimReady !== bClaimReady) return aClaimReady ? -1 : 1;
 
-    // Ensure we don't show too many
-    return result.slice(0, maxVisible);
+        const aCurrentStage = a.quest.stage === stage;
+        const bCurrentStage = b.quest.stage === stage;
+        if (aCurrentStage !== bCurrentStage) return aCurrentStage ? -1 : 1;
+
+        if (a.quest.type !== b.quest.type) return a.quest.type === 'main' ? -1 : 1;
+        if (a.quest.stage !== b.quest.stage) return b.quest.stage - a.quest.stage;
+        return a.quest.order - b.quest.order;
+      })
+      .slice(0, maxVisible);
+  }
+
+  private isQuestUnlocked(quest: QuestDef, currentDay: number): boolean {
+    if (quest.availableFromDay !== undefined && currentDay < quest.availableFromDay) {
+      return false;
+    }
+    if (!quest.requires || quest.requires.length === 0) {
+      return true;
+    }
+    return quest.requires.every((questId) => this.progress[questId]?.completed);
   }
 
   /** Pop recently completed quest IDs (for toast notifications) */

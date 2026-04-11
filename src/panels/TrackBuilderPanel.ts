@@ -728,6 +728,7 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     };
 
     const setupBonuses = gsm.getSetupBonuses();
+    const qualityBonus = gsm.consumeTrackQualityBonus();
     const tm = TrackManager.getInstance();
     const { track, dropViews, reviewDueDay } = tm.releaseTrack(
       this.trackName,
@@ -744,6 +745,7 @@ export default class TrackBuilderPanel extends Phaser.Scene {
         stress: state.stress,
         burnout: state.burnout,
       },
+      qualityBonus,
     );
 
     gsm.incrementReleases();

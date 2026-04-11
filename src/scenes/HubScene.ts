@@ -387,17 +387,18 @@ export default class HubScene extends Phaser.Scene {
     } else if (state.stage === 1) {
       const daysToControl = getDaysUntilNextStage1Control(state.day);
       const daysToFinal = getDaysUntilStage1Final(state.day);
+      const schoolDone = state.examsPassed > 0;
 
-      if (daysToControl === 0) {
+      if (!schoolDone && daysToControl === 0) {
         this.messageText.setText('⚠ СЕГОДНЯ КОНТРОЛЬНАЯ! Нужно 50% знаний.');
         this.messageText.setColor('#ff4444');
-      } else if (daysToControl === 1) {
+      } else if (!schoolDone && daysToControl === 1) {
         this.messageText.setText('⚠ ЗАВТРА КОНТРОЛЬНАЯ! Готовься до 50%!');
         this.messageText.setColor('#ffbb44');
-      } else if (daysToFinal === 0) {
+      } else if (!schoolDone && daysToFinal === 0) {
         this.messageText.setText('⚠ СЕГОДНЯ ИТОГОВЫЙ ЭКЗАМЕН! Нужно 70% знаний.');
         this.messageText.setColor('#ff4444');
-      } else if (daysToFinal === 1) {
+      } else if (!schoolDone && daysToFinal === 1) {
         this.messageText.setText('⚠ ЗАВТРА ФИНАЛ! Нужно 70% знаний.');
         this.messageText.setColor('#ffbb44');
       } else if (burnoutActive) {
@@ -595,26 +596,11 @@ export default class HubScene extends Phaser.Scene {
       });
     }
     else if (this.currentTab === 'career') {
-      if (stageLevel >= 3) {
-        cards.push({
-          title: 'Концерты', sub: 'Выступления в клубах города', icon: '🎤',
-          allowedPhases: ['Evening'], // Concerts are usually evening
-          action: () => this.launchPanel('ConcertPanel')
-        });
-      }
       if (stageLevel >= 4) {
         cards.push({
           title: 'Туры', sub: 'Гастроли по всей стране', icon: '🚐',
           allowedPhases: ['Morning', 'Day', 'Evening'],
           action: () => this.launchPanel('TourPanel')
-        });
-      }
-      
-      if (stageLevel >= 5) {
-        cards.push({
-          title: 'На пенсию в Таиланд', sub: 'Завершить игру', icon: '🌴',
-          allowedPhases: ['Morning', 'Day', 'Evening'],
-          action: () => this.launchPanel('RetirementChoiceModal')
         });
       }
     }
@@ -638,7 +624,10 @@ export default class HubScene extends Phaser.Scene {
         sub: 'Держи такт и набирай точность.',
         icon: '🎤',
         allowedPhases: ['Morning', 'Day', 'Evening'],
-        action: () => this.launchSkillMinigame('flow', 'TimingGame', 'Флоу'),
+        action: () => this.launchSkillMinigame('flow', 'TimingGame', 'Флоу', {
+          timingRoundsOverride: 5,
+          requiredSuccessHitsForLevel: 2,
+        }),
       });
       cards.push({
         title: 'Сведение +1',
@@ -943,6 +932,16 @@ export default class HubScene extends Phaser.Scene {
       return true;
     }
 
+    // Автофинал: больше не требуем ручного нажатия кнопки.
+    const state = gsm.getState();
+    const canAutoRetire = state.stage >= 5 && state.money >= 2_000_000 && state.popularity >= 100;
+    if (canAutoRetire && !state.retiredToThailand) {
+      gsm.setRetiredToThailand();
+      this.scene.pause();
+      CutsceneManager.playOverlay(this, CutsceneManager.finalRetirementCutscene('EndingScene'));
+      return true;
+    }
+
     return false;
   }
 
@@ -1089,6 +1088,7 @@ export default class HubScene extends Phaser.Scene {
     skillKey: keyof PlayerState['skills'],
     gameName: string,
     label: string,
+    configOverrides: { timingRoundsOverride?: number; requiredSuccessHitsForLevel?: number } = {},
   ) {
     const gsm = GameStateManager.getInstance();
     const state = gsm.getState();
@@ -1109,17 +1109,25 @@ export default class HubScene extends Phaser.Scene {
     const baseExp = Math.round(50 + skillLevel * 5);
 
     this.scene.launch(gameName, {
-      config: { targetSkill: skillKey, baseExp, skillLevel },
-      onComplete: (_exp: number, grade: string) => {
-        const gradeIsGood = grade === 'S' || grade === 'A' || grade === 'B';
+      config: { targetSkill: skillKey, baseExp, skillLevel, ...configOverrides },
+      onComplete: (result: {
+        expGained: number;
+        grade: string;
+        qualityBonus: number;
+        levelUpQualified?: boolean;
+      }) => {
+        const gradePass = result.grade === 'S' || result.grade === 'A' || result.grade === 'B';
+        const gradeIsGood = result.levelUpQualified ?? gradePass;
         if (gradeIsGood) {
           gsm.addSkillLevel(skillKey, 1);
+          // Store quality bonus for next track release
+          if (result.qualityBonus > 0) gsm.addTrackQualityBonus(result.qualityBonus);
           UIFactory.createFeedbackToast(
             this,
             this.cameras.main.width / 2,
             this.cameras.main.height - 96,
             'ТРЕНИРОВКА',
-            `${label}: +1 уровень`,
+            `${label}: +1 уровень${result.qualityBonus > 0 ? `  |  Бонус трека: +${result.qualityBonus}%` : ''}`,
             false,
           );
         } else {
@@ -1212,11 +1220,11 @@ export default class HubScene extends Phaser.Scene {
     this.trackWidgetContainer.add(cardBg);
 
     const textX = x + 8;
-    const sparkW = Math.round(w * 0.28);
+    const sparkW = Math.round(w * 0.26);
     const sparkX = x + w - sparkW - 6;
 
     // Track name (truncated)
-    const maxNameLen = isMobile ? 10 : 14;
+    const maxNameLen = isMobile ? 12 : 16;
     const displayName = track.name.length > maxNameLen
       ? track.name.substring(0, maxNameLen) + '…'
       : track.name;
@@ -1235,7 +1243,7 @@ export default class HubScene extends Phaser.Scene {
     const status = `День ${dayNum}/${POST_RELEASE_DAYS} · ${statusTexts[statusIdx]}`;
     
     this.trackWidgetContainer.add(
-      this.add.text(textX, y + (isMobile ? 17 : 19), status, {
+      this.add.text(textX, y + (isMobile ? 18 : 20), status, {
         fontFamily: 'Arial', fontSize: `${isMobile ? 8 : 9}px`,
         color: '#8fb8ff',
       }).setDepth(51)
@@ -1246,9 +1254,16 @@ export default class HubScene extends Phaser.Scene {
       ? track.dailyGains[track.dailyGains.length - 1]
       : null;
     if (lastGain) {
-      const gainText = `+${this.fmtNum(lastGain.views)}👁 +${lastGain.fans}👥`;
+      const gainParts = [
+        `+${this.fmtNum(lastGain.views)}👁`,
+        `+${this.fmtNum(lastGain.fans)}👥`,
+      ];
+      if (lastGain.revenue > 0) {
+        gainParts.push(`+$${this.fmtNum(lastGain.revenue)}`);
+      }
+      const gainText = gainParts.join('  ');
       this.trackWidgetContainer.add(
-        this.add.text(textX, y + (isMobile ? 29 : 33), gainText, {
+        this.add.text(textX, y + (isMobile ? 33 : 35), gainText, {
           fontFamily: 'Arial', fontSize: `${isMobile ? 8 : 9}px`,
           color: '#a0ffcf',
         }).setDepth(51)
@@ -1259,17 +1274,7 @@ export default class HubScene extends Phaser.Scene {
     if (track.dailyGains.length > 0) {
       this.drawSparkline(sparkX, y + 8, sparkW, h - 16, track.dailyGains);
     }
-    // Critic Reaction
-    if (track.criticReaction && !isMobile) {
-      const criticWrapWidth = Math.max(86, sparkX - textX - 6);
-      this.trackWidgetContainer.add(
-        this.add.text(textX, y + 44, `"${track.criticReaction}"`, {
-          fontFamily: 'Arial', fontSize: '9px',
-          color: '#e2d7f8', fontStyle: 'italic',
-          wordWrap: { width: criticWrapWidth }
-        }).setDepth(51)
-      );
-    }
+    // Compact widget: only key metrics to avoid text overlap.
   }
 
   private drawSparkline(x: number, y: number, w: number, h: number, dailyGains: ReleasedTrack['dailyGains']) {
@@ -1406,13 +1411,30 @@ export default class HubScene extends Phaser.Scene {
 
     this.questWidgetContainer = this.add.container(0, 0).setDepth(45);
 
-    const widgetW = 280;
+    const widgetW = 316;
     const widgetX = 16;
     const widgetTopOffset = 6;
     const widgetY = this.hudBottomY + widgetTopOffset;
-
-    const questRowH = 82;
-    const bgH = 40 + questsData.length * questRowH;
+    const titleW = widgetW - 74;
+    const descW = widgetW - 88;
+    const rowLayouts = questsData.map(({ quest, progress }) => {
+      const measureTitle = this.add.text(-1000, -1000, quest.title, {
+        fontFamily: 'Arial',
+        fontSize: '13px',
+        fontStyle: quest.type === 'main' ? 'bold' : undefined,
+        wordWrap: { width: titleW }
+      }).setVisible(false);
+      const measureDesc = this.add.text(-1000, -1000, quest.description, {
+        fontFamily: 'Arial',
+        fontSize: '11px',
+        wordWrap: { width: descW }
+      }).setVisible(false);
+      const rowH = Math.max(72, 18 + measureTitle.height + 4 + measureDesc.height + 20);
+      measureTitle.destroy();
+      measureDesc.destroy();
+      return { quest, progress, rowH };
+    });
+    const bgH = 48 + rowLayouts.reduce((sum, row) => sum + row.rowH, 0);
     // Widget background
     const bg = this.add.graphics();
     bg.fillStyle(0x111525, 0.92);
@@ -1430,41 +1452,49 @@ export default class HubScene extends Phaser.Scene {
     });
     this.questWidgetContainer!.add(title);
 
-    let currentY = widgetY + 40;
+    let currentY = widgetY + 44;
     
-    questsData.forEach(({ quest, progress }) => {
+    rowLayouts.forEach(({ quest, progress, rowH }) => {
+      const rowTop = currentY;
+      const footerY = rowTop + rowH - 22;
+
       // Icon
-      const icon = this.add.text(widgetX + 15, currentY, quest.icon, { fontSize: '20px' }).setOrigin(0, 0.5);
+      const icon = this.add.text(widgetX + 14, rowTop + 18, quest.icon, { fontSize: '20px' }).setOrigin(0, 0.5);
       this.questWidgetContainer!.add(icon);
 
       // Title
-      const qt = this.add.text(widgetX + 45, currentY - 12, quest.title, {
+      const qt = this.add.text(widgetX + 44, rowTop, quest.title, {
         fontFamily: 'Arial',
         fontSize: '13px',
-        color: '#b8c8ff'
+        color: quest.type === 'main' ? '#dbe7ff' : '#b8c8ff',
+        fontStyle: quest.type === 'main' ? 'bold' : undefined,
+        wordWrap: { width: titleW }
       });
       this.questWidgetContainer!.add(qt);
 
       // Action hint (secondary hierarchy)
-      const actionHint = this.add.text(widgetX + 45, currentY + 4, quest.description, {
+      const actionHint = this.add.text(widgetX + 44, rowTop + qt.height + 3, quest.description, {
         fontFamily: 'Arial',
         fontSize: '11px',
         color: '#8ea2c9',
-        wordWrap: { width: widgetW - 120 }
+        wordWrap: { width: descW }
       });
       this.questWidgetContainer!.add(actionHint);
+
+      const footerBaseY = actionHint.y + actionHint.height + 6;
 
       if (progress.completed && !progress.rewardClaimed) {
         // Claim Button
         const claimBg = this.add.graphics();
         claimBg.fillStyle(0x0f5132, 1);
-        claimBg.fillRoundedRect(widgetX + 45, currentY + 34, 80, 20, 4);
+        claimBg.fillRoundedRect(widgetX + 44, footerBaseY - 2, 92, 20, 4);
         this.questWidgetContainer!.add(claimBg);
 
-        const claimBtn = this.add.text(widgetX + 85, currentY + 44, ' ЗАБРАТЬ ', {
+        const claimBtn = this.add.text(widgetX + 90, footerBaseY + 8, 'ЗАБРАТЬ', {
           fontFamily: 'Arial',
           fontSize: '11px',
-          color: '#4ade80'
+          color: '#4ade80',
+          fontStyle: 'bold'
         }).setOrigin(0.5, 0.5).setInteractive({ useHandCursor: true }).setDepth(50);
         
         claimBtn.on('pointerdown', () => {
@@ -1477,23 +1507,24 @@ export default class HubScene extends Phaser.Scene {
         const progStr = `${progress.current} / ${quest.target}`;
         const progColor = progress.completed ? '#4ade80' : '#8892b0';
         
-        const qp = this.add.text(widgetX + 45, currentY + 36, progStr, {
+        const qp = this.add.text(widgetX + 44, footerBaseY, progStr, {
           fontFamily: 'Arial',
           fontSize: '12px',
-          color: progColor
+          color: progColor,
+          fontStyle: quest.type === 'main' ? 'bold' : undefined
         });
         this.questWidgetContainer!.add(qp);
       }
 
-      // Reward label
-      const qr = this.add.text(widgetX + widgetW - 15, currentY - 12, quest.rewardLabel, {
+      const qr = this.add.text(widgetX + widgetW - 14, footerBaseY, quest.rewardLabel, {
         fontFamily: 'Arial',
-        fontSize: '12px',
-        color: '#fcd34d'
+        fontSize: '11px',
+        color: '#fcd34d',
+        fontStyle: 'bold'
       }).setOrigin(1, 0);
       this.questWidgetContainer!.add(qr);
 
-      currentY += questRowH;
+      currentY += rowH;
     });
 
     this.checkQuestNotifications();

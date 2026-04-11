@@ -1,10 +1,19 @@
 import BasePanel from './BasePanel';
-import { CareerManager } from '../logic/CareerManager';
 import { GameStateManager } from '../core/GameStateManager';
 
+type TourQuizResult = {
+  totalQuestions: number;
+  correctAnswers: number;
+  earnedMoney: number;
+  verdict: 'слабый тур' | 'нормальный тур' | 'хороший тур' | 'отличный тур';
+};
+
 export default class TourPanel extends BasePanel {
+  private lastResult: TourQuizResult | null = null;
+
   constructor() {
     super('TourPanel', 'Туры');
+    this.isActionsAutoRendered = false;
   }
 
   create() {
@@ -14,92 +23,125 @@ export default class TourPanel extends BasePanel {
 
   private buildUI() {
     const width = this.cameras.main.width;
-    const state = GameStateManager.getInstance().getState();
-    const localEconomy = CareerManager.getTourEconomy('small', state.stage);
-    const mediumEconomy = CareerManager.getTourEconomy('medium', state.stage);
-    const majorEconomy = CareerManager.getTourEconomy('major', state.stage);
-
-    this.add.text(width / 2, 80, 'Отправиться в турне:', {
-      font: '16px Arial', color: '#ccc'
-    }).setOrigin(0.5);
-
-    const createOpt = (y: number, title: string, desc: string, typeKey: 'small' | 'medium' | 'major') => {
-      const bg = this.add.rectangle(width / 2, y, width * 0.8, 65, 0x223344).setInteractive();
-      this.add.text(width / 2, y - 15, title, { font: 'bold 16px Arial', color: '#fff' }).setOrigin(0.5);
-      this.add.text(width / 2, y + 10, desc, { font: '13px Arial', color: '#aaa', wordWrap: { width: width * 0.75 }, align: 'center' }).setOrigin(0.5);
-
-      bg.on('pointerdown', () => this.runTour(typeKey));
-    };
-
-    createOpt(140, '🚐 Локальный тур', `По соседним городам. ⚡ ${localEconomy.energyCost} | 💰 $${localEconomy.cost}`, 'small');
-    createOpt(230, '🚌 Национальный тур', `На всю страну. ⚡ ${mediumEconomy.energyCost} | 💰 $${mediumEconomy.cost}`, 'medium');
-    createOpt(320, '✈️ Мировой тур', `Экстремальный масштаб. ⚡ ${majorEconomy.energyCost} | 💰 $${majorEconomy.cost}`, 'major');
-
-    if (state.energy < localEconomy.energyCost) {
-      this.add.text(width / 2, 400, 'Внимание: для туров нужно МНОГО энергии!', {font: '14px Arial', color: '#ffaaaa'}).setOrigin(0.5);
-    }
-  }
-
-  private runTour(type: 'small' | 'medium' | 'major') {
-    const state = GameStateManager.getInstance().getState();
-    const economy = CareerManager.getTourEconomy(type, state.stage);
-
-    if (state.energy < economy.energyCost && type !== 'major') {
-      this.showToast(`Нужно ${economy.energyCost} энергии! Выпей энергетик.`);
-      return;
-    }
-    if (type === 'major' && state.energy < 80) {
-      this.showToast(`Нужно хотя бы 80 энергии для начала!`);
-      return;
-    }
-    if (state.money < economy.cost) {
-      this.showToast('Мало денег для организации!');
-      return;
-    }
-
-    const res = CareerManager.processTour(type);
-    
-    // Track tour completion
-    if (res.success) {
-      GameStateManager.getInstance().incrementTours();
-    }
-
-    this.children.removeAll();
-    super.create();
-    const width = this.cameras.main.width;
     const height = this.cameras.main.height;
 
-    const titleColor = res.success ? '#ff00ff' : '#ff4444';
-    const titleText = res.success ? 'ГРАНДИОЗНЫЙ ТУР' : 'ТУР ПРОВАЛЕН';
+    const panelX = 18;
+    const panelW = width - panelX * 2;
 
-    this.add.text(width / 2, height / 2 - 60, titleText, { font: 'bold 24px Arial', color: titleColor }).setOrigin(0.5);
-    this.add.text(width / 2, height / 2, res.message, { font: '16px Arial', color: '#fff', wordWrap: { width: width * 0.8 }, align: 'center' }).setOrigin(0.5);
+    const noticeBg = this.add.graphics();
+    noticeBg.fillStyle(0x11192b, 0.9);
+    noticeBg.fillRoundedRect(panelX, 86, panelW, 86, 14);
+    noticeBg.lineStyle(1, 0x31456d, 0.7);
+    noticeBg.strokeRoundedRect(panelX, 86, panelW, 86, 14);
 
-    if (res.success) {
-      this.add.text(width / 2, height / 2 + 50, `+${res.fansGained} Фанатов | +$${res.moneyGained}`, { font: 'bold 20px Arial', color: '#ffcc00' }).setOrigin(0.5);
-      
-      // Particle effect
-      for (let i = 0; i < 20; i++) {
-        const circle = this.add.circle(width/2, height/2, 4 + Math.random() * 8, 0xff00ff);
-        this.tweens.add({ targets: circle, alpha: 0, x: width/2 + (Math.random() - 0.5) * 200, y: height/2 + (Math.random() - 0.5) * 200, duration: 2000, ease: 'Quad.out' });
+    this.add.text(width / 2, 112,
+      'В будущих обновлениях игры здесь появится полноценный менеджер решений.\nА пока - нам лень.', {
+        font: '12px Arial',
+        color: '#8ea4c8',
+        align: 'center',
+        wordWrap: { width: panelW - 28 },
       }
-    }
+    ).setOrigin(0.5);
 
-    const backBtn = this.add.text(width / 2, height - 70, 'Назад', {
-      font: '18px Arial', color: '#fff', backgroundColor: '#444', padding: { x:20, y:10 }
-    }).setOrigin(0.5).setInteractive();
-    
-    backBtn.on('pointerdown', () => {
-      this.children.removeAll();
-      super.create();
-      this.buildUI();
+    const cardY = 220;
+    const cardH = 150;
+    const tourCard = this.add.graphics();
+    tourCard.fillStyle(0x0f1729, 0.95);
+    tourCard.fillRoundedRect(panelX, cardY, panelW, cardH, 18);
+    tourCard.lineStyle(1.5, 0x60a5fa, 0.75);
+    tourCard.strokeRoundedRect(panelX, cardY, panelW, cardH, 18);
+    tourCard.fillStyle(0x7c3aed, 0.3);
+    tourCard.fillRoundedRect(panelX + 12, cardY + 12, 6, cardH - 24, 3);
+
+    this.add.text(panelX + 28, cardY + 20, 'ТУР ПО РОССИИ', {
+      font: 'bold 26px Arial', color: '#eaf2ff',
     });
+    this.add.text(panelX + 28, cardY + 60, 'Быстрый челлендж: решай простые примеры\nи поднимай деньги с ответов.', {
+      font: '13px Arial', color: '#90a3c9',
+      wordWrap: { width: panelW - 180 },
+    });
+
+    const btnW = 180;
+    const btnH = 48;
+    const btnX = width - panelX - btnW - 16;
+    const btnY = cardY + cardH - btnH - 16;
+    const btnBg = this.add.graphics();
+
+    const drawBtn = (hover = false) => {
+      btnBg.clear();
+      btnBg.fillStyle(hover ? 0xfde68a : 0xfacc15, 0.98);
+      btnBg.fillRoundedRect(btnX, btnY, btnW, btnH, 12);
+    };
+    drawBtn(false);
+
+    const btnHit = this.add.rectangle(btnX + btnW / 2, btnY + btnH / 2, btnW, btnH, 0x000000, 0)
+      .setInteractive({ useHandCursor: true });
+    this.add.text(btnX + btnW / 2, btnY + btnH / 2, 'НАЧАТЬ ТУР', {
+      font: 'bold 15px Arial', color: '#151515',
+    }).setOrigin(0.5);
+
+    btnHit.on('pointerover', () => drawBtn(true));
+    btnHit.on('pointerout', () => drawBtn(false));
+    btnHit.on('pointerdown', () => this.launchTourRussiaQuiz());
+
+    if (!this.lastResult) return;
+
+    const summaryY = cardY + cardH + 26;
+    const summaryH = 132;
+    const summaryBg = this.add.graphics();
+    summaryBg.fillStyle(0x111b30, 0.88);
+    summaryBg.fillRoundedRect(panelX, summaryY, panelW, summaryH, 14);
+    summaryBg.lineStyle(1, 0x2f4d7d, 0.7);
+    summaryBg.strokeRoundedRect(panelX, summaryY, panelW, summaryH, 14);
+
+    this.add.text(panelX + 14, summaryY + 12, 'ПОСЛЕДНИЙ ТУР', {
+      font: 'bold 12px Arial', color: '#8ea4c8',
+    });
+    this.add.text(panelX + 14, summaryY + 38,
+      `Вопросы: ${this.lastResult.totalQuestions}   ·   Верных: ${this.lastResult.correctAnswers}`, {
+        font: '14px Arial', color: '#d8e7ff',
+      }
+    );
+    this.add.text(panelX + 14, summaryY + 66, `Заработано: +$${this.lastResult.earnedMoney}`, {
+      font: 'bold 20px Arial', color: '#5eead4',
+    });
+    this.add.text(panelX + 14, summaryY + 96, `Итог: ${this.lastResult.verdict.toUpperCase()}`, {
+      font: 'bold 13px Arial', color: '#facc15',
+    });
+
+    const footer = this.add.text(width / 2, height - 126, 'MVP-режим. Позже добавим вариативные решения и события тура.', {
+      font: '11px Arial', color: '#5f7198',
+    }).setOrigin(0.5);
+    footer.setAlpha(0.9);
   }
 
-  private showToast(msg: string) {
-    const txt = this.add.text(this.cameras.main.width / 2, this.cameras.main.height - 120, msg, {
-      font: '14px Arial', color: '#ffaaaa', backgroundColor: '#440000', padding: { x: 10, y: 5 }
-    }).setOrigin(0.5);
-    this.time.delayedCall(2000, () => txt.destroy());
+  private launchTourRussiaQuiz() {
+    const gsm = GameStateManager.getInstance();
+    const state = gsm.getState();
+    const startReward = Math.max(60, Math.round(state.stage * 40 + state.popularity * 5));
+
+    this.scene.pause();
+    this.scene.launch('TourRussiaQuizGame', {
+      config: {
+        minOperand: 1,
+        maxOperand: 10,
+        minQuestions: 10,
+        maxQuestions: 15,
+        startReward,
+      },
+      onComplete: (result: TourQuizResult) => {
+        this.scene.resume();
+
+        if (result.earnedMoney > 0) {
+          gsm.applyActionEffects(0, { money: result.earnedMoney }, { consumePhase: false });
+        }
+        gsm.incrementTours();
+
+        this.lastResult = result;
+        this.children.removeAll();
+        super.create();
+        this.buildUI();
+      },
+    });
   }
 }

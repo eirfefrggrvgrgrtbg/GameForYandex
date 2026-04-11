@@ -96,6 +96,7 @@ export class GameStateManager {
       premiumNotifications: [],
       ownedEquipment: [],
       selectedFeatId: null,
+      pendingTrackQualityBonus: 0,
       dayEndPending: false,
       dayEndReason: null,
       livingCostDebt: 0,
@@ -124,6 +125,17 @@ export class GameStateManager {
     };
   }
 
+  /**
+   * Returns exp cost to level from `level` to `level+1`.
+   * Every 10 levels the cost multiplier increases by 0.7, creating
+   * clear difficulty tiers: 1-10 → normal, 11-20 → +70%, 21-30 → +140%, ...
+   */
+  public static getSkillLevelCost(level: number): number {
+    const tier = Math.floor((level - 1) / 10); // 0,1,2,3…
+    const tierMult = 1 + tier * 0.7;
+    return Math.round(level * 80 * tierMult);
+  }
+
   public addSkillExp(skillKey: keyof PlayerState['skills'], amount: number, context: ActionEffectContext = 'general') {
     if (!this.state) return;
 
@@ -136,13 +148,12 @@ export class GameStateManager {
     const skill = this.state.skills[skillKey];
     skill.exp += adjustedAmount;
 
-    // Improved level up logic: level * 80 exp (was level * 100)
-    // This makes progression more balanced across levels
-    let needed = skill.level * 80;
+    // Tier-based level up: cost per level grows every 10 levels
+    let needed = GameStateManager.getSkillLevelCost(skill.level);
     while (skill.exp >= needed) {
       skill.exp -= needed;
       skill.level += 1;
-      needed = skill.level * 80;
+      needed = GameStateManager.getSkillLevelCost(skill.level);
     }
     this.save();
   }
@@ -160,6 +171,21 @@ export class GameStateManager {
     // Training level-ups use direct promotion, so reset carry-over XP.
     skill.exp = 0;
     this.save();
+  }
+
+  /** Adds a quality bonus from a minigame (0–25). Accumulates until next release. */
+  public addTrackQualityBonus(bonus: number) {
+    if (!this.state) return;
+    this.state.pendingTrackQualityBonus = Math.min(30,
+      (this.state.pendingTrackQualityBonus ?? 0) + Math.max(0, bonus));
+  }
+
+  /** Consumes and returns the pending quality bonus, resetting it to 0. */
+  public consumeTrackQualityBonus(): number {
+    if (!this.state) return 0;
+    const b = this.state.pendingTrackQualityBonus ?? 0;
+    this.state.pendingTrackQualityBonus = 0;
+    return b;
   }
 
   public init() {

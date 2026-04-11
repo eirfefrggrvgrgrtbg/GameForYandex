@@ -198,7 +198,7 @@ export const EventsConfig: GameEvent[] = [
     id: 'school_talent_show',
     category: 'school',
     title: 'Школьный концерт',
-    description: 'Объявлен школьный талант-шоу. Тебя приглашают выступить. Это шанс показать себя!',
+    description: 'Объявлен школьный талант-шоу. Тебя приглашают выступить перед классом. Это шанс заявить о себе!',
     probabilityWeight: 20,
     cooldownDays: 60,
     condition: (s: any) => s.stage === 1 && s.skills.performance.level >= 2,
@@ -207,10 +207,10 @@ export const EventsConfig: GameEvent[] = [
         text: 'Выступить! (-40 Энергии)',
         effect: (_s: any, _mgr: any) => {
           _mgr.applyActionEffects(40, { mood: 30, popularity: 5, stress: -15 });
-          const fans = 80 + Math.floor(Math.random() * 50);
+          const fans = 20 + Math.floor(Math.random() * 30);
           _mgr.addFans(fans);
           _mgr.addSkillExp('performance', 40);
-          return { message: `Выступление прошло отлично! Зал встал! (+${fans} Фанатов)` };
+          return { message: `Школьный актовый зал ревел от восторга! Одноклассники записали на телефон. (+${fans} новых фанатов из школы)` };
         }
       },
       {
@@ -257,15 +257,15 @@ export const EventsConfig: GameEvent[] = [
     title: 'Друг-фанат',
     description: 'Твой школьный друг делится твоим треком с кучей людей в своем чате. Настоящий бро!',
     probabilityWeight: 70,
-    condition: (s: any) => s.stage === 1 && s.fans > 100,
+    condition: (s: any) => s.stage === 1 && s.fans > 30,
     choices: [
       {
         text: 'Спасибо, бро!',
         effect: (_s: any, _mgr: any) => {
-          const fans = 40 + Math.floor(Math.random() * 40);
+          const fans = 15 + Math.floor(Math.random() * 25);
           _mgr.addFans(fans);
           _mgr.applyActionEffects(0, { mood: 20, stress: -10 });
-          return { message: `Дружеская поддержка дорогого стоит! (+${fans} Фанатов)` };
+          return { message: `Дружеская поддержка дорогого стоит! (+${fans} Фанатов через школьный телеграм)` };
         }
       }
     ]
@@ -885,7 +885,7 @@ export const EventsConfig: GameEvent[] = [
     description: 'Твой трек внезапно взорвался в стриминге! Алгоритмы подхватили его!',
     probabilityWeight: 15,
     cooldownDays: 80,
-    condition: (s: any) => s.fans > 1000 && StageProgression.getStageLevel(s.fans) >= 3,
+    condition: (s: any) => s.fans > 1500 && s.stage >= 3,
     choices: [
       {
         text: 'Вау!',
@@ -1067,7 +1067,7 @@ export const EventsConfig: GameEvent[] = [
     description: 'Какой-то местный ноунейм рэпер назвал твои треки "пластиком" в комментариях. Подписчики ждут реакции.',
     probabilityWeight: 50,
     cooldownDays: 25,
-    condition: (s: any) => s.fans > 500,
+    condition: (s: any) => s.fans > 500 && s.stage >= 2,
     choices: [
       {
         text: 'Ответить жестким панчем',
@@ -1166,7 +1166,7 @@ export const EventsConfig: GameEvent[] = [
     description: 'Группа хейтеров координированно атакует твои страницы негативом и фейковыми аккаунтами.',
     probabilityWeight: 30,
     cooldownDays: 40,
-    condition: (s: any) => s.fans > 700,
+    condition: (s: any) => s.fans > 700 && s.stage >= 2,
     choices: [
       {
         text: 'Игнорировать',
@@ -1537,7 +1537,7 @@ export const EventsConfig: GameEvent[] = [
     description: 'Ты подружился с другим артистом на вечеринке. У вас схожие взгляды и вайб!',
     probabilityWeight: 40,
     cooldownDays: 30,
-    condition: (s: any) => s.fans > 400,
+    condition: (s: any) => s.fans > 400 && s.stage >= 2,
     choices: [
       {
         text: 'Круто!',
@@ -1555,7 +1555,7 @@ export const EventsConfig: GameEvent[] = [
     description: 'Фанат случайно узнал тебя на улице и попросил сфоткаться. Он светится от счастья!',
     probabilityWeight: 60,
     cooldownDays: 15,
-    condition: (s: any) => s.fans > 300,
+    condition: (s: any) => s.fans > 300 && s.stage >= 2,
     choices: [
       {
         text: 'Сфоткаться!',
@@ -1898,6 +1898,327 @@ export const EventsConfig: GameEvent[] = [
           _mgr.addSkillExp('beatmaking', 10);
           _mgr.addSkillExp('text', 10);
           return { message: 'Друзья обиделись, но ты хорошо поработал.' };
+        }
+      }
+    ]
+  },
+
+  // ==================== УНИКАЛЬНЫЕ СОБЫТИЯ ДЛЯ КАЖДОГО ЭТАПА ====================
+
+  // === ЭТАП 1: Школа и андерграунд ===
+  {
+    id: 'stage1_parents_ultimatum',
+    category: 'school',
+    title: 'Ультиматум родителей',
+    description: 'Мама поставила ультиматум: либо ты сдаёшь экзамены на 4-5, либо она запрещает тебе пользоваться компьютером для музыки.',
+    probabilityWeight: 40,
+    cooldownDays: 999,
+    condition: (s: any) => s.stage === 1 && s.examsPassed === 0 && s.studyReadiness < 50 && s.day > 20,
+    choices: [
+      {
+        text: 'Договориться: буду учиться',
+        effect: (_s: any, _mgr: any) => {
+          _mgr.applyActionEffects(0, { studyReadiness: 20, stress: -15, mood: 10 });
+          return { message: 'Ты пообещал учиться. Мама довольна. Нужно соответствовать. (+Учёба, -Стресс)' };
+        }
+      },
+      {
+        text: 'Отстоять себя',
+        effect: (_s: any, _mgr: any) => {
+          if (Math.random() > 0.5) {
+            _mgr.applyActionEffects(0, { mood: 15, stress: 20 });
+            return { message: 'Ты объяснил свою позицию. Родители смягчились, но напряжение осталось.' };
+          } else {
+            _mgr.applyActionEffects(0, { mood: -20, stress: 30, money: -30 });
+            return { message: 'Конфликт вышел жёстким. Мама неделю не разговаривала. (-Деньги на еду)' };
+          }
+        }
+      }
+    ]
+  },
+  {
+    id: 'stage1_first_beat_sale',
+    category: 'music',
+    title: 'Первая продажа бита',
+    description: 'Незнакомец в интернете готов купить твой бит за skromnyye деньги. Всего $20, но это первые деньги с музыки!',
+    probabilityWeight: 50,
+    cooldownDays: 40,
+    condition: (s: any) => s.stage === 1 && s.skills.beatmaking.level >= 2,
+    choices: [
+      {
+        text: 'Продать за $20',
+        effect: (_s: any, _mgr: any) => {
+          _mgr.applyActionEffects(0, { money: 20, mood: 30 });
+          return { message: 'Первые деньги с музыки! Это доказывает, что ты можешь зарабатывать на этом! (+$20)' };
+        }
+      },
+      {
+        text: 'Торговаться за $40',
+        effect: (_s: any, _mgr: any) => {
+          if (Math.random() > 0.4) {
+            _mgr.applyActionEffects(0, { money: 40, mood: 35 });
+            return { message: 'Согласился на $40! Первая продажа по хорошей цене! (+$40)' };
+          } else {
+            _mgr.applyActionEffects(0, { mood: -5 });
+            return { message: 'Покупатель ушёл. Не согласился на $40. Может, прогнул...' };
+          }
+        }
+      }
+    ]
+  },
+  {
+    id: 'stage1_underground_cypher',
+    category: 'school',
+    title: 'Дворовый сайфер',
+    description: 'Ребята собрались во дворе на сайфер. Пара местных MC, бит из телефона. Тебя зовут прочитать.',
+    probabilityWeight: 35,
+    cooldownDays: 30,
+    condition: (s: any) => s.stage === 1 && s.skills.flow.level >= 1,
+    choices: [
+      {
+        text: 'Зачитать!',
+        effect: (_s: any, _mgr: any) => {
+          _mgr.applyActionEffects(20, { mood: 20 });
+          _mgr.addSkillExp('flow', 30);
+          _mgr.addSkillExp('performance', 20);
+          const fans = 5 + Math.floor(Math.random() * 15);
+          _mgr.addFans(fans);
+          return { message: `Дворовые зауважали! Несколько человек попросили ссылку на треки. (+${fans} Фанатов)` };
+        }
+      },
+      {
+        text: 'Понаблюдать',
+        effect: (_s: any, _mgr: any) => {
+          _mgr.addSkillExp('flow', 10);
+          return { message: 'Ты наблюдал и учился. Лучше понял, как надо читать.' };
+        }
+      }
+    ]
+  },
+
+  // === ЭТАП 2: Первая квартира, локальная сцена ===
+  {
+    id: 'stage2_rent_crisis',
+    category: 'daily',
+    title: 'Хозяин торопит с арендой',
+    description: 'Хозяин квартиры звонит в третий раз за неделю. Аренда просрочена, он угрожает выселением.',
+    probabilityWeight: 60,
+    cooldownDays: 20,
+    condition: (s: any) => s.stage === 2 && s.money < 150 && s.livingCostDebt > 0,
+    choices: [
+      {
+        text: 'Отдать всё ($100)',
+        condition: (s: any) => s.money >= 100,
+        effect: (_s: any, _mgr: any) => {
+          _mgr.applyActionEffects(0, { money: -100, stress: 20, mood: -10 });
+          return { message: 'Заплатил. Едва сводишь концы с концами. (-$100, +Стресс)' };
+        }
+      },
+      {
+        text: 'Попросить отсрочку',
+        effect: (_s: any, _mgr: any) => {
+          if (Math.random() > 0.5) {
+            _mgr.applyActionEffects(0, { stress: 15 });
+            return { message: 'Хозяин дал ещё неделю. Нужно срочно заработать.' };
+          } else {
+            _mgr.applyActionEffects(0, { stress: 40, mood: -25 });
+            return { message: 'Хозяин в ярости. Грозится прийти с полицией. Паника!' };
+          }
+        }
+      }
+    ]
+  },
+  {
+    id: 'stage2_local_club_invite',
+    category: 'music',
+    title: 'Приглашение в клуб',
+    description: 'Владелец местного клуба слышал о тебе и предлагает выступить на разогреве. Небольшой зал, 50-100 человек.',
+    probabilityWeight: 30,
+    cooldownDays: 45,
+    condition: (s: any) => s.stage === 2 && s.fans >= 200 && s.fans < 2000,
+    choices: [
+      {
+        text: 'Выступить! (-50 Энергии)',
+        effect: (_s: any, _mgr: any) => {
+          _mgr.applyActionEffects(50, { money: 80, mood: 30, popularity: 4 });
+          const fans = 40 + Math.floor(Math.random() * 60);
+          _mgr.addFans(fans);
+          _mgr.addSkillExp('performance', 50);
+          return { message: `Небольшой зал, но огненное выступление! Все попросили имя. (+${fans} Фанатов, +$80)` };
+        }
+      },
+      {
+        text: 'Отказаться',
+        effect: (_s: any, _mgr: any) => {
+          _mgr.applyActionEffects(0, { mood: -10 });
+          return { message: 'Ты упустил шанс. Клуб позвал другого исполнителя.' };
+        }
+      }
+    ]
+  },
+
+  // === ЭТАП 3: Городская звезда ===
+  {
+    id: 'stage3_tv_show_invite',
+    category: 'media',
+    title: 'Приглашение на ТВ-шоу',
+    description: 'Продюсер регионального ТВ хочет снять о тебе сюжет в рубрике "Молодые таланты". Это выход на массовую аудиторию!',
+    probabilityWeight: 20,
+    cooldownDays: 60,
+    condition: (s: any) => s.stage === 3 && s.fans >= 2000,
+    choices: [
+      {
+        text: 'Согласиться',
+        effect: (_s: any, _mgr: any) => {
+          _mgr.applyActionEffects(30, { mood: 30, popularity: 8 });
+          const fans = 500 + Math.floor(Math.random() * 700);
+          _mgr.addFans(fans);
+          return { message: `Сюжет вышел на региональном ТВ! Тебя увидели тысячи людей. (+${fans} Фанатов)` };
+        }
+      },
+      {
+        text: 'Привести стилиста ($80)',
+        condition: (s: any) => s.money >= 80,
+        effect: (_s: any, _mgr: any) => {
+          _mgr.applyActionEffects(30, { money: -80, mood: 35, popularity: 12 });
+          const fans = 900 + Math.floor(Math.random() * 600);
+          _mgr.addFans(fans);
+          return { message: `Образ был идеальным! Тебя запомнили. (+${fans} Фанатов, +Популярность)` };
+        }
+      }
+    ]
+  },
+  {
+    id: 'stage3_producer_deal',
+    category: 'music',
+    title: 'Предложение от продюсера',
+    description: 'Известный в городе продюсер предлагает взять тебя под крыло. Он обещает доступ к топовой студии и контактам.',
+    probabilityWeight: 15,
+    cooldownDays: 80,
+    condition: (s: any) => s.stage === 3 && s.fans >= 3000,
+    choices: [
+      {
+        text: 'Подписать соглашение (30% от дохода)',
+        effect: (_s: any, _mgr: any) => {
+          _mgr.applyActionEffects(0, { mood: 30, popularity: 10 });
+          _mgr.addFans(1000);
+          _mgr.addSkillExp('promotion', 60);
+          return { message: 'Продюсер открыл двери. Карьера резко пошла вверх! (+1000 Фанатов)' };
+        }
+      },
+      {
+        text: 'Остаться независимым',
+        effect: (_s: any, _mgr: any) => {
+          _mgr.applyActionEffects(0, { mood: 15, stress: 10 });
+          _mgr.addSkillExp('promotion', 20);
+          return { message: 'Ты отказался. Независимость ценна, но путь будет тяжелее.' };
+        }
+      }
+    ]
+  },
+
+  // === ЭТАП 4: Почти легенда ===
+  {
+    id: 'stage4_bad_contract_problem',
+    category: 'rare_neg',
+    title: 'Претензия от лейбла',
+    description: 'Лейбл заявляет, что ты нарушил условия контракта. Юристы требуют $1500 или права на 5 твоих треков.',
+    probabilityWeight: 15,
+    cooldownDays: 999,
+    condition: (s: any) => s.stage === 4 && s.fans >= 10000,
+    choices: [
+      {
+        text: 'Заплатить ($1500)',
+        condition: (s: any) => s.money >= 1500,
+        effect: (_s: any, _mgr: any) => {
+          _mgr.applyActionEffects(0, { money: -1500, stress: 30, mood: -20 });
+          return { message: 'Дорогой урок. Надо внимательнее читать контракты. (-$1500)' };
+        }
+      },
+      {
+        text: 'Нанять адвоката ($400)',
+        condition: (s: any) => s.money >= 400,
+        effect: (_s: any, _mgr: any) => {
+          if (Math.random() > 0.45) {
+            _mgr.applyActionEffects(0, { money: -400, mood: 15, stress: 20 });
+            return { message: 'Адвокат выиграл! Ты освободился от претензий. (-$400)' };
+          } else {
+            _mgr.applyActionEffects(0, { money: -400, mood: -30, popularity: -5, stress: 40 });
+            return { message: 'Суд проигран. Репутация подмочена, деньги потрачены. (-$400, -Популярность)' };
+          }
+        }
+      }
+    ]
+  },
+  {
+    id: 'stage4_national_feature_request',
+    category: 'music',
+    title: 'Запрос от топ-артиста',
+    description: 'Известный на федеральном уровне артист видел твои концерты и предлагает совместный трек для своего альбома.',
+    probabilityWeight: 10,
+    cooldownDays: 100,
+    condition: (s: any) => s.stage === 4 && s.fans >= 15000,
+    choices: [
+      {
+        text: 'Записать фит (-70 Энергии)',
+        effect: (_s: any, _mgr: any) => {
+          _mgr.applyActionEffects(70, { mood: 50, popularity: 15, money: 500 });
+          const fans = 3000 + Math.floor(Math.random() * 5000);
+          _mgr.addFans(fans);
+          return { message: `Трек попал в чарты! Аудитория топ-артиста стала твоей. (+${fans} Фанатов, +$500)` };
+        }
+      },
+      {
+        text: 'Отказаться (условия не устраивают)',
+        effect: (_s: any, _mgr: any) => {
+          _mgr.applyActionEffects(0, { mood: -10, stress: 10 });
+          return { message: 'Ты отказался. Индустрия удивлена. Может, пожалеешь...' };
+        }
+      }
+    ]
+  },
+
+  // === ЭТАП 5: Легенда ===
+  {
+    id: 'stage5_hall_of_fame',
+    category: 'rare_pos',
+    title: 'Зал Славы',
+    description: 'Тебя вносят в Зал Музыкальной Slavы страны. Это историческое признание. Вся индустрия celebrирует!',
+    probabilityWeight: 5,
+    cooldownDays: 999,
+    condition: (s: any) => s.stage === 5 && s.fans >= 70000,
+    choices: [
+      {
+        text: 'Принять награду',
+        effect: (_s: any, _mgr: any) => {
+          _mgr.applyActionEffects(0, { mood: 80, popularity: 25, money: 3000 });
+          _mgr.addFans(15000);
+          return { message: 'ЛЕГЕНДА. Твоё имя теперь в истории музыки навсегда. (+15000 Фанатов, +$3000)' };
+        }
+      }
+    ]
+  },
+  {
+    id: 'stage5_mentoring_artist',
+    category: 'social',
+    title: 'Наставничество',
+    description: 'Молодой артист просит тебя стать его ментором. Ты видишь в нём себя 10 лет назад.',
+    probabilityWeight: 25,
+    cooldownDays: 60,
+    condition: (s: any) => s.stage === 5,
+    choices: [
+      {
+        text: 'Взять под крыло',
+        effect: (_s: any, _mgr: any) => {
+          _mgr.applyActionEffects(30, { mood: 40, popularity: 5, burnout: -15 });
+          return { message: 'Наставничество даёт смысл. Ты передаёшь знания и чувствуешь себя нужным.' };
+        }
+      },
+      {
+        text: 'Отказаться — нет времени',
+        effect: (_s: any, _mgr: any) => {
+          _mgr.applyActionEffects(0, { stress: -5 });
+          return { message: 'Ты слишком занят. Может, позже.' };
         }
       }
     ]

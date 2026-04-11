@@ -336,6 +336,8 @@ export default class DebugPanel extends Phaser.Scene {
     this.addNumberControl('Флоу', state.skills.flow.level, (v) => this.patchState((s) => { s.skills.flow.level = Math.max(1, v); }), 1);
     this.addNumberControl('Битмейкинг', state.skills.beatmaking.level, (v) => this.patchState((s) => { s.skills.beatmaking.level = Math.max(1, v); }), 1);
     this.addNumberControl('Сведение', state.skills.mixing.level, (v) => this.patchState((s) => { s.skills.mixing.level = Math.max(1, v); }), 1);
+    this.addNumberControl('Визуал', state.skills.visual.level, (v) => this.patchState((s) => { s.skills.visual.level = Math.max(1, v); }), 1);
+    this.addNumberControl('Харизма', state.skills.performance.level, (v) => this.patchState((s) => { s.skills.performance.level = Math.max(1, v); }), 1);
     this.addNumberControl('Промо', state.skills.promotion.level, (v) => this.patchState((s) => { s.skills.promotion.level = Math.max(1, v); }), 1);
 
     this.addSection('Быстрые действия');
@@ -685,6 +687,21 @@ export default class DebugPanel extends Phaser.Scene {
 
     this.addSection('Управление экономикой');
     this.addNumberControl('Деньги', state.money, (v) => this.patchState((s) => { s.money = Math.max(0, v); }), 50);
+    this.addAction('Добавить деньги (ввести сумму)', () => {
+      const raw = window.prompt('Введите сумму для добавления к деньгам (можно отрицательное число):', '100000');
+      if (raw === null) return;
+
+      const normalized = raw.replace(/\s+/g, '').replace(',', '.');
+      const amount = Number(normalized);
+      if (!Number.isFinite(amount)) {
+        window.alert('Некорректное число. Пример: 250000');
+        return;
+      }
+
+      this.patchState((s) => {
+        s.money = Math.max(0, s.money + Math.round(amount));
+      });
+    });
     this.addNumberControl('Долг', state.livingCostDebt, (v) => this.patchState((s) => { s.livingCostDebt = Math.max(0, v); }), 100);
 
     const rentMult = state.devOverrides?.rentMultiplier ?? 1;

@@ -110,68 +110,77 @@ export default class TrackReviewPanel extends Phaser.Scene {
     });
 
     const scoreY = startY + rowH * rows.length + Math.round(panelH * 0.05);
-    this.add.text(width / 2, scoreY, `ИТОГОВАЯ ОЦЕНКА КРИТИКОВ: ${result.criticScore}/50`, {
-      font: 'bold 22px Arial', color: '#ffcc88'
-    }).setOrigin(0.5);
 
-    const verdict = result.verdict ?? this.getFallbackVerdict(result.criticScore);
-    this.add.text(width / 2, scoreY + 28, `Вердикт: ${result.grade} • ${verdict}`, {
-      font: 'bold 14px Arial', color: '#a0ffcf'
-    }).setOrigin(0.5);
+    const adAreaH = track.adBoosted ? 26 : 42;
+    const contentBottom = panelBottom - adAreaH - 18;
+    const availableH = Math.max(118, contentBottom - scoreY);
 
-    this.add.text(width / 2, scoreY + 48, `Отклик аудитории: ${statusLabels[result.status]}`, {
-      font: '13px Arial', color: '#9fd6ff'
-    }).setOrigin(0.5);
-
-    // Show accrued metrics so far (not final)
-    const isComplete = track.postReleaseComplete;
-    const metricsLabel = isComplete ? 'Итого' : 'Текущие';
-    this.add.text(width / 2, scoreY + 72, `${metricsLabel}: 👁 ${this.fmtViews(track.accruedViews)}   👥 +${track.accruedFanGain}   ⭐ +${track.accruedPopGain}`, {
-      font: '13px Arial', color: '#cbe0ff', align: 'center'
-    }).setOrigin(0.5);
-
-    // Stage-aware critic reaction text
-    this.add.text(width / 2, scoreY + 98, `"${criticReaction}"`, {
-      font: 'italic 12px Arial', color: '#e7b7ff', align: 'center', wordWrap: { width: cw - 44 }
-    }).setOrigin(0.5);
-
-    this.add.text(width / 2, scoreY + 124, `Сводка: ${result.summary}`, {
-      font: '11px Arial', color: '#9ea5cc', align: 'center', wordWrap: { width: cw - 44 }
-    }).setOrigin(0.5);
-
-    const insights = (result.insights && result.insights.length > 0)
-      ? result.insights.slice(0, 3)
-      : this.getFallbackInsights(result.criticScore);
-    this.add.text(width / 2, scoreY + 154, `Почему такой результат:\n• ${insights.join('\n• ')}`, {
-      font: '11px Arial', color: '#c9d0f1', align: 'left', wordWrap: { width: cw - 60 }
+    const scoreText = this.add.text(width / 2, scoreY, `ИТОГОВАЯ ОЦЕНКА КРИТИКОВ: ${result.criticScore}/50`, {
+      font: `bold ${Math.min(20, Math.max(14, Math.round(availableH * 0.12)))}px Arial`, color: '#ffcc88'
     }).setOrigin(0.5, 0);
 
-    const adY = Math.min(panelBottom - 22, scoreY + 230);
+    const verdict = result.verdict ?? this.getFallbackVerdict(result.criticScore);
+    let yCursor = scoreText.y + scoreText.height + 8;
+
+    const verdictText = this.add.text(width / 2, yCursor, `Вердикт: ${result.grade} • ${verdict}`, {
+      font: 'bold 12px Arial', color: '#a0ffcf'
+    }).setOrigin(0.5, 0);
+    yCursor += verdictText.height + 4;
+
+    const responseText = this.add.text(width / 2, yCursor, `Отклик: ${statusLabels[result.status]}`, {
+      font: '12px Arial', color: '#9fd6ff'
+    }).setOrigin(0.5, 0);
+    yCursor += responseText.height + 4;
+
+    const isComplete = track.postReleaseComplete;
+    const metricsLabel = isComplete ? 'Итого' : 'Текущие';
+    const metricsText = this.add.text(width / 2, yCursor, `${metricsLabel}: 👁 ${this.fmtViews(track.accruedViews)}   👥 +${track.accruedFanGain}   ⭐ +${track.accruedPopGain}`, {
+      font: '12px Arial', color: '#cbe0ff', align: 'center'
+    }).setOrigin(0.5, 0);
+    yCursor += metricsText.height + 6;
+
+    const reactionText = this.add.text(width / 2, yCursor, `"${criticReaction}"`, {
+      font: 'italic 11px Arial', color: '#e7b7ff', align: 'center', wordWrap: { width: cw - 44 }
+    }).setOrigin(0.5, 0);
+    yCursor += reactionText.height + 8;
+
+    const insights = (result.insights && result.insights.length > 0)
+      ? result.insights.slice(0, 2)
+      : this.getFallbackInsights(result.criticScore);
+    this.add.text(width / 2 - cw / 2 + 34, yCursor, 'Почему такой результат:', {
+      font: 'bold 10px Arial', color: '#d8def8'
+    }).setOrigin(0, 0);
+    this.add.text(width / 2 - cw / 2 + 34, yCursor + 14, `• ${insights.join('\n• ')}`, {
+      font: '10px Arial', color: '#c9d0f1', align: 'left', wordWrap: { width: cw - 68 }
+    }).setOrigin(0, 0);
+
+    const adY = panelBottom - 30;
     if (!track.adBoosted) {
-      const adBtn = this.add.text(width / 2, adY, 'Продвинуть трек (реклама) [СМОТРЕТЬ РЕКЛАМУ]', {
-        font: 'bold 13px Arial',
+      const adBtn = this.add.text(width / 2, adY, '📢 Рекламный буст ×1.5 [СМОТРЕТЬ РЕКЛАМУ]', {
+        font: 'bold 12px Arial',
         color: '#0b0b0b',
         backgroundColor: '#ffd166',
-        padding: { x: 12, y: 8 },
+        padding: { x: 10, y: 6 },
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
       adBtn.on('pointerdown', () => {
+        adBtn.disableInteractive(); // prevent double-tap
         const adResult = TrackManager.getInstance().applyReleaseAdBoost(this.trackId);
         UIFactory.createFeedbackToast(
           this,
           width / 2,
-          height - 96,
-          adResult.ok ? 'РЕКЛАМНЫЙ БУСТ ПРИМЕНЁН' : 'РЕКЛАМНЫЙ БУСТ',
+          height - 78,
+          adResult.ok ? 'РЕКЛАМНЫЙ БУСТ ×1.5' : 'РЕКЛАМНЫЙ БУСТ',
           adResult.message,
           !adResult.ok,
         );
 
         if (adResult.ok) {
-          this.time.delayedCall(550, () => this.scene.restart({ trackId: this.trackId }));
+          this.time.delayedCall(600, () => this.scene.restart({ trackId: this.trackId }));
         }
       });
     } else {
-      this.add.text(width / 2, adY, 'Рекламный буст уже активен (+20%)', {
+      this.add.text(width / 2, adY, '✅ Рекламный буст применён (×1.5)', {
         font: '12px Arial', color: '#9fe2b4'
       }).setOrigin(0.5);
     }

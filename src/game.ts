@@ -46,6 +46,7 @@ import TimingGame from './minigames/TimingGame';
 import HoldZoneGame from './minigames/HoldZoneGame';
 import SequenceGame from './minigames/SequenceGame';
 import ClipShootingGame from './minigames/ClipShootingGame';
+import TourRussiaQuizGame from './minigames/TourRussiaQuizGame';
 
 export const GameConfig: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -107,6 +108,7 @@ export const GameConfig: Phaser.Types.Core.GameConfig = {
     HoldZoneGame,
     SequenceGame,
     ClipShootingGame,
+    TourRussiaQuizGame,
     DebugPanel,
   ],
 };

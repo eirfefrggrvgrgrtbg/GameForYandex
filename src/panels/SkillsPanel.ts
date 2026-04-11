@@ -3,6 +3,19 @@ import { GameStateManager } from '../core/GameStateManager';
 import type { PlayerState } from '../core/PlayerState';
 import { UIFactory } from '../ui/UIFactory';
 
+// Tier label per 10-level bracket
+function getSkillTierLabel(level: number): { label: string; color: string } {
+  const tier = Math.floor((level - 1) / 10);
+  const tiers = [
+    { label: 'Новичок',    color: '#aaaaaa' },
+    { label: 'Опытный',    color: '#50e3c2' },
+    { label: 'Мастер',     color: '#ffd166' },
+    { label: 'Эксперт',    color: '#c77dff' },
+    { label: 'Легенда',    color: '#ff6b6b' },
+  ];
+  return tiers[Math.min(tier, tiers.length - 1)];
+}
+
 type SkillMeta = {
   title: string;
   actionLabel: string;
@@ -176,13 +189,21 @@ export default class SkillsPanel extends Phaser.Scene {
 
     const skill = state.skills[skillKey];
     const info = SKILL_INFO[skillKey];
-    const expNeeded = skill.level * 100;
+    const expNeeded = GameStateManager.getSkillLevelCost(skill.level);
     const pct = Phaser.Math.Clamp(skill.exp / expNeeded, 0, 1);
+    const tierInfo = getSkillTierLabel(skill.level);
+    const tier = Math.floor((skill.level - 1) / 10);
+
+    // Tier-dependent card border colour
+    const tierBorderColor = tier === 0 ? info.color
+      : tier === 1 ? 0x50e3c2
+      : tier === 2 ? 0xffd166
+      : tier === 3 ? 0xc77dff : 0xff6b6b;
 
     const panel = this.add.graphics();
     panel.fillStyle(0x15162b, 0.93);
     panel.fillRoundedRect(x, y, w, h, 14);
-    panel.lineStyle(1.5, info.color, 0.75);
+    panel.lineStyle(tier > 0 ? 2 : 1.5, tierBorderColor, 0.9);
     panel.strokeRoundedRect(x, y, w, h, 14);
     this.cardsContainer.add(panel);
 
@@ -195,11 +216,12 @@ export default class SkillsPanel extends Phaser.Scene {
     });
     this.cardsContainer.add(title);
 
-    const level = this.add.text(x + w - 14, y + 12, `Ур. ${skill.level}`, {
-      font: 'bold 13px Arial',
-      color: '#d7dcff',
+    // Tier badge next to level
+    const tierBadge = this.add.text(x + w - 14, y + 12, `Ур.${skill.level} [${tierInfo.label}]`, {
+      font: 'bold 11px Arial',
+      color: tierInfo.color,
     }).setOrigin(1, 0);
-    this.cardsContainer.add(level);
+    this.cardsContainer.add(tierBadge);
 
     const tipText = info.tip;
     const tipBtn = this.add.text(x + w - 14, y + 34, '?', {
@@ -219,12 +241,15 @@ export default class SkillsPanel extends Phaser.Scene {
     this.cardsContainer.add(tipBtn);
 
     const barBg = this.add.rectangle(x + 14, y + 64, w - 28, 10, 0x242844).setOrigin(0, 0.5);
-    const barFill = this.add.rectangle(x + 14, y + 64, Math.max(6, (w - 28) * pct), 10, info.color, 0.98).setOrigin(0, 0.5);
+    const barFill = this.add.rectangle(x + 14, y + 64, Math.max(6, (w - 28) * pct), 10, tierBorderColor, 0.98).setOrigin(0, 0.5);
     this.cardsContainer.add([barBg, barFill]);
 
-    const xp = this.add.text(x + 14, y + 74, `${skill.exp} / ${expNeeded} XP`, {
-      font: '11px Arial',
+    const nextTierLevel = (tier + 1) * 10 + 1;
+    const xpHint = tier > 0 ? `  (тир ${tier + 1}: сложнее x${(1 + tier * 0.7).toFixed(1)})` : '';
+    const xp = this.add.text(x + 14, y + 74, `${skill.exp}/${expNeeded} XP · до тира ${nextTierLevel}ур${xpHint}`, {
+      font: '10px Arial',
       color: '#96a0cf',
+      wordWrap: { width: w - 28 },
     });
     this.cardsContainer.add(xp);
 

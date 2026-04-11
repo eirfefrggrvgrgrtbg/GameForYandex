@@ -33,7 +33,7 @@ export default class RetirementChoiceModal extends Phaser.Scene {
       }).setOrigin(0.5);
 
       const requirements = [
-        `✗ Этап 5 (${state.stage}/5)`,
+        `${state.stage >= 5 ? '✓' : '✗'} Этап 5 (${state.stage}/5)`,
         `${state.money >= 2000000 ? '✓' : '✗'} $2,000,000+ ($${state.money.toLocaleString()})`,
         `${state.popularity >= 100 ? '✓' : '✗'} Популярность 100% (${state.popularity}%)`
       ];

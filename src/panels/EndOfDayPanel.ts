@@ -34,7 +34,7 @@ export default class EndOfDayPanel extends Phaser.Scene {
     const schoolFinished = state.examsPassed > 0;
     if (state.stage === 1) {
       if (schoolFinished) {
-        info += 'Школа: окончена. Цель: 800 фанатов для письма Musicloud.\n';
+        info += 'Школа: окончена. Цель: 200 фанатов для письма Musicloud.\n';
       } else {
         info += 'Готовность к учебе: -20\n';
       }

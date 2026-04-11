@@ -161,10 +161,11 @@ export class EndingResolver {
   private static checkThailandEnding(state: PlayerState): boolean {
     // Must be stage 5, rich, and burned out
     // Also needs special "retire" flag that would be set by a choice
-    const stage = StageProgression.getStageLevel(state.fans);
+    const stageByFans = StageProgression.getStageLevel(state.fans);
+    const hasStageFive = state.stage >= 5 || stageByFans >= 5;
     const hasRetireFlag = (state as any).retiredToThailand === true;
 
-    return stage >= 5 &&
+    return hasStageFive &&
            state.money >= 2000000 &&
            state.popularity >= 100 &&
            hasRetireFlag;

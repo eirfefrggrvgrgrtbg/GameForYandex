@@ -13,170 +13,325 @@ export default class EndingScene extends Phaser.Scene {
   }
 
   create() {
-    const width = this.cameras.main.width;
-    const height = this.cameras.main.height;
+    const W = this.cameras.main.width;
+    const H = this.cameras.main.height;
     const state = GameStateManager.getInstance().getState();
 
-    // Determine ending
     this.ending = EndingResolver.resolveEnding(state);
     this.stats = CareerScoreCalculator.calculateCareerStats(state);
     this.score = CareerScoreCalculator.calculateScore(state, this.stats);
 
-    // Background with ending color
-    this.add.rectangle(0, 0, width, height, parseInt(this.ending.color.replace('#', '0x')), 1).setOrigin(0);
-    
-    // Darker overlay for readability
-    this.add.rectangle(0, 0, width, height, 0x000000, 0.3).setOrigin(0);
+    // ── BACKGROUND ─────────────────────────────────────────────────────────
+    const bg = this.add.image(W / 2, H / 2, 'air_bg');
+    const scaleX = W / bg.width;
+    const scaleY = H / bg.height;
+    bg.setScale(Math.max(scaleX, scaleY));
 
-    // Ending category badge
-    const categoryColor = this.getCategoryColor(this.ending.category);
-    this.add.text(width / 2, 40, this.getCategoryLabel(this.ending.category), {
-      font: 'bold 18px Arial',
-      color: categoryColor,
-      backgroundColor: '#00000088',
-      padding: { x: 20, y: 8 }
-    }).setOrigin(0.5);
-
-    // Ending title
-    this.add.text(width / 2, 90, this.ending.titleRu, {
-      font: 'bold 30px Arial',
-      color: '#ffffff',
-      stroke: '#000000',
-      strokeThickness: 4
-    }).setOrigin(0.5);
-
-    // Summary
-    this.add.text(width / 2, 140, this.ending.summary, {
-      font: '16px Arial',
-      color: '#eeeeee',
-      align: 'center',
-      wordWrap: { width: width * 0.85 }
-    }).setOrigin(0.5);
-
-    // Narrative text area
-    const narrativeY = 200;
-    const narrativeContainer = this.add.container(0, 0);
-
-    this.ending.narrative.forEach((line, index) => {
-      const text = this.add.text(width / 2, narrativeY + index * 55, line, {
-        font: '15px Arial',
-        color: '#cccccc',
-        align: 'center',
-        wordWrap: { width: width * 0.85 },
-        lineSpacing: 5
-      }).setOrigin(0.5);
-      
-      // Fade in effect
-      text.setAlpha(0);
-      this.tweens.add({
-        targets: text,
-        alpha: 1,
-        duration: 800,
-        delay: index * 600,
-        ease: 'Power2'
-      });
-      
-      narrativeContainer.add(text);
+    // slow Ken Burns pan
+    this.tweens.add({
+      targets: bg,
+      scaleX: bg.scaleX * 1.08,
+      scaleY: bg.scaleY * 1.08,
+      duration: 18000,
+      ease: 'Linear',
     });
 
-    // Score display
-    const scoreY = narrativeY + this.ending.narrative.length * 55 + 30;
-    this.add.text(width / 2, scoreY, `ФИНАЛЬНЫЙ СЧЁТ: ${this.score.totalScore}`, {
-      font: 'bold 22px Arial',
-      color: '#ffcc00'
-    }).setOrigin(0.5).setAlpha(0).setDepth(10);
+    // ── OVERLAYS ────────────────────────────────────────────────────────────
+    // full dim
+    this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.52).setOrigin(0.5);
 
-    this.time.delayedCall(this.ending.narrative.length * 600 + 1000, () => {
-      const scoreText = this.children.getByName('scoreText') as Phaser.GameObjects.Text;
-      if (!scoreText) {
-        const finalScoreText = this.add.text(width / 2, scoreY, `ФИНАЛЬНЫЙ СЧЁТ: ${this.score.totalScore}`, {
-          font: 'bold 22px Arial',
-          color: '#ffcc00'
-        }).setOrigin(0.5).setAlpha(0);
+    // bottom gradient vignette (3 layers)
+    const gfx = this.add.graphics();
+    gfx.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0, 0, 0.98, 0.98);
+    gfx.fillRect(0, H * 0.45, W, H * 0.55);
+    // top vignette
+    const gfxT = this.add.graphics();
+    gfxT.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0.7, 0.7, 0, 0);
+    gfxT.fillRect(0, 0, W, H * 0.28);
 
-        this.tweens.add({
-          targets: finalScoreText,
-          alpha: 1,
-          duration: 500
-        });
-      }
+    // side vignettes
+    const gfxL = this.add.graphics();
+    gfxL.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0.55, 0, 0, 0.55);
+    gfxL.fillRect(0, 0, W * 0.18, H);
+    const gfxR = this.add.graphics();
+    gfxR.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0, 0.55, 0.55, 0);
+    gfxR.fillRect(W * 0.82, 0, W * 0.18, H);
+
+    // ── ACCENT LINE ─────────────────────────────────────────────────────────
+    const accentColor = this.getAccentHex(this.ending.category);
+    const lineGfx = this.add.graphics();
+    lineGfx.lineStyle(2, accentColor, 0);
+    lineGfx.beginPath();
+    lineGfx.moveTo(W * 0.1, H * 0.19);
+    lineGfx.lineTo(W * 0.9, H * 0.19);
+    lineGfx.strokePath();
+    this.tweens.add({
+      targets: lineGfx,
+      alpha: 0.7,
+      duration: 1200,
+      delay: 400,
+      ease: 'Power2',
     });
 
-    // Rank
-    this.add.text(width / 2, scoreY + 35, this.score.rank, {
-      font: 'bold 20px Arial',
-      color: '#ffffff'
+    // ── CATEGORY BADGE ──────────────────────────────────────────────────────
+    const badgeLabel = this.getCategoryLabel(this.ending.category);
+    const badgeColor = this.getAccentCss(this.ending.category);
+
+    const badge = this.add.text(W / 2, 44, badgeLabel, {
+      fontFamily: 'Arial',
+      fontSize: '11px',
+      fontStyle: 'bold',
+      color: badgeColor,
+      letterSpacing: 4,
+      padding: { x: 16, y: 6 },
     }).setOrigin(0.5).setAlpha(0);
 
-    this.time.delayedCall(this.ending.narrative.length * 600 + 1500, () => {
-      const rankTexts = this.children.list.filter(child => 
-        child instanceof Phaser.GameObjects.Text && 
-        (child as Phaser.GameObjects.Text).text === this.score.rank
-      );
-      
-      if (rankTexts.length > 0) {
+    // badge border box
+    const bw = badge.width + 32;
+    const bh = badge.height + 12;
+    const bx = W / 2 - bw / 2;
+    const by = 44 - bh / 2;
+    const badgeBorder = this.add.graphics();
+    badgeBorder.lineStyle(1, accentColor, 0.6);
+    badgeBorder.strokeRect(bx, by, bw, bh);
+    badgeBorder.setAlpha(0);
+
+    this.tweens.add({ targets: [badge, badgeBorder], alpha: 1, duration: 700, delay: 200 });
+
+    // ── TITLE ───────────────────────────────────────────────────────────────
+    const title = this.add.text(W / 2, H * 0.17, this.ending.titleRu, {
+      fontFamily: 'Georgia, serif',
+      fontSize: '34px',
+      fontStyle: 'bold',
+      color: '#ffffff',
+      stroke: '#000000',
+      strokeThickness: 3,
+      shadow: { offsetX: 0, offsetY: 0, color: badgeColor, blur: 18, fill: true },
+    }).setOrigin(0.5).setAlpha(0);
+
+    this.tweens.add({ targets: title, alpha: 1, y: H * 0.17 - 6, duration: 800, delay: 500, ease: 'Back.easeOut' });
+
+    // ── SUMMARY ─────────────────────────────────────────────────────────────
+    const summary = this.add.text(W / 2, H * 0.245, this.ending.summary, {
+      fontFamily: 'Arial',
+      fontSize: '13px',
+      color: '#b0b8cc',
+      align: 'center',
+      wordWrap: { width: W * 0.8 },
+      letterSpacing: 1,
+    }).setOrigin(0.5).setAlpha(0);
+
+    this.tweens.add({ targets: summary, alpha: 1, duration: 700, delay: 900, ease: 'Power2' });
+
+    // ── DIVIDER ─────────────────────────────────────────────────────────────
+    const divider = this.add.graphics();
+    divider.lineStyle(1, 0xffffff, 0.12);
+    divider.lineBetween(W * 0.15, H * 0.285, W * 0.85, H * 0.285);
+    divider.setAlpha(0);
+    this.tweens.add({ targets: divider, alpha: 1, duration: 600, delay: 1100 });
+
+    // ── NARRATIVE LINES ──────────────────────────────────────────────────────
+    const narrativeStartY = H * 0.31;
+    const lineSpacing = 52;
+    const totalDelay = this.ending.narrative.length * 550 + 1800;
+
+    this.ending.narrative.forEach((line, i) => {
+      // small left accent dash
+      const dash = this.add.graphics();
+      dash.fillStyle(accentColor, 0.7);
+      dash.fillRect(W * 0.08, narrativeStartY + i * lineSpacing + 6, 18, 2);
+      dash.setAlpha(0);
+      this.tweens.add({ targets: dash, alpha: 1, duration: 400, delay: 1300 + i * 550 });
+
+      const lineText = this.add.text(W * 0.13, narrativeStartY + i * lineSpacing, line, {
+        fontFamily: 'Arial',
+        fontSize: '14px',
+        color: i === this.ending.narrative.length - 1 ? '#e8e0d0' : '#c8d0dc',
+        fontStyle: i === this.ending.narrative.length - 1 ? 'italic' : 'normal',
+        wordWrap: { width: W * 0.78 },
+        lineSpacing: 4,
+      }).setOrigin(0, 0).setAlpha(0);
+
+      this.tweens.add({
+        targets: lineText,
+        alpha: 1,
+        x: W * 0.13 + 8,
+        duration: 500,
+        delay: 1300 + i * 550,
+        ease: 'Power2',
+        onStart: () => { lineText.setPosition(W * 0.13 - 6, narrativeStartY + i * lineSpacing); },
+      });
+
+      this.tweens.add({
+        targets: lineText,
+        x: W * 0.13,
+        duration: 500,
+        delay: 1300 + i * 550,
+        ease: 'Power2',
+      });
+    });
+
+    // ── SCORE BLOCK ──────────────────────────────────────────────────────────
+    const scoreY = narrativeStartY + this.ending.narrative.length * lineSpacing + 28;
+
+    // score background pill
+    const scorePill = this.add.graphics();
+    scorePill.fillStyle(0x000000, 0.55);
+    scorePill.fillRoundedRect(W * 0.12, scoreY - 8, W * 0.76, 66, 12);
+    scorePill.lineStyle(1, accentColor, 0.4);
+    scorePill.strokeRoundedRect(W * 0.12, scoreY - 8, W * 0.76, 66, 12);
+    scorePill.setAlpha(0);
+    this.tweens.add({ targets: scorePill, alpha: 1, duration: 600, delay: totalDelay - 300 });
+
+    const scoreLabel = this.add.text(W * 0.2, scoreY + 8, 'ФИНАЛЬНЫЙ СЧЁТ', {
+      fontFamily: 'Arial',
+      fontSize: '10px',
+      fontStyle: 'bold',
+      color: '#778899',
+      letterSpacing: 3,
+    }).setOrigin(0, 0.5).setAlpha(0);
+
+    const scoreValue = this.add.text(W * 0.8, scoreY + 8, '0', {
+      fontFamily: 'Arial',
+      fontSize: '26px',
+      fontStyle: 'bold',
+      color: '#f5c842',
+      shadow: { offsetX: 0, offsetY: 0, color: '#ffaa00', blur: 12, fill: true },
+    }).setOrigin(1, 0.5).setAlpha(0);
+
+    const rankText = this.add.text(W * 0.2, scoreY + 44, this.score.rank, {
+      fontFamily: 'Arial',
+      fontSize: '13px',
+      color: '#aabbcc',
+      letterSpacing: 1,
+    }).setOrigin(0, 0.5).setAlpha(0);
+
+    this.tweens.add({ targets: [scoreLabel, scoreValue, rankText], alpha: 1, duration: 500, delay: totalDelay });
+
+    // animated score counter
+    let displayed = 0;
+    const target = this.score.totalScore;
+    this.time.delayedCall(totalDelay, () => {
+      this.tweens.addCounter({
+        from: 0,
+        to: target,
+        duration: 1200,
+        ease: 'Cubic.easeOut',
+        onUpdate: (tween) => {
+          displayed = Math.round(tween.getValue() ?? 0);
+          scoreValue.setText(displayed.toLocaleString('ru-RU'));
+        },
+      });
+    });
+
+    // ── CONTINUE BUTTON ──────────────────────────────────────────────────────
+    const btnY = H - 52;
+    const btnW = 220;
+    const btnH = 44;
+
+    const btnBg = this.add.graphics();
+    const btnX = W / 2 - btnW / 2;
+    btnBg.fillStyle(0x000000, 0.7);
+    btnBg.fillRoundedRect(btnX, btnY - btnH / 2, btnW, btnH, 8);
+    btnBg.lineStyle(1.5, accentColor, 0.9);
+    btnBg.strokeRoundedRect(btnX, btnY - btnH / 2, btnW, btnH, 8);
+    btnBg.setAlpha(0).setInteractive(
+      new Phaser.Geom.Rectangle(btnX, btnY - btnH / 2, btnW, btnH),
+      Phaser.Geom.Rectangle.Contains
+    );
+
+    const btnLabel = this.add.text(W / 2, btnY, 'ПОДРОБНАЯ СТАТИСТИКА', {
+      fontFamily: 'Arial',
+      fontSize: '12px',
+      fontStyle: 'bold',
+      color: '#ffffff',
+      letterSpacing: 2,
+    }).setOrigin(0.5).setAlpha(0);
+
+    this.tweens.add({ targets: [btnBg, btnLabel], alpha: 1, duration: 600, delay: totalDelay + 700 });
+
+    // pulsing border glow on button
+    this.time.delayedCall(totalDelay + 1300, () => {
+      this.tweens.add({
+        targets: btnBg,
+        alpha: { from: 0.85, to: 1 },
+        duration: 900,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    });
+
+    const handleBtn = () => {
+      this.scene.start('CareerSummaryPanel', {
+        ending: this.ending,
+        stats: this.stats,
+        score: this.score,
+      });
+    };
+
+    btnBg.on('pointerdown', handleBtn);
+    btnBg.on('pointerover', () => { this.tweens.killTweensOf(btnBg); btnBg.setAlpha(1); });
+    btnBg.on('pointerout', () => {});
+    btnLabel.setInteractive().on('pointerdown', handleBtn);
+
+    // ── SHIMMER PARTICLES ────────────────────────────────────────────────────
+    this.time.delayedCall(600, () => {
+      for (let p = 0; p < 18; p++) {
+        const px = Phaser.Math.Between(W * 0.05, W * 0.95);
+        const py = Phaser.Math.Between(H * 0.05, H * 0.75);
+        const dot = this.add.graphics();
+        dot.fillStyle(accentColor, 1);
+        dot.fillCircle(0, 0, Phaser.Math.FloatBetween(0.8, 2.2));
+        dot.setPosition(px, py).setAlpha(0);
         this.tweens.add({
-          targets: rankTexts,
-          alpha: 1,
-          duration: 500
+          targets: dot,
+          alpha: { from: 0, to: Phaser.Math.FloatBetween(0.3, 0.7) },
+          y: py - Phaser.Math.Between(20, 60),
+          duration: Phaser.Math.Between(2000, 5000),
+          delay: Phaser.Math.Between(0, 3000),
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
         });
       }
-    });
-
-    // Continue button
-    const continueBtn = this.add.text(width / 2, height - 50, 'ПОДРОБНАЯ СТАТИСТИКА', {
-      font: 'bold 18px Arial',
-      color: '#ffffff',
-      backgroundColor: '#333333',
-      padding: { x: 25, y: 12 }
-    }).setOrigin(0.5).setInteractive().setAlpha(0);
-
-    this.time.delayedCall(this.ending.narrative.length * 600 + 2000, () => {
-      this.tweens.add({
-        targets: continueBtn,
-        alpha: 1,
-        duration: 500
-      });
-    });
-
-    continueBtn.on('pointerover', () => {
-      continueBtn.setBackgroundColor('#555555');
-    });
-
-    continueBtn.on('pointerout', () => {
-      continueBtn.setBackgroundColor('#333333');
-    });
-
-    continueBtn.on('pointerdown', () => {
-      this.scene.start('CareerSummaryPanel', { 
-        ending: this.ending, 
-        stats: this.stats, 
-        score: this.score 
-      });
     });
   }
 
-  private getCategoryColor(category: string): string {
+  private getAccentHex(category: string): number {
+    switch (category) {
+      case 'BAD': return 0xff4444;
+      case 'NEUTRAL': return 0xffaa44;
+      case 'GOOD': return 0x44dd88;
+      case 'GREAT': return 0x4488ff;
+      case 'EXCELLENT': return 0xcc44ff;
+      case 'IDEAL': return 0x00e5ff;
+      default: return 0xffffff;
+    }
+  }
+
+  private getAccentCss(category: string): string {
     switch (category) {
       case 'BAD': return '#ff4444';
       case 'NEUTRAL': return '#ffaa44';
-      case 'GOOD': return '#44ff44';
-      case 'GREAT': return '#4444ff';
-      case 'EXCELLENT': return '#ff44ff';
-      case 'IDEAL': return '#00ffff';
+      case 'GOOD': return '#44dd88';
+      case 'GREAT': return '#4488ff';
+      case 'EXCELLENT': return '#cc44ff';
+      case 'IDEAL': return '#00e5ff';
       default: return '#ffffff';
     }
   }
 
   private getCategoryLabel(category: string): string {
     switch (category) {
-      case 'BAD': return 'ПЛОХАЯ';
-      case 'NEUTRAL': return 'НЕЙТРАЛЬНАЯ';
-      case 'GOOD': return 'ХОРОШАЯ';
-      case 'GREAT': return 'ОТЛИЧНАЯ';
-      case 'EXCELLENT': return 'ВЫДАЮЩАЯСЯ';
-      case 'IDEAL': return 'ИДЕАЛЬНАЯ';
+      case 'BAD': return 'ПЛОХАЯ КОНЦОВКА';
+      case 'NEUTRAL': return 'НЕЙТРАЛЬНАЯ КОНЦОВКА';
+      case 'GOOD': return 'ХОРОШАЯ КОНЦОВКА';
+      case 'GREAT': return 'ОТЛИЧНАЯ КОНЦОВКА';
+      case 'EXCELLENT': return 'ВЫДАЮЩАЯСЯ КОНЦОВКА';
+      case 'IDEAL': return 'ИДЕАЛЬНАЯ КОНЦОВКА';
       default: return category;
     }
   }
 }
+
