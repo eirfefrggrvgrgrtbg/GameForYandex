@@ -115,14 +115,22 @@ export default class SkillsPanel extends Phaser.Scene {
     const state = GameStateManager.getInstance().getState();
     this.renderBackground(width, height);
 
-    this.add.text(width / 2, 28, '🏆 НАВЫКИ', {
-      font: 'bold 22px Arial', color: '#ffffff'
+    // ── Layout anchors: all relative to width/height ─────────────────────
+    const titleFs   = Math.max(18, Math.round(width * 0.056));
+    const titleY    = Math.round(height * 0.048);
+    const lineY     = Math.round(height * 0.092);
+    const startY    = Math.round(height * 0.125);
+    const barH      = Math.max(38, Math.round(height * 0.058));
+    const barY      = height - Math.round(height * 0.022) - Math.round(barH / 2);
+
+    this.add.text(width / 2, titleY, '🏆 НАВЫКИ', {
+      font: `bold ${titleFs}px Arial`, color: '#ffffff'
     }).setOrigin(0.5);
 
-    this.add.rectangle(width / 2, 56, width - 20, 2, 0x2f2b47, 0.9).setOrigin(0.5);
+    this.add.rectangle(width / 2, lineY, width - 20, 2, 0x2f2b47, 0.9).setOrigin(0.5);
 
-    const close = this.add.text(width - 20, 20, '✕', {
-      font: 'bold 22px Arial', color: '#888'
+    const close = this.add.text(width - 16, Math.round(height * 0.022), '✕', {
+      font: `bold ${titleFs}px Arial`, color: '#888'
     }).setOrigin(1, 0).setInteractive();
     close.on('pointerdown', () => {
       this.scene.stop();
@@ -130,12 +138,18 @@ export default class SkillsPanel extends Phaser.Scene {
     });
 
     const visibleSkills = SKILL_ORDER;
-    this.cardsContainer = this.add.container(0, 70);
+    this.cardsContainer = this.add.container(0, startY);
 
-    const cols = width >= 960 ? 3 : width >= 640 ? 2 : 1;
-    const gap = 12;
+    // 2-col on all mobile/narrow, 3-col only on wide
+    const cols = width >= 680 ? 3 : 2;
+    const gap  = Math.max(8, Math.round(width * 0.022));
     const cardW = Math.floor((width - gap * (cols + 1)) / cols);
-    const cardH = cols === 3 ? 112 : 122;
+    // Cap cardH so that 3.5 rows always fit on any screen without forced overflow
+    const maxRows = 3.5;
+    const cardH = Math.min(
+      Math.round(cardW * 0.78),
+      Math.floor((barY - startY - gap * (Math.ceil(visibleSkills.length / cols))) / maxRows),
+    );
 
     visibleSkills.forEach((skillKey, index) => {
       const col = index % cols;
@@ -146,12 +160,14 @@ export default class SkillsPanel extends Phaser.Scene {
     });
 
     const rows = Math.ceil(visibleSkills.length / cols);
-    const contentHeight = rows * (cardH + gap) - gap;
-    this.enableCardScroll(70, contentHeight);
+    const contentHeight = rows * (cardH + gap);
+    this.enableCardScroll(startY, contentHeight, barY);
 
-    this.add.rectangle(width / 2, height - 58, width - 18, 44, 0x101426, 0.9).setOrigin(0.5);
-    this.add.text(width / 2, height - 58, `Готовность к экзаменам: ${state.studyReadiness}%`, {
-      font: '13px Arial', color: '#8fc6ff'
+    // ── Bottom info bar ────────────────────────────────────────────────────
+    const barFs = Math.max(11, Math.round(width * 0.032));
+    this.add.rectangle(width / 2, barY, width - 18, barH, 0x101426, 0.9).setOrigin(0.5);
+    this.add.text(width / 2, barY, `Готовность к экзаменам: ${state.studyReadiness}%`, {
+      font: `${barFs}px Arial`, color: '#8fc6ff'
     }).setOrigin(0.5);
   }
 
@@ -202,30 +218,45 @@ export default class SkillsPanel extends Phaser.Scene {
 
     const panel = this.add.graphics();
     panel.fillStyle(0x15162b, 0.93);
-    panel.fillRoundedRect(x, y, w, h, 14);
+    panel.fillRoundedRect(x, y, w, h, 10);
     panel.lineStyle(tier > 0 ? 2 : 1.5, tierBorderColor, 0.9);
-    panel.strokeRoundedRect(x, y, w, h, 14);
+    panel.strokeRoundedRect(x, y, w, h, 10);
     this.cardsContainer.add(panel);
 
-    const icon = this.createSkillIcon(skillKey, x + 34, y + 34, 44);
+    // ── Inner layout: all positions as fractions of h ───────────────────
+    const iconSize  = Math.max(22, Math.round(h * 0.32));
+    const iconX     = x + Math.round(h * 0.26);
+    const iconY     = y + Math.round(h * 0.36);
+    const titleRow  = y + Math.round(h * 0.09);
+    const badgeRow  = y + Math.round(h * 0.09);
+    const tipRow    = y + Math.round(h * 0.38);
+    const barRow    = y + Math.round(h * 0.62);
+    const xpRow     = y + Math.round(h * 0.72);
+    const hintRow   = y + h - Math.round(h * 0.07);
+    const titleX    = x + Math.round(h * 0.50);
+    const titleFs   = Math.max(12, Math.round(w * 0.055));
+    const badgeFs   = Math.max(9,  Math.round(w * 0.028));
+    const bodyFs    = Math.max(9,  Math.round(w * 0.026));
+
+    const icon = this.createSkillIcon(skillKey, iconX, iconY, iconSize);
     this.cardsContainer.add(icon);
 
-    const title = this.add.text(x + 64, y + 12, info.title, {
-      font: 'bold 17px Arial',
+    const title = this.add.text(titleX, titleRow, info.title, {
+      font: `bold ${titleFs}px Arial`,
       color: '#ffffff',
     });
     this.cardsContainer.add(title);
 
     // Tier badge next to level
-    const tierBadge = this.add.text(x + w - 14, y + 12, `Ур.${skill.level} [${tierInfo.label}]`, {
-      font: 'bold 11px Arial',
+    const tierBadge = this.add.text(x + w - 10, badgeRow, `Ур.${skill.level} [${tierInfo.label}]`, {
+      font: `bold ${badgeFs}px Arial`,
       color: tierInfo.color,
     }).setOrigin(1, 0);
     this.cardsContainer.add(tierBadge);
 
     const tipText = info.tip;
-    const tipBtn = this.add.text(x + w - 14, y + 34, '?', {
-      font: '13px Arial',
+    const tipBtn = this.add.text(x + w - 10, tipRow, '?', {
+      font: `${bodyFs + 1}px Arial`,
       color: '#b1b8ff',
     }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
     tipBtn.on('pointerover', () => this.showTooltip(tipText));
@@ -240,30 +271,31 @@ export default class SkillsPanel extends Phaser.Scene {
     });
     this.cardsContainer.add(tipBtn);
 
-    const barBg = this.add.rectangle(x + 14, y + 64, w - 28, 10, 0x242844).setOrigin(0, 0.5);
-    const barFill = this.add.rectangle(x + 14, y + 64, Math.max(6, (w - 28) * pct), 10, tierBorderColor, 0.98).setOrigin(0, 0.5);
+    const barBg   = this.add.rectangle(x + 10, barRow, w - 20, 8, 0x242844).setOrigin(0, 0.5);
+    const barFill = this.add.rectangle(x + 10, barRow, Math.max(5, (w - 20) * pct), 8, tierBorderColor, 0.98).setOrigin(0, 0.5);
     this.cardsContainer.add([barBg, barFill]);
 
     const nextTierLevel = (tier + 1) * 10 + 1;
-    const xpHint = tier > 0 ? `  (тир ${tier + 1}: сложнее x${(1 + tier * 0.7).toFixed(1)})` : '';
-    const xp = this.add.text(x + 14, y + 74, `${skill.exp}/${expNeeded} XP · до тира ${nextTierLevel}ур${xpHint}`, {
-      font: '10px Arial',
+    const xpHint = tier > 0 ? `  (тир ${tier + 1}: x${(1 + tier * 0.7).toFixed(1)})` : '';
+    const xp = this.add.text(x + 10, xpRow, `${skill.exp}/${expNeeded} XP · до тира ${nextTierLevel}ур${xpHint}`, {
+      font: `${bodyFs}px Arial`,
       color: '#96a0cf',
-      wordWrap: { width: w - 28 },
+      wordWrap: { width: w - 20 },
     });
     this.cardsContainer.add(xp);
 
-    const trainHint = this.add.text(x + 14, y + h - 17, 'Тап по карточке: тренировка', {
-      font: '11px Arial',
+    const trainHint = this.add.text(x + 10, hintRow, 'Тап: тренировка', {
+      font: `${bodyFs}px Arial`,
       color: '#ffd166',
     }).setOrigin(0, 1);
     this.cardsContainer.add(trainHint);
 
     const trainZone = this.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
-    trainZone.on('pointerdown', () => {
-      if (!info.minigame) {
-        return;
-      }
+    trainZone.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      // Only treat as tap if finger didn't scroll (moved < 10px)
+      const dist = Phaser.Math.Distance.Between(pointer.downX, pointer.downY, pointer.x, pointer.y);
+      if (dist > 10) return;
+      if (!info.minigame) return;
       this.launchMinigame(skillKey, info.minigame, skill.level);
     });
     this.cardsContainer.add(trainZone);
@@ -301,13 +333,14 @@ export default class SkillsPanel extends Phaser.Scene {
     }).setOrigin(0.5);
   }
 
-  private enableCardScroll(startY: number, contentHeight: number) {
+  private enableCardScroll(startY: number, contentHeight: number, barY: number) {
     if (!this.cardsContainer) {
       return;
     }
 
-    const { width, height } = this.cameras.main;
-    const viewportHeight = height - 144;
+    const { width } = this.cameras.main;
+    // viewportHeight = from startY to just above the bottom info bar
+    const viewportHeight = barY - Math.round(barY * 0.025) - startY;
 
     const maskRect = this.make.graphics();
     maskRect.fillStyle(0xffffff);
@@ -375,7 +408,8 @@ export default class SkillsPanel extends Phaser.Scene {
 
     const panelW = Math.min(width - 24, 560);
     const panelH = Math.max(72, body.height + 34);
-    const panelY = height - 112;
+    const safeB = Math.max(56, Math.round(height * 0.085));
+    const panelY = height - safeB - panelH / 2;
 
     const container = this.add.container(0, 0);
     const panel = this.add.rectangle(width / 2, panelY, panelW, panelH, 0x101325, 0.96)
@@ -400,7 +434,7 @@ export default class SkillsPanel extends Phaser.Scene {
     const state = gsm.getState();
     if (state.energy < 15) {
       const { width, height } = this.cameras.main;
-      const toast = this.add.text(width / 2, height - 60, 'Мало энергии для тренировки!', {
+      const toast = this.add.text(width / 2, height - Math.max(60, Math.round(height * 0.09)), 'Мало энергии для тренировки!', {
         font: '14px Arial', color: '#ff4444', backgroundColor: '#110000', padding: { x: 10, y: 6 }
       }).setOrigin(0.5);
       this.tweens.add({ targets: toast, alpha: 0, delay: 1500, duration: 500, onComplete: () => toast.destroy() });
@@ -453,7 +487,7 @@ export default class SkillsPanel extends Phaser.Scene {
           UIFactory.createFeedbackToast(
             this,
             this.cameras.main.width / 2,
-            this.cameras.main.height - 92,
+            this.cameras.main.height - Math.max(92, Math.round(this.cameras.main.height * 0.13)),
             'СЛАБЫЙ РЕЗУЛЬТАТ',
             'За оценку C/F уровень не повышен, но энергия потрачена.',
             true,
@@ -479,23 +513,26 @@ export default class SkillsPanel extends Phaser.Scene {
     const { width, height } = this.cameras.main;
     const container = this.add.container(0, 0);
 
+    const safeB2 = Math.max(56, Math.round(height * 0.085));
+    const adPanelH = 138;
+    const adPanelCenterY = height - safeB2 - adPanelH / 2;
     const panelW = Math.min(width - 20, 560);
-    const panel = this.add.rectangle(width / 2, height - 92, panelW, 138, 0x111325, 0.98)
+    const panel = this.add.rectangle(width / 2, adPanelCenterY, panelW, adPanelH, 0x111325, 0.98)
       .setStrokeStyle(2, 0x3f3f66, 0.9);
 
-    const title = this.add.text(width / 2, height - 138, 'ПРЕДЛОЖЕНИЕ РЕКЛАМЫ', {
+    const title = this.add.text(width / 2, adPanelCenterY - adPanelH / 2 + 18, 'ПРЕДЛОЖЕНИЕ РЕКЛАМЫ', {
       font: 'bold 18px Arial', color: '#ffd166'
     }).setOrigin(0.5);
 
-    const body = this.add.text(width / 2, height - 106, 'Посмотри рекламу и получи x3 очка навыка за эту тренировку!', {
+    const body = this.add.text(width / 2, adPanelCenterY - adPanelH / 2 + 42, 'Посмотри рекламу и получи x3 очка навыка за эту тренировку!', {
       font: '13px Arial', color: '#d6d8ef', align: 'center', wordWrap: { width: panelW - 24 }
     }).setOrigin(0.5);
 
-    const adBtn = this.add.text(width / 2 - 112, height - 64, '[СМОТРЕТЬ РЕКЛАМУ]', {
+    const adBtn = this.add.text(width / 2 - 112, adPanelCenterY + adPanelH / 2 - 24, '[СМОТРЕТЬ РЕКЛАМУ]', {
       font: 'bold 13px Arial', color: '#0b0b0b', backgroundColor: '#ffd166', padding: { x: 12, y: 9 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
-    const skipBtn = this.add.text(width / 2 + 112, height - 64, 'Без буста', {
+    const skipBtn = this.add.text(width / 2 + 112, adPanelCenterY + adPanelH / 2 - 24, 'Без буста', {
       font: '13px Arial', color: '#f0f1f8', backgroundColor: '#2a2d44', padding: { x: 12, y: 9 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 

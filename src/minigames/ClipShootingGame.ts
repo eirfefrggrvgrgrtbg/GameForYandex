@@ -181,7 +181,9 @@ export default class ClipShootingGame extends Phaser.Scene {
   }
 
   private _buildHint(w: number, h: number) {
-    this.add.text(w / 2, h - 20, 'Нажимай на маркеры ● · пропустил 5 = съёмка сорвалась', {
+    // Safe zone: position hint above the system navigation bar
+    const hintY = h - Math.max(30, Math.round(h * 0.04));
+    this.add.text(w / 2, hintY, 'Нажимай на маркеры ● · пропустил 5 = съёмка сорвалась', {
       font: '11px Arial', color: '#3a3a52', align: 'center',
     }).setOrigin(0.5);
   }
@@ -232,7 +234,9 @@ export default class ClipShootingGame extends Phaser.Scene {
     if (this.gameOver) return;
     const { width, height } = this.cameras.main;
     const x = Phaser.Math.Between(44, width - 44);
-    const y = Phaser.Math.Between(120, height - 44);
+    // Bottom boundary respects system navigation safe zone (~60px from bottom)
+    const bottomSafe = Math.max(60, Math.round(height * 0.08));
+    const y = Phaser.Math.Between(120, height - bottomSafe);
 
     const container = this.add.container(x, y);
 

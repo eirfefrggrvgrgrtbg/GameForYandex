@@ -29,11 +29,11 @@ export interface QuestDef {
 
 // How many quests are visible at once per stage
 export const QUESTS_VISIBLE_PER_STAGE: Record<number, number> = {
-  1: 3,
-  2: 3,
-  3: 4,
-  4: 4,
-  5: 4,
+  1: 2,
+  2: 2,
+  3: 2,
+  4: 2,
+  5: 2,
 };
 
 // ===== STAGE 1: Школа — 1й этап (до 200 фанатов) =====
@@ -372,5 +372,5 @@ export function getQuestsForStage(stage: number): QuestDef[] {
 }
 
 export function getMaxVisibleQuests(stage: number): number {
-  return QUESTS_VISIBLE_PER_STAGE[Math.min(5, Math.max(1, stage))] ?? 3;
+  return QUESTS_VISIBLE_PER_STAGE[Math.min(5, Math.max(1, stage))] ?? 2;
 }

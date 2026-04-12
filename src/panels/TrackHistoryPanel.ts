@@ -5,21 +5,22 @@ import Phaser from 'phaser';
 import { TrackManager } from '../core/TrackManager';
 import type { TrackReleaseResult } from '../data/TrackConfig';
 import { GameStateManager } from '../core/GameStateManager';
+import { RS } from '../ui/ResponsiveScale';
 
 const GRADE_COLORS: Record<TrackReleaseResult['grade'], string> = {
   S: '#FFD700', A: '#00FF88', B: '#88CCFF', C: '#FFAA00', F: '#FF4444'
-};
-
-const STATUS_LABELS: Record<TrackReleaseResult['status'], string> = {
-  flop: 'ПРОВАЛ',
-  norm: 'НОРМА',
-  hit: 'ХИТ',
 };
 
 const STATUS_COLORS: Record<TrackReleaseResult['status'], string> = {
   flop: '#ff5d73',
   norm: '#9fb3c8',
   hit: '#00ff88',
+};
+
+const STATUS_SHORT: Record<TrackReleaseResult['status'], string> = {
+  flop: 'ФЛОП',
+  norm: 'НОРМ',
+  hit: 'ХИТ',
 };
 
 export default class TrackHistoryPanel extends Phaser.Scene {
@@ -29,112 +30,287 @@ export default class TrackHistoryPanel extends Phaser.Scene {
 
   create() {
     const { width, height } = this.cameras.main;
-    const cw = Math.min(width - 16, 600);
-    const cx = (width - cw) / 2;
+    const viewportPad = Phaser.Math.Clamp(Math.round(width * 0.018), 6, 12);
+    const panelW = Math.min(width - viewportPad * 2, 390);
+    const panelX = (width - panelW) / 2;
+    const panelR = 10;
     const currentDay = GameStateManager.getInstance().getState().day;
     const tm = TrackManager.getInstance();
-    const tracks = tm.getAllTracks().slice().reverse(); // newest first
+    const tracks = tm.getAllTracks().slice().reverse();
     const best = tm.getBestTrack();
 
-    // Background
     this.add.rectangle(0, 0, width, height, 0x050510, 0.8).setOrigin(0);
     const bg = this.add.graphics();
     bg.fillGradientStyle(0x0a0510, 0x1f0f33, 0x180b29, 0x05020a, 1);
     bg.fillRect(0, 0, width, height);
 
-    // Header
-    this.add.text(width / 2, 22, '📋 МОИ ТРЕКИ', {
-      font: 'bold 20px Arial', color: '#8844ff'
+    const scale = Phaser.Math.Clamp(panelW / 390, 0.82, 1);
+    const titleFs = Phaser.Math.Clamp(Math.round(RS.titleFs(width) * scale), 18, 34);
+    const bodyFs = Phaser.Math.Clamp(Math.round(RS.bodyFs(width) * scale), 12, 18);
+    const captionFs = Phaser.Math.Clamp(Math.round(RS.captionFs(width) * scale), 10, 15);
+    const tinyFs = Phaser.Math.Clamp(Math.round(RS.tinyFs(width) * scale), 9, 13);
+    const statFs = Phaser.Math.Clamp(Math.round(panelW * 0.024), 8, 11);
+    const rightInset = Phaser.Math.Clamp(Math.round(18 * scale), 14, 20);
+    const headerY = Math.max(24, Math.round(height * 0.05));
+
+    this.add.text(width / 2, headerY, '📋 МОИ ТРЕКИ', {
+      fontFamily: 'Arial',
+      fontSize: `${titleFs}px`,
+      color: '#8844ff',
+      fontStyle: 'bold',
     }).setOrigin(0.5);
 
-    // Close
-    const close = this.add.text(cx + cw - 16, 14, '✕', {
-      font: 'bold 22px Arial', color: '#555'
-    }).setOrigin(1, 0).setInteractive();
+    const close = this.add.text(panelX + panelW - rightInset + 2, headerY - Math.round(10 * scale), '✕', {
+      fontFamily: 'Arial',
+      fontSize: `${Math.round(titleFs * 1.04)}px`,
+      color: '#555',
+      fontStyle: 'bold',
+    }).setOrigin(1, 0).setInteractive({ useHandCursor: true }).setDepth(80);
     close.on('pointerdown', () => {
       this.scene.stop();
       this.scene.resume('HubScene');
     });
 
-    // Best track banner
+    let yCursor = headerY + titleFs + Math.round(8 * scale);
     if (best?.result) {
-      const bestResult = best.result;
-      const bColor = GRADE_COLORS[bestResult.grade];
-      this.add.rectangle(width / 2, 56, cw, 44, 0x111122).setOrigin(0.5)
-        .setStrokeStyle(2, 0xffd700);
-      this.add.text(16, 44, '🏆 ЛУЧШИЙ ТРЕК:', { font: '11px Arial', color: '#aaa' });
-      this.add.text(16, 58, `"${best.name}"`, { font: 'bold 14px Arial', color: bColor });
-      this.add.text(cx + cw - 8, 58, `${bestResult.grade} | ${bestResult.criticScore}/50 | ${STATUS_LABELS[bestResult.status]}`, {
-        font: 'bold 13px Arial', color: bColor
+      const b = best.result;
+      const bColor = GRADE_COLORS[b.grade];
+      const bannerH = Phaser.Math.Clamp(Math.round(62 * scale), 50, 72);
+
+      const g = this.add.graphics();
+      g.fillStyle(0x111122, 1);
+      g.fillRoundedRect(panelX, yCursor, panelW, bannerH, panelR);
+      g.lineStyle(2, 0xffd700, 0.95);
+      g.strokeRoundedRect(panelX, yCursor, panelW, bannerH, panelR);
+
+      this.add.text(panelX + 8, yCursor + 5, '🏆 ЛУЧШИЙ ТРЕК:', {
+        fontFamily: 'Arial',
+        fontSize: `${tinyFs}px`,
+        color: '#aaa',
+        fontStyle: 'bold',
+      });
+
+      this.add.text(panelX + 8, yCursor + 7 + tinyFs, `"${best.name}"`, {
+        fontFamily: 'Arial',
+        fontSize: `${captionFs}px`,
+        color: bColor,
+        fontStyle: 'bold',
+        wordWrap: { width: panelW * 0.58 },
+        maxLines: 1,
+      });
+
+      this.add.text(panelX + panelW - rightInset, yCursor + 7 + tinyFs, `${b.grade} ${b.criticScore}/50 ${STATUS_SHORT[b.status]}`, {
+        fontFamily: 'Arial',
+        fontSize: `${captionFs}px`,
+        color: bColor,
+        fontStyle: 'bold',
       }).setOrigin(1, 0);
+
+      yCursor += bannerH + Math.round(10 * scale);
     }
 
-    // Track list
+    const btnY = RS.closeBtnY(height);
+    const listTop = yCursor;
+    const listBottom = btnY - Math.max(18, Math.round(20 * scale));
+    const listH = Math.max(96, listBottom - listTop);
+
     if (tracks.length === 0) {
-      this.add.text(width / 2, height / 2, 'Треки ещё не выпущены.\nЗайди в Студию и начни!', {
-        font: '16px Arial', color: '#555', align: 'center'
+      this.add.text(width / 2, listTop + listH / 2, 'Треки ещё не выпущены.\nЗайди в Студию и начни!', {
+        fontFamily: 'Arial',
+        fontSize: `${bodyFs}px`,
+        color: '#555',
+        align: 'center',
       }).setOrigin(0.5);
+
+      const newBtnEmpty = this.add.text(width / 2, btnY, '+ Новый трек', {
+        fontFamily: 'Arial',
+        fontSize: `${Phaser.Math.Clamp(Math.round(RS.buttonFs(width) * scale), 14, 18)}px`,
+        color: '#000',
+        backgroundColor: '#ff8844',
+        padding: {
+          x: Phaser.Math.Clamp(Math.round(18 * scale), 14, 22),
+          y: Phaser.Math.Clamp(Math.round(8 * scale), 6, 10),
+        },
+        fontStyle: 'bold',
+      }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setDepth(80);
+      newBtnEmpty.on('pointerdown', () => {
+        this.scene.stop();
+        this.scene.launch('TrackBuilderPanel');
+      });
+      return;
     }
 
-    const startY = best ? 90 : 56;
-    const rowH = 68;
-    const visibleRows = Math.floor((height - startY - 60) / rowH);
+    const rowH = Phaser.Math.Clamp(Math.round(80 * scale), 66, 88);
+    const rowGap = Phaser.Math.Clamp(Math.round(6 * scale), 4, 8);
+    const totalH = tracks.length * (rowH + rowGap) - rowGap;
+    const maxScroll = Math.max(0, totalH - listH);
 
-    tracks.slice(0, visibleRows).forEach((track, i) => {
-      const y = startY + i * rowH;
+    const scrollCont = this.add.container(0, listTop);
+    const maskG = this.make.graphics();
+    maskG.setVisible(false);
+    maskG.fillStyle(0xffffff);
+    maskG.fillRect(panelX, listTop, panelW, listH);
+    scrollCont.setMask(maskG.createGeometryMask());
+
+    const gradeFs = Phaser.Math.Clamp(Math.round(32 * scale), 22, 34);
+    const leftX = panelX + 10;
+    const rightX = panelX + panelW - rightInset;
+    const rightColW = Phaser.Math.Clamp(Math.round(panelW * 0.34), 104, 138);
+    const rightW = Phaser.Math.Clamp(Math.round(panelW * 0.34), 108, 140);
+    const nameX = leftX + Math.round(gradeFs * 0.9) + 8;
+    const nameWrapW = Math.max(80, panelW - rightW - (nameX - panelX) - 10);
+    const fmtV = (v: number) => (v >= 1000000 ? `${(v / 1000000).toFixed(1)}M` : v >= 1000 ? `${(v / 1000).toFixed(1)}K` : String(v));
+
+    tracks.forEach((track, i) => {
+      const y = i * (rowH + rowGap);
       const r = track.result;
       const gc = r ? GRADE_COLORS[r.grade] : '#9fb3c8';
-      const isBest = track.id === tm.getBestTrack()?.id;
+      const isBest = track.id === best?.id;
 
-      // Row bg
-      this.add.rectangle(width / 2, y + rowH / 2 - 4, cw, rowH - 6,
-        isBest ? 0x111100 : 0x0d0d1e
-      ).setOrigin(0.5).setStrokeStyle(1, isBest ? 0xffd700 : 0x222233);
+      const rowBg = this.add.graphics();
+      rowBg.fillStyle(isBest ? 0x111100 : 0x0d0d1e, 1);
+      rowBg.fillRoundedRect(panelX, y, panelW, rowH, 8);
+      rowBg.lineStyle(1, isBest ? 0xffd700 : 0x222233, isBest ? 0.9 : 1);
+      rowBg.strokeRoundedRect(panelX, y, panelW, rowH, 8);
+      scrollCont.add(rowBg);
 
-      // Grade badge
-      this.add.text(26, y + 8, r ? r.grade : '…', {
-        font: 'bold 28px Arial', color: gc
-      }).setOrigin(0.5);
+      const gradeTx = this.add.text(leftX, y + Math.round(rowH * 0.14), r ? r.grade : '…', {
+        fontFamily: 'Arial',
+        fontSize: `${gradeFs}px`,
+        color: gc,
+        fontStyle: 'bold',
+      });
+      scrollCont.add(gradeTx);
 
-      // Name + Day
-      this.add.text(48, y + 8, `"${track.name}"`, { font: 'bold 13px Arial', color: '#fff' });
-      this.add.text(48, y + 26, `День ${track.day}`, { font: '11px Arial', color: '#555' });
+      const nameTx = this.add.text(nameX, y + 6, `"${track.name}"`, {
+        fontFamily: 'Arial',
+        fontSize: `${captionFs}px`,
+        color: '#fff',
+        fontStyle: 'bold',
+        wordWrap: { width: nameWrapW },
+        maxLines: 1,
+      });
+      scrollCont.add(nameTx);
 
-      // Stats
-      const fmtV = (v: number) => v >= 1000000 ? `${(v/1000000).toFixed(1)}M` : v >= 1000 ? `${(v/1000).toFixed(1)}K` : String(v);
+      const dayTx = this.add.text(nameX, y + 8 + captionFs, `День ${track.day}`, {
+        fontFamily: 'Arial',
+        fontSize: `${tinyFs}px`,
+        color: '#666',
+      });
+      scrollCont.add(dayTx);
+
+      if (r?.viralHit) {
+        const viral = this.add.text(nameX, y + 10 + captionFs + tinyFs, '🔥 ВИРУС', {
+          fontFamily: 'Arial',
+          fontSize: `${tinyFs}px`,
+          color: '#ff4488',
+          fontStyle: 'bold',
+        });
+        scrollCont.add(viral);
+      }
+
       if (track.postReleaseComplete && r) {
-        this.add.text(cx + cw - 6, y + 8, `👁 ${fmtV(r.views)}`, { font: '12px Arial', color: '#88CCFF' }).setOrigin(1, 0);
-        this.add.text(cx + cw - 6, y + 26, `${r.grade} | ${r.criticScore}/50 | ${STATUS_LABELS[r.status]}`, { font: '12px Arial', color: STATUS_COLORS[r.status] }).setOrigin(1, 0);
-        this.add.text(cx + cw - 6, y + 46, `💵 +$${track.accruedRevenue || r.revenue} | 👥 +${fmtV(track.accruedFanGain || r.fanGain)}`, { font: '11px Arial', color: '#aaffaa' }).setOrigin(1, 0);
+        const views = this.add.text(rightX, y + 6, `${fmtV(r.views)}`, {
+          fontFamily: 'Arial',
+          fontSize: `${statFs}px`,
+          color: '#88CCFF',
+          fontStyle: 'bold',
+        }).setOrigin(1, 0);
+        const status = this.add.text(rightX, y + 8 + statFs, `${r.grade} ${r.criticScore}/50 ${STATUS_SHORT[r.status]}`, {
+          fontFamily: 'Arial',
+          fontSize: `${statFs}px`,
+          color: STATUS_COLORS[r.status],
+          fontStyle: 'bold',
+        }).setOrigin(1, 0);
+        const gains = this.add.text(rightX, y + 10 + statFs * 2, `+$${track.accruedRevenue || r.revenue} / +${fmtV(track.accruedFanGain || r.fanGain)}`, {
+          fontFamily: 'Arial',
+          fontSize: `${statFs}px`,
+          color: '#aaffaa',
+          fontStyle: 'bold',
+        }).setOrigin(1, 0);
+        this.trimTextToWidth(views, rightColW);
+        this.trimTextToWidth(status, rightColW);
+        this.trimTextToWidth(gains, rightColW);
+        scrollCont.add([views, status, gains]);
       } else {
         const daysLeft = Math.max(0, 4 - track.postReleaseDay);
         const daysUntilReview = Math.max(0, track.reviewDueDay - currentDay);
-        this.add.text(cx + cw - 6, y + 8, `👁 ${fmtV(track.currentViews)}`, { font: '12px Arial', color: '#88CCFF' }).setOrigin(1, 0);
+        const views = this.add.text(rightX, y + 6, `${fmtV(track.currentViews)}`, {
+          fontFamily: 'Arial',
+          fontSize: `${statFs}px`,
+          color: '#88CCFF',
+          fontStyle: 'bold',
+        }).setOrigin(1, 0);
         const statusLine = daysUntilReview > 0
-          ? `📈 День ${track.postReleaseDay + 1}/4 | ревью ${daysUntilReview} дн.`
-          : `📈 День ${track.postReleaseDay + 1}/4 | осталось ${daysLeft} дн.`;
-        this.add.text(cx + cw - 6, y + 26, statusLine, { font: '12px Arial', color: '#ffcc88' }).setOrigin(1, 0);
-        this.add.text(cx + cw - 6, y + 46, `Набирает обороты...`, { font: '11px Arial', color: '#9999aa' }).setOrigin(1, 0);
-      }
-
-      if (r?.viralHit) {
-        this.add.text(48, y + 46, '🔥 ВИРУС', { font: '11px Arial', color: '#ff4488' });
+          ? `Д${track.postReleaseDay + 1}/4 · ревью ${daysUntilReview}д`
+          : `Д${track.postReleaseDay + 1}/4 · осталось ${daysLeft}д`;
+        const stat2 = this.add.text(rightX, y + 8 + statFs, statusLine, {
+          fontFamily: 'Arial',
+          fontSize: `${statFs}px`,
+          color: '#ffcc88',
+          fontStyle: 'bold',
+        }).setOrigin(1, 0);
+        const stat3 = this.add.text(rightX, y + 10 + statFs * 2, 'в процессе', {
+          fontFamily: 'Arial',
+          fontSize: `${statFs}px`,
+          color: '#9999aa',
+        }).setOrigin(1, 0);
+        this.trimTextToWidth(views, rightColW);
+        this.trimTextToWidth(stat2, rightColW);
+        this.trimTextToWidth(stat3, rightColW);
+        scrollCont.add([views, stat2, stat3]);
       }
     });
 
-    if (tracks.length > visibleRows) {
-      this.add.text(width / 2, height - 50, `...ещё ${tracks.length - visibleRows} тр.`, {
-        font: '12px Arial', color: '#444'
-      }).setOrigin(0.5);
+    let scrollY = 0;
+    let dragStartY = 0;
+    let dragStartScroll = 0;
+    const setScroll = (val: number) => {
+      scrollY = Phaser.Math.Clamp(val, 0, maxScroll);
+      scrollCont.y = listTop - scrollY;
+    };
+
+    if (maxScroll > 0) {
+      const scrollZone = this.add.zone(panelX + panelW / 2, listTop + listH / 2, panelW, listH)
+        .setOrigin(0.5)
+        .setInteractive();
+      scrollZone.on('pointerdown', (ptr: Phaser.Input.Pointer) => {
+        dragStartY = ptr.y;
+        dragStartScroll = scrollY;
+      });
+      scrollZone.on('pointermove', (ptr: Phaser.Input.Pointer) => {
+        if (!ptr.isDown) return;
+        setScroll(dragStartScroll + (dragStartY - ptr.y));
+      });
+      this.input.on('wheel', (_p: unknown, _g: unknown, _dx: number, dy: number) => {
+        setScroll(scrollY + dy * 0.6);
+      });
     }
 
-    // New track button
-    const newBtn = this.add.text(width / 2, height - 24, '+ Новый трек', {
-      font: '15px Arial', color: '#000', backgroundColor: '#ff8844', padding: { x: 20, y: 8 }
-    }).setOrigin(0.5).setInteractive();
+    const newBtn = this.add.text(width / 2, btnY, '+ Новый трек', {
+      fontFamily: 'Arial',
+      fontSize: `${Phaser.Math.Clamp(Math.round(RS.buttonFs(width) * scale), 14, 18)}px`,
+      color: '#000',
+      backgroundColor: '#ff8844',
+      padding: {
+        x: Phaser.Math.Clamp(Math.round(18 * scale), 14, 22),
+        y: Phaser.Math.Clamp(Math.round(8 * scale), 6, 10),
+      },
+      fontStyle: 'bold',
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setDepth(80);
     newBtn.on('pointerdown', () => {
       this.scene.stop();
       this.scene.launch('TrackBuilderPanel');
     });
+  }
+
+  private trimTextToWidth(textObj: Phaser.GameObjects.Text, maxWidth: number) {
+    let content = textObj.text;
+    if (textObj.width <= maxWidth) return;
+
+    while (content.length > 2 && textObj.width > maxWidth) {
+      content = `${content.slice(0, -2)}…`;
+      textObj.setText(content);
+    }
   }
 }

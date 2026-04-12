@@ -23,7 +23,7 @@ export default class EndOfDayPanel extends Phaser.Scene {
     const state = GameStateManager.getInstance().getState();
 
     this.add.text(width / 2, height * 0.15, 'ИТОГИ ДНЯ', {
-      font: '28px Arial', color: '#ffffff'
+      font: `${Phaser.Math.Clamp(Math.round(width * 0.058), 20, 28)}px Arial`, color: '#ffffff'
     }).setOrigin(0.5);
 
     let info = `День ${state.day} завершен.\n\n`;
@@ -81,12 +81,43 @@ export default class EndOfDayPanel extends Phaser.Scene {
       });
     }
 
-    this.add.text(width / 2, height * 0.45, info, {
-      font: '16px monospace', color: '#ccc', align: 'center', wordWrap: { width: width * 0.8 }
-    }).setOrigin(0.5);
+    const btnY = height - Math.max(60, Math.round(height * 0.09));
 
-    const nextBtn = this.add.text(width / 2, height * 0.8, 'СЛЕДУЮЩИЙ ДЕНЬ', {
-      font: '20px Arial', color: '#0f0', backgroundColor: '#333', padding: { x: 20, y: 10 }
+    // Split info into scrollable area above button
+    const textAreaTop = height * 0.22;
+    const textAreaH = btnY - textAreaTop - 16;
+    const textW = Math.min(width * 0.88, 420);
+
+    const textObj = this.add.text(width / 2, textAreaTop, info, {
+      font: `${Phaser.Math.Clamp(Math.round(width * 0.034), 12, 15)}px monospace`,
+      color: '#ccc', align: 'center', wordWrap: { width: textW }
+    }).setOrigin(0.5, 0);
+
+    // If text overflows area, enable drag scroll
+    if (textObj.height > textAreaH) {
+      const maskRect = this.make.graphics();
+      maskRect.fillStyle(0xffffff);
+      maskRect.fillRect(0, textAreaTop, width, textAreaH);
+      textObj.setMask(maskRect.createGeometryMask());
+
+      let dragStart = 0;
+      let textStartY = textAreaTop;
+      const minY = textAreaTop - Math.max(0, textObj.height - textAreaH);
+
+      this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+        dragStart = p.y;
+        textStartY = textObj.y;
+      });
+      this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+        if (!p.isDown) return;
+        const ny = Phaser.Math.Clamp(textStartY + (p.y - dragStart), minY, textAreaTop);
+        textObj.setY(ny);
+      });
+    }
+
+    const nextBtn = this.add.text(width / 2, btnY, 'СЛЕДУЮЩИЙ ДЕНЬ', {
+      font: `${Phaser.Math.Clamp(Math.round(width * 0.046), 16, 20)}px Arial`,
+      color: '#0f0', backgroundColor: '#333', padding: { x: 20, y: 10 }
     }).setOrigin(0.5).setInteractive();
 
     nextBtn.on('pointerdown', () => {

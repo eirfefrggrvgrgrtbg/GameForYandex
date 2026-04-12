@@ -6,6 +6,7 @@ import { TrackManager } from '../core/TrackManager';
 import { UIFactory } from '../ui/UIFactory';
 import { EquipmentId, EQUIPMENT_ITEMS } from '../data/EquipmentConfig';
 import { calcFeatArtistCutPercent, calcFeatSynergyPercent } from '../data/FeatArtistsConfig';
+import { RS } from '../ui/ResponsiveScale';
 
 type TrackBuildSkillKey = Exclude<keyof PlayerState['skills'], 'schoolStudy'>;
 
@@ -181,7 +182,7 @@ export default class TrackBuilderPanel extends Phaser.Scene {
       UIFactory.createFeedbackToast(
         this,
         this.cameras.main.width / 2,
-        this.cameras.main.height - 95,
+        RS.closeBtnY(this.cameras.main.height),
         'ТВОРЧЕСТВО ЗАБЛОКИРОВАНО',
         `Погаси долг за жильё: $${debt.debt}.`,
         true,
@@ -286,21 +287,24 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     // Stage counter
     this.mainContainer.add(this.add.text(width / 2, 40, `Этап ${this.currentStageIndex + 1} из ${BUILD_STAGES.length}`, {
       fontFamily: 'Arial',
-      fontSize: '11px',
+      fontSize: `${RS.tinyFs(width)}px`,
       color: '#8a8a9e',
       align: 'center',
     }).setOrigin(0.5));
 
-    // Icon and title
-    const iconY = 80;
+    // Icon and title — responsive for small screens
+    const isCompact = height < 720;
+    const iconSize = isCompact ? Math.round(height * 0.045) : Math.round(height * 0.055);
+    const iconY = isCompact ? 62 : 80;
     this.mainContainer.add(this.add.text(width / 2, iconY, stage.icon, {
-      fontSize: '48px',
+      fontSize: `${iconSize}px`,
       align: 'center',
     }).setOrigin(0.5).setPadding(0, 8, 0, 0));
 
-    this.mainContainer.add(this.add.text(width / 2, iconY + 60, stage.title, {
+    const titleFontSize = RS.titleFs(width);
+    this.mainContainer.add(this.add.text(width / 2, iconY + (isCompact ? 46 : 60), stage.title, {
       fontFamily: 'Trebuchet MS',
-      fontSize: '32px',
+      fontSize: `${titleFontSize}px`,
       color: '#ffffff',
       fontStyle: 'bold',
       align: 'center',
@@ -309,27 +313,34 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     // Removed subtitle to reduce text clutter
 
     // Track preview - just name
-    const previewY = iconY + 100;
+    const previewY = iconY + (isCompact ? 78 : 100);
     this.mainContainer.add(this.add.text(width / 2, previewY, `"${this.trackName}"`, {
       fontFamily: 'Trebuchet MS',
-      fontSize: '15px',
+      fontSize: `${RS.captionFs(width)}px`,
       color: Phaser.Display.Color.IntegerToColor(stage.accentColor).rgba,
       fontStyle: 'italic',
       align: 'center',
     }).setOrigin(0.5));
 
-    this.mainContainer.add(this.add.text(width / 2, previewY + 20, this.getTrackVibe(), {
+    this.mainContainer.add(this.add.text(width / 2, previewY + (isCompact ? 16 : 20), this.getTrackVibe(), {
       fontFamily: 'Arial',
-      fontSize: '11px',
+      fontSize: `${RS.tinyFs(width)}px`,
       color: '#a6aed8',
       align: 'center',
     }).setOrigin(0.5));
 
-    // Options
-    const optionsStartY = previewY + 48;
-    const cardW = Math.min(width - 40, 380);
-    const cardH = 72;
-    const cardSpacing = 12;
+    // Options — responsive card heights with overflow protection
+    const optionsStartY = previewY + (isCompact ? 36 : 48);
+    const cardW = RS.contentW(width);
+    const maxOptions = stage.options.length;
+    const backBtnArea = Math.max(52, Math.round(height * 0.075)) + 20;
+    const availableH = height - optionsStartY - backBtnArea;
+    const cardSpacing = RS.cardGap(width, height);
+    const cardH = Math.max(RS.minTouch() + 14, Math.min(72, Math.floor((availableH - cardSpacing * (maxOptions - 1)) / maxOptions)));
+    const labelFs = RS.bodyFs(width);
+    const descFs = RS.captionFs(width);
+    const costFs = RS.captionFs(width);
+    const blockerFs = RS.tinyFs(width);
 
     stage.options.forEach((opt, idx) => {
       const cardY = optionsStartY + idx * (cardH + cardSpacing);
@@ -354,9 +365,9 @@ export default class TrackBuilderPanel extends Phaser.Scene {
       this.mainContainer.add(cardBg);
 
       // Label text
-      const labelText = this.add.text(width / 2 - cardW / 2 + 20, cardY - 16, opt.label, {
+      const labelText = this.add.text(width / 2 - cardW / 2 + 20, cardY - Math.round(cardH * 0.2), opt.label, {
         fontFamily: 'Arial',
-        fontSize: '16px',
+        fontSize: `${labelFs}px`,
         color: isLocked ? '#6a6a7e' : '#ffffff',
         fontStyle: 'bold',
       }).setDepth(10);
@@ -371,9 +382,9 @@ export default class TrackBuilderPanel extends Phaser.Scene {
         descText = `Качество ~${opt.baseQuality}`;
       }
 
-      const descTextObj = this.add.text(width / 2 - cardW / 2 + 20, cardY + 4, descText, {
+      const descTextObj = this.add.text(width / 2 - cardW / 2 + 20, cardY + Math.round(cardH * 0.06), descText, {
         fontFamily: 'Arial',
-        fontSize: '13px',
+        fontSize: `${descFs}px`,
         color: isLocked ? '#4a4a5e' : '#9a9aae',
         fontStyle: scaledCost === 0 && stage.skillKey ? 'bold' : 'normal',
       }).setDepth(10);
@@ -381,19 +392,21 @@ export default class TrackBuilderPanel extends Phaser.Scene {
 
       // Cost
       const costText = scaledCost > 0 ? `$${scaledCost}` : 'Бесплатно';
-      const costTextObj = this.add.text(width / 2 + cardW / 2 - 20, cardY - 8, costText, {
+      const costTextObj = this.add.text(width / 2 + cardW / 2 - 20, cardY - Math.round(cardH * 0.1), costText, {
         fontFamily: 'monospace',
-        fontSize: '15px',
+        fontSize: `${costFs}px`,
         color: isLocked ? '#5a5a6e' : (scaledCost > 0 ? '#ffd166' : '#66ff99'),
         fontStyle: 'bold',
       }).setOrigin(1, 0.5).setDepth(10);
       this.mainContainer.add(costTextObj);
 
       if (isLocked) {
-        const blockerText = this.add.text(width / 2 + cardW / 2 - 20, cardY + 14, blocker, {
+        const blockerText = this.add.text(width / 2 + cardW / 2 - 20, cardY + Math.round(cardH * 0.2), blocker, {
           fontFamily: 'Arial',
-          fontSize: '11px',
+          fontSize: `${blockerFs}px`,
           color: '#ff6b8a',
+          wordWrap: { width: cardW / 2 - 30 },
+          maxLines: 1,
         }).setOrigin(1, 0.5).setDepth(10);
         this.mainContainer.add(blockerText);
       }
@@ -414,11 +427,15 @@ export default class TrackBuilderPanel extends Phaser.Scene {
       }
     });
 
-    // Back button
-    const backBtn = this.add.text(20, height - 30, '← Назад', {
+    // Back button — safe zone from system navigation
+    const backBtnY = RS.closeBtnY(height);
+    const backBtnFs = RS.buttonFs(width);
+    const backBtn = this.add.text(RS.sidePad(width), backBtnY, '← Назад', {
       fontFamily: 'Arial',
-      fontSize: '14px',
+      fontSize: `${backBtnFs}px`,
       color: '#ff9fb8',
+      backgroundColor: '#1a0a14',
+      padding: { x: 10, y: 8 },
     }).setInteractive({ useHandCursor: true });
     backBtn.on('pointerdown', () => {
       if (this.time.now - this.lastInteractionTime < 300) return;
@@ -473,13 +490,13 @@ export default class TrackBuilderPanel extends Phaser.Scene {
 
     const overlay = this.add.rectangle(0, 0, width, height, 0x000000, 0.7).setOrigin(0);
     const checkmark = this.add.text(width / 2, height / 2 - 30, '✓', {
-      fontSize: '64px',
+      fontSize: `${Math.round(Math.min(64, width * 0.15))}px`,
       color: Phaser.Display.Color.IntegerToColor(stage.accentColor).rgba,
     }).setOrigin(0.5).setAlpha(0);
 
     const label = this.add.text(width / 2, height / 2 + 40, `${stage.title} готов!`, {
       fontFamily: 'Trebuchet MS',
-      fontSize: '20px',
+      fontSize: `${RS.headerFs(width)}px`,
       color: '#ffffff',
       fontStyle: 'bold',
     }).setOrigin(0.5).setAlpha(0);
@@ -544,11 +561,11 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     const totalTrackCost = this.calculateSpentMoney(true);
 
     if (gsm.getState().money < totalTrackCost) {
-      const { width } = this.cameras.main;
+      const { width, height } = this.cameras.main;
       UIFactory.createFeedbackToast(
         this,
         width / 2,
-        50,
+        RS.closeBtnY(height),
         'НЕДОСТАТОЧНО ДЕНЕГ',
         `Слишком много трат! У вас $${gsm.getState().money}, а на текущий момент счет составляет $${totalTrackCost}. Отредактируйте параметры!`,
         true
@@ -572,23 +589,25 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     overlayBg.setDepth(100);
 
     const panelW = Math.min(width - 40, 440);
-    const panelH = 260;
+    const panelH = Math.round(Math.min(260, height * 0.35));
     const panelBg = this.add.rectangle(width / 2, height / 2, panelW, panelH, 0x1f1f33).setStrokeStyle(2, 0x4a4a6a).setDepth(100);
 
-    const titleText = this.add.text(width / 2, height / 2 - 80, 'ВВЕДИ НАЗВАНИЕ ТРЕКА:', {
-      font: 'bold 22px Arial', color: '#ffffff'
+    const inputTitleFs = RS.headerFs(width);
+    const titleText = this.add.text(width / 2, height / 2 - Math.round(panelH * 0.3), 'ВВЕДИ НАЗВАНИЕ ТРЕКА:', {
+      font: `bold ${inputTitleFs}px Arial`, color: '#ffffff',
     }).setOrigin(0.5).setDepth(100);
 
     const nameDisplayW = panelW - 80;
+    const nameInputFs = RS.bodyFs(width) + 4;
     const nameBg = this.add.rectangle(width / 2, height / 2 - 20, nameDisplayW, 60, 0x0a0a1a)
       .setStrokeStyle(1, 0x9d4edd).setInteractive({ useHandCursor: true }).setDepth(100);
 
     const nameText = this.add.text(width / 2, height / 2 - 20, trackNameInput, {
-      font: '24px Arial', color: '#ffffff'
+      font: `${nameInputFs}px Arial`, color: '#ffffff',
     }).setOrigin(0.5).setDepth(100);
 
     const cursor = this.add.text(nameText.x + nameText.width / 2 + 2, height / 2 - 20, '_', {
-      font: '24px Arial', color: '#9d4edd'
+      font: `${nameInputFs}px Arial`, color: '#9d4edd',
     }).setOrigin(0, 0.5).setAlpha(1).setDepth(100);
 
     const cursorTween = this.tweens.add({
@@ -670,22 +689,23 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ENTER', onEnter);
 
     // confirm btn
-    const btnW = 160;
-    const btnH = 50;
-    const confirmBtn = this.add.rectangle(width / 2 + 90, height / 2 + 60, btnW, btnH, 0x9d4edd)
+    const overlayBtnFs = RS.buttonFs(width);
+    const btnW = Math.min(160, Math.round(panelW * 0.4));
+    const btnH = RS.minTouch() + 6;
+    const confirmBtn = this.add.rectangle(width / 2 + Math.round(panelW * 0.22), height / 2 + Math.round(panelH * 0.22), btnW, btnH, 0x9d4edd)
       .setInteractive({ useHandCursor: true }).setDepth(100);
     const confirmText = this.add.text(confirmBtn.x, confirmBtn.y, 'ВЫПУСТИТЬ', {
-      font: 'bold 16px Arial', color: '#ffffff'
+      font: `bold ${overlayBtnFs}px Arial`, color: '#ffffff',
     }).setOrigin(0.5).setDepth(100);
 
     confirmBtn.on('pointerdown', () => confirmBtn.setAlpha(0.7));
     confirmBtn.on('pointerup', confirmRelease);
 
     // cancel btn
-    const cancelBtn = this.add.rectangle(width / 2 - 90, height / 2 + 60, btnW, btnH, 0x4a4a6a)
+    const cancelBtn = this.add.rectangle(width / 2 - Math.round(panelW * 0.22), height / 2 + Math.round(panelH * 0.22), btnW, btnH, 0x4a4a6a)
       .setInteractive({ useHandCursor: true }).setDepth(100);
     const cancelText = this.add.text(cancelBtn.x, cancelBtn.y, 'НАЗАД', {
-      font: 'bold 16px Arial', color: '#ffffff'
+      font: `bold ${overlayBtnFs}px Arial`, color: '#ffffff',
     }).setOrigin(0.5).setDepth(100);
 
     cancelBtn.on('pointerdown', () => cancelBtn.setAlpha(0.7));

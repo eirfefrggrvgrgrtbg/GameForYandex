@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GameStateManager, type PremiumUpgradeKey } from '../core/GameStateManager';
 import { UIFactory } from '../ui/UIFactory';
+import { RS } from '../ui/ResponsiveScale';
 
 type ShopItem = {
   key: PremiumUpgradeKey;
@@ -64,10 +65,19 @@ export default class PremiumShopPanel extends Phaser.Scene {
 
     const cardW = Math.min(width - 24, 700);
     const cardX = (width - cardW) / 2;
-    const cardH = Phaser.Math.Clamp(Math.round(height * 0.18), 126, 164);
+    const isMobile = RS.isMobile(width);
+    // On mobile, use more height to avoid wrapping overlap with button
+    const cardH = isMobile
+      ? Phaser.Math.Clamp(Math.round(height * 0.185), 136, 164)
+      : Phaser.Math.Clamp(Math.round(height * 0.18), 126, 164);
+    // text area for effect/price is the space to the left of the button
+    const btnW = isMobile ? 70 : 100;
+    const textAreaW = cardW - 74 - btnW - 24; // icon(74) + btn + padding
     const gap = 12;
     const listTop = Math.round(height * 0.17);
-    const viewportHeight = height - listTop - 92;
+    // Bottom inset must clear the close button (safe zone ~max(56,h*0.075) + button height)
+    const bottomInset = Math.max(110, Math.round(height * 0.16));
+    const viewportHeight = height - listTop - bottomInset;
 
     const list = this.add.container(0, listTop);
     let y = 0;
@@ -96,32 +106,39 @@ export default class PremiumShopPanel extends Phaser.Scene {
       });
       list.add(title);
 
+      const effectFontSize = isMobile
+        ? Phaser.Math.Clamp(Math.round(cardH * 0.082), 10, 12)
+        : Phaser.Math.Clamp(Math.round(cardH * 0.1), 11, 16);
       const effect = this.add.text(cardX + 74, y + 46, item.effect, {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.1), 12, 16)}px`,
+        fontSize: `${effectFontSize}px`,
         color: '#b9b6cf',
-        wordWrap: { width: Math.max(160, cardW - 230) },
+        wordWrap: { width: Math.max(140, textAreaW) },
       });
       list.add(effect);
 
-      const priceLabel = owned ? 'АКТИВНО (НАВСЕГДА)' : `${item.price.toLocaleString()} рублей`;
-      const price = this.add.text(cardX + 74, y + cardH - 24, priceLabel, {
+      const priceLabel = owned ? 'АКТИВНО (НАВСЕГДА)' : `${item.price.toLocaleString()} руб.`;
+      const price = this.add.text(cardX + 74, y + cardH - 26, priceLabel, {
         fontFamily: 'monospace',
-        fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.09), 11, 14)}px`,
+        fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.09), 10, 14)}px`,
         color: owned ? '#66ffb0' : '#ffde8a',
       });
       list.add(price);
 
       const btnLabel = owned ? 'КУПЛЕНО' : 'КУПИТЬ';
       const btnColor = owned ? '#2a7f4f' : '#3a0ca3';
+      const btnFontSize = isMobile
+        ? Phaser.Math.Clamp(Math.round(cardH * 0.1), 11, 15)
+        : Phaser.Math.Clamp(Math.round(cardH * 0.12), 12, 18);
+      const btnPad = isMobile ? { x: 10, y: 8 } : { x: 16, y: 10 };
 
-      const btn = this.add.text(cardX + cardW - 18, y + cardH / 2, btnLabel, {
+      const btn = this.add.text(cardX + cardW - 14, y + cardH / 2, btnLabel, {
         fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
-        fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.12), 12, 18)}px`,
+        fontSize: `${btnFontSize}px`,
         color: '#ffffff',
         backgroundColor: btnColor,
         fontStyle: 'bold',
-        padding: { x: 16, y: 10 },
+        padding: btnPad,
       }).setOrigin(1, 0.5);
       list.add(btn);
 

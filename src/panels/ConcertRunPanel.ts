@@ -3,6 +3,7 @@ import { GameStateManager } from '../core/GameStateManager';
 import { UIFactory } from '../ui/UIFactory';
 import { CareerManager } from '../logic/CareerManager';
 import type { ConcertSessionResult } from '../logic/CareerManager';
+import { RS } from '../ui/ResponsiveScale';
 import { getConcertScenariosByTier, type ConcertAnswer, type ConcertAnswerEffects, type ConcertScenario, type ConcertTier } from '../data/ConcertScenarios';
 
 type Totals = {
@@ -96,7 +97,7 @@ export default class ConcertRunPanel extends Phaser.Scene {
     const blockedReason = this.getBlockedReason(cfg.minStage, cfg.minFans, cfg.energyCost, cfg.entryCost);
 
     if (blockedReason) {
-      UIFactory.createFeedbackToast(this, width / 2, height - 96, 'КОНЦЕРТ НЕДОСТУПЕН', blockedReason, true);
+      UIFactory.createFeedbackToast(this, width / 2, RS.closeBtnY(height) - 40, 'КОНЦЕРТ НЕДОСТУПЕН', blockedReason, true);
       this.time.delayedCall(300, () => this.cancelToSelection());
       return;
     }
@@ -104,31 +105,32 @@ export default class ConcertRunPanel extends Phaser.Scene {
     this.drawBackground(width, height);
 
     this.titleText = UIFactory.createHeader(this, cfg.title, width);
-    this.subtitleText = this.add.text(width / 2, 78, `${cfg.venue} • Риск: ${cfg.riskLabel}`, {
+    const isMobile = RS.isMobile(width);
+    this.subtitleText = this.add.text(width / 2, Math.round(height * 0.092), `${cfg.venue} • Риск: ${cfg.riskLabel}`, {
       fontFamily: 'Arial',
-      fontSize: '13px',
+      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.032), 11, 14)}px`,
       color: '#f1d4ff',
       align: 'center',
     }).setOrigin(0.5);
 
-    this.progressText = this.add.text(width / 2, 102, '', {
+    this.progressText = this.add.text(width / 2, Math.round(height * 0.12), '', {
       fontFamily: 'monospace',
-      fontSize: '13px',
+      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.032), 11, 14)}px`,
       color: '#b9ffe6',
       fontStyle: 'bold',
     }).setOrigin(0.5);
 
-    this.backButton = this.add.text(16, 34, '← Назад', {
+    this.backButton = this.add.text(16, Math.round(height * 0.04), '← Назад', {
       fontFamily: 'Arial',
-      fontSize: '14px',
+      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.034), 12, 15)}px`,
       color: '#ffd5ef',
       backgroundColor: '#3a1d58',
-      padding: { x: 10, y: 5 },
+      padding: { x: isMobile ? 8 : 10, y: isMobile ? 4 : 5 },
     }).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.cancelToSelection());
 
     const pool = getConcertScenariosByTier(this.tier);
     if (pool.length < cfg.questionCount) {
-      UIFactory.createFeedbackToast(this, width / 2, height - 96, 'ОШИБКА ДАННЫХ', 'Недостаточно сценариев для этого концерта.', true);
+      UIFactory.createFeedbackToast(this, width / 2, RS.closeBtnY(height) - 40, 'ОШИБКА ДАННЫХ', 'Недостаточно сценариев для этого концерта.', true);
       this.time.delayedCall(300, () => this.cancelToSelection());
       return;
     }
@@ -140,7 +142,7 @@ export default class ConcertRunPanel extends Phaser.Scene {
   private drawBackground(width: number, height: number) {
     const bgKey = BG_BY_TIER[this.tier];
     if (this.textures.exists(bgKey)) {
-      this.add.image(width / 2, height / 2, bgKey).setDisplaySize(width, height);
+      this.addCoverImage(bgKey, width / 2, height / 2, width, height);
     } else {
       UIFactory.createModalBackground(this, width, height);
     }
@@ -191,14 +193,15 @@ export default class ConcertRunPanel extends Phaser.Scene {
       this.progressText.setText(`Сценарий ${this.currentIndex + 1}/${this.scenarios.length}`);
     }
 
-    const questionCardY = 132;
-    const questionCardH = Math.round(height * 0.235);
+    const answersCount = scenario.answers.length;
+    const questionCardY = Math.round(height * 0.155);
+    const questionCardH = Phaser.Math.Clamp(Math.round(height * 0.205), 92, Math.round(height * 0.27));
     const questionCardW = Math.min(width - 24, 720);
     const questionCardX = (width - questionCardW) / 2;
 
-    const sceneTag = this.add.text(width / 2, questionCardY - 20, 'СИТУАЦИЯ НА СЦЕНЕ', {
+    const sceneTag = this.add.text(width / 2, questionCardY - Math.round(height * 0.024), 'СИТУАЦИЯ НА СЦЕНЕ', {
       fontFamily: 'monospace',
-      fontSize: '11px',
+      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.026), 10, 12)}px`,
       color: '#f4d8ff',
       align: 'center',
     }).setOrigin(0.5);
@@ -225,9 +228,17 @@ export default class ConcertRunPanel extends Phaser.Scene {
 
     this.questionContainer.add([questionGlow, sceneTag, questionBg, questionText]);
 
-    const answersTop = questionCardY + questionCardH + 14;
-    const cardHeight = Phaser.Math.Clamp(Math.round(height * 0.13), 86, 130);
-    const gap = 9;
+    const answersTop = questionCardY + questionCardH + Math.max(10, Math.round(height * 0.018));
+    const answersBottom = height - Math.max(10, Math.round(height * 0.02));
+    const baseGap = Phaser.Math.Clamp(Math.round(height * 0.012), 5, 10);
+    const availableAnswersH = Math.max(110, answersBottom - answersTop);
+    let gap = baseGap;
+    let cardHeight = Math.floor((availableAnswersH - gap * (answersCount - 1)) / Math.max(1, answersCount));
+    if (cardHeight < 62) {
+      gap = Math.max(4, Math.round(baseGap * 0.7));
+      cardHeight = Math.floor((availableAnswersH - gap * (answersCount - 1)) / Math.max(1, answersCount));
+    }
+    cardHeight = Phaser.Math.Clamp(cardHeight, 58, 130);
 
     scenario.answers.forEach((answer, idx) => {
       const y = answersTop + idx * (cardHeight + gap);
@@ -259,19 +270,20 @@ export default class ConcertRunPanel extends Phaser.Scene {
     bg.lineStyle(1.5, this.currentPalette.secondary, 0.65);
     bg.strokeRoundedRect(x, y, cardW, h, 12);
 
-    const choiceBadge = this.add.circle(x + 22, y + h / 2, 14, this.currentPalette.secondary, 0.92);
+    const badgeR = Phaser.Math.Clamp(Math.round(h * 0.16), 10, 14);
+    const choiceBadge = this.add.circle(x + 20 + badgeR, y + h / 2, badgeR, this.currentPalette.secondary, 0.92);
     const choiceLabel = this.add.text(choiceBadge.x, choiceBadge.y, String.fromCharCode(65 + idx), {
       fontFamily: 'monospace',
-      fontSize: '13px',
+      fontSize: `${Phaser.Math.Clamp(Math.round(badgeR * 0.95), 10, 13)}px`,
       fontStyle: 'bold',
       color: '#07121d',
     }).setOrigin(0.5);
 
-    const label = this.add.text(x + 44, y + h / 2, answer.text, {
+    const label = this.add.text(x + 34 + badgeR * 2, y + h / 2, answer.text, {
       fontFamily: '"Helvetica Neue", Arial, sans-serif',
       fontSize: `${Phaser.Math.Clamp(Math.round(h * 0.22), 13, 20)}px`,
       color: '#f8f5ff',
-      wordWrap: { width: cardW - 56, useAdvancedWrap: true },
+      wordWrap: { width: cardW - (42 + badgeR * 2), useAdvancedWrap: true },
     }).setOrigin(0, 0.5);
 
     const zone = this.add.zone(x, y, cardW, h).setOrigin(0).setInteractive({ useHandCursor: true });
@@ -337,6 +349,32 @@ export default class ConcertRunPanel extends Phaser.Scene {
 
     container.add([bg, choiceBadge, choiceLabel, label, zone]);
     return container;
+  }
+
+  private addCoverImage(key: string, x: number, y: number, w: number, h: number): Phaser.GameObjects.Image {
+    const image = this.add.image(x, y, key);
+    const frame = this.textures.getFrame(key);
+
+    if (!frame) {
+      return image.setDisplaySize(w, h);
+    }
+
+    const srcW = frame.cutWidth;
+    const srcH = frame.cutHeight;
+    const targetRatio = w / h;
+    const srcRatio = srcW / srcH;
+
+    if (srcRatio > targetRatio) {
+      const cropW = Math.round(srcH * targetRatio);
+      const cropX = Math.round((srcW - cropW) / 2);
+      image.setCrop(cropX, 0, cropW, srcH);
+    } else if (srcRatio < targetRatio) {
+      const cropH = Math.round(srcW / targetRatio);
+      const cropY = Math.round((srcH - cropH) / 2);
+      image.setCrop(0, cropY, srcW, cropH);
+    }
+
+    return image.setDisplaySize(w, h);
   }
 
   private applyEffects(effects: ConcertAnswerEffects) {

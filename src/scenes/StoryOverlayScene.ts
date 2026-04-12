@@ -55,36 +55,39 @@ export default class StoryOverlayScene extends Phaser.Scene {
 
     this.add.rectangle(0, 0, width, height, 0x000000, 0.97).setOrigin(0).setInteractive();
 
-    this.add.text(width / 2, Math.round(height * 0.12), this.title, {
+    const titleY = Math.round(height * 0.1);
+    this.add.text(width / 2, titleY, this.title, {
       fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.042), 18, 34)}px`,
+      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.052), 18, 34)}px`,
       color: '#e0aaff',
       fontStyle: 'bold',
       align: 'center',
+      wordWrap: { width: width * 0.9 },
     }).setOrigin(0.5);
 
-    this.bodyText = this.add.text(width / 2, Math.round(height * 0.26), '', {
+    this.bodyText = this.add.text(width / 2, Math.round(height * 0.22), '', {
       fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.03), 16, 26)}px`,
+      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.038), 14, 26)}px`,
       color: '#d7d7ea',
       align: 'left',
       lineSpacing: 8,
-      wordWrap: { width: Math.min(width * 0.86, 920) },
+      wordWrap: { width: Math.min(width * 0.88, 920) },
     }).setOrigin(0.5, 0);
 
+    const safeBottom = Math.max(56, Math.round(height * 0.08));
     const hintText = this.completeButtonText
       ? 'Нажми в любом месте, чтобы листать реплики'
       : 'Нажми в любом месте, чтобы продолжить';
 
-    this.add.text(width / 2, height - Math.round(height * 0.08), hintText, {
+    this.add.text(width / 2, height - safeBottom, hintText, {
       fontFamily: 'Arial',
-      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.024), 12, 18)}px`,
+      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.028), 12, 18)}px`,
       color: '#8a84a5',
       align: 'center',
     }).setOrigin(0.5);
 
     if (this.completeButtonText) {
-      this.completeButton = this.add.text(width / 2, height - Math.round(height * 0.16), this.completeButtonText, {
+      this.completeButton = this.add.text(width / 2, height - safeBottom - 56, this.completeButtonText, {
         fontFamily: 'Arial',
         fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.028), 14, 20)}px`,
         color: '#0b0b0b',

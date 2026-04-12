@@ -3,6 +3,7 @@ import BasePanel from './BasePanel';
 import { CareerManager } from '../logic/CareerManager';
 import { GameStateManager } from '../core/GameStateManager';
 import { UIFactory } from '../ui/UIFactory';
+import { RS } from '../ui/ResponsiveScale';
 import type { ConcertModeConfig } from '../logic/CareerManager';
 import type { ConcertTier } from '../data/ConcertScenarios';
 
@@ -61,7 +62,8 @@ export default class ConcertPanel extends BasePanel {
 
     this.createAmbientLights(width, height);
 
-    this.add.text(width / 2, Math.max(78, Math.round(height * 0.102)), 'Выбери площадку: левая дешёвая, центр средняя, правая дорогая', {
+    const infoY = Math.max(78, Math.round(height * 0.102));
+    this.add.text(width / 2, infoY, 'Выбери площадку: левая дешёвая, центр средняя, правая дорогая', {
       fontFamily: 'Arial',
       fontSize: '12px',
       color: '#f9a7cc',
@@ -70,12 +72,16 @@ export default class ConcertPanel extends BasePanel {
       wordWrap: { width: Math.min(760, width - 24) },
     }).setOrigin(0.5);
 
-    const top = Math.max(124, Math.round(height * 0.16));
-    const bottom = height - 92;
-    const cardHeight = Math.max(280, bottom - top);
-    const sidePad = 14;
-    const colGap = 10;
+    const sidePad = Phaser.Math.Clamp(Math.round(width * 0.03), 10, 18);
+    const colGap = Phaser.Math.Clamp(Math.round(width * 0.02), 8, 14);
     const colWidth = Math.max(106, (width - sidePad * 2 - colGap * 2) / 3);
+    const minCardH = Math.max(210, Math.round(colWidth * 1.62));
+    const maxCardH = Math.max(minCardH + 24, Math.round(height * 0.72));
+    const idealCardH = Math.round(colWidth * 2.03);
+    const bottomInset = Math.max(88, Math.round(height * 0.12));
+    const maxAreaH = Math.max(minCardH, height - (infoY + 26) - bottomInset);
+    const cardHeight = Phaser.Math.Clamp(Math.min(maxAreaH, idealCardH), minCardH, maxCardH);
+    const top = Math.max(infoY + 24, Math.round((height - bottomInset - cardHeight) / 2));
 
     CONCERT_CARD_DEFS.forEach((def, index) => {
       const cfg = CareerManager.getConcertModeConfig(def.tier, state.stage, state.fans);
@@ -106,15 +112,15 @@ export default class ConcertPanel extends BasePanel {
   }) {
     const { x, y, width, height, def, cfg, blocker, index } = params;
     const isLocked = !!blocker;
-    const rowGap = 17;
+    const uiScale = Phaser.Math.Clamp(Math.min(width / 132, height / 280), 0.74, 1.08);
+    const rowGap = Math.max(11, Math.round(16 * uiScale));
     const gsmState = GameStateManager.getInstance().getState();
 
     const container = this.add.container(x, y);
     container.setAlpha(0);
     container.y += 28;
 
-    const image = this.add.image(width / 2, height / 2, def.imageKey)
-      .setDisplaySize(width, height)
+    const image = this.createCoverImage(def.imageKey, width / 2, height / 2, width, height)
       .setAlpha(isLocked ? 0.3 : 0.58);
     if (isLocked) {
       image.setTint(0x9a9a9a);
@@ -122,41 +128,46 @@ export default class ConcertPanel extends BasePanel {
 
     const darkOverlay = this.add.graphics();
     darkOverlay.fillStyle(0x05060d, isLocked ? 0.85 : 0.68);
-    darkOverlay.fillRoundedRect(0, 0, width, height, 16);
+    const rad = Math.max(12, Math.round(16 * uiScale));
+    darkOverlay.fillRoundedRect(0, 0, width, height, rad);
 
     const frame = this.add.graphics();
     const drawFrame = (glow: boolean) => {
       frame.clear();
       frame.lineStyle(glow ? 2.5 : 1.5, glow ? def.accent : 0x6d4ea1, glow ? 0.95 : 0.72);
-      frame.strokeRoundedRect(0, 0, width, height, 16);
+      frame.strokeRoundedRect(0, 0, width, height, rad);
       if (glow && !isLocked) {
         frame.fillStyle(def.accent, 0.1);
-        frame.fillRoundedRect(0, 0, width, height, 16);
+        frame.fillRoundedRect(0, 0, width, height, rad);
       }
     };
     drawFrame(false);
 
-    const topTag = this.add.text(width / 2, 18, `${def.shortLabel} • ${def.title}`, {
+    const topTagY = Math.round(16 * uiScale);
+    const topTag = this.add.text(width / 2, topTagY, `${def.shortLabel} • ${def.title}`, {
       fontFamily: 'monospace',
-      fontSize: '11px',
+      fontSize: `${Phaser.Math.Clamp(Math.round(11 * uiScale), 9, 12)}px`,
       color: '#f8f4ff',
       fontStyle: 'bold',
       align: 'center',
     }).setOrigin(0.5);
 
-    const venueText = this.add.text(width / 2, 40, cfg.venue, {
+    const venueY = topTagY + Math.max(17, Math.round(20 * uiScale));
+    const venueText = this.add.text(width / 2, venueY, cfg.venue, {
       fontFamily: 'Arial',
-      fontSize: '10px',
+      fontSize: `${Phaser.Math.Clamp(Math.round(10 * uiScale), 8, 11)}px`,
       color: '#f0d8ff',
       align: 'center',
       wordWrap: { width: width - 14 },
     }).setOrigin(0.5);
 
-    const subtitle = this.add.text(width / 2, 59, `${def.subtitle} • ${cfg.riskLabel}`, {
+    const subtitleY = venueY + Math.max(16, Math.round(18 * uiScale));
+    const subtitle = this.add.text(width / 2, subtitleY, `${def.subtitle} • ${cfg.riskLabel}`, {
       fontFamily: 'Arial',
-      fontSize: '10px',
+      fontSize: `${Phaser.Math.Clamp(Math.round(10 * uiScale), 8, 11)}px`,
       color: '#d3c7ea',
       align: 'center',
+      wordWrap: { width: width - 16 },
     }).setOrigin(0.5);
 
     const statLines = [
@@ -167,43 +178,50 @@ export default class ConcertPanel extends BasePanel {
       `Листены ${cfg.potential.listens.min}..${cfg.potential.listens.max}`,
     ];
 
-    let statY = 96;
+    const ctaH = Phaser.Math.Clamp(Math.round(36 * uiScale), 30, 42);
+    const ctaY = height - ctaH - Math.max(8, Math.round(10 * uiScale));
+    const statsTop = subtitleY + Math.max(12, Math.round(14 * uiScale));
+    const statsAreaH = Math.max(48, ctaY - statsTop - 10);
+    const statStep = Math.max(11, Math.floor(statsAreaH / statLines.length));
+    let statY = statsTop;
     statLines.forEach((line, lineIdx) => {
       const stat = this.add.text(width / 2, statY, line, {
         fontFamily: lineIdx < 2 ? 'monospace' : 'Arial',
-        fontSize: lineIdx < 2 ? '11px' : '10px',
+        fontSize: `${lineIdx < 2
+          ? Phaser.Math.Clamp(Math.round(11 * uiScale), 9, 12)
+          : Phaser.Math.Clamp(Math.round(10 * uiScale), 8, 11)}px`,
         color: lineIdx < 2 ? '#9bf9c5' : '#f1ecff',
         align: 'center',
         stroke: '#000000',
         strokeThickness: 2,
       }).setOrigin(0.5);
       container.add(stat);
-      statY += rowGap;
+      statY += Math.min(rowGap, statStep);
     });
 
-    const ctaY = height - 62;
     const ctaBg = this.add.graphics();
     ctaBg.fillStyle(isLocked ? 0x3a334d : 0x24153f, 0.94);
-    ctaBg.fillRoundedRect(10, ctaY, width - 20, 40, 12);
+    ctaBg.fillRoundedRect(10, ctaY, width - 20, ctaH, 12);
     ctaBg.lineStyle(1.3, isLocked ? 0x8a7aa8 : def.accent, 0.9);
-    ctaBg.strokeRoundedRect(10, ctaY, width - 20, 40, 12);
+    ctaBg.strokeRoundedRect(10, ctaY, width - 20, ctaH, 12);
 
-    const ctaText = this.add.text(width / 2, ctaY + 20, isLocked ? 'ЗАБЛОКИРОВАНО' : 'ВЫБРАТЬ', {
+    const ctaText = this.add.text(width / 2, ctaY + ctaH / 2, isLocked ? 'ЗАБЛОКИРОВАНО' : 'ВЫБРАТЬ', {
       fontFamily: 'Arial',
-      fontSize: '11px',
+      fontSize: `${Phaser.Math.Clamp(Math.round(11 * uiScale), 9, 12)}px`,
       color: isLocked ? '#c6b6da' : '#ffffff',
       fontStyle: 'bold',
     }).setOrigin(0.5);
 
     let blockerText: Phaser.GameObjects.Text | undefined;
     if (blocker) {
-      blockerText = this.add.text(width / 2, height - 16, blocker, {
+      blockerText = this.add.text(width / 2, ctaY - 10, blocker, {
         fontFamily: 'Arial',
-        fontSize: '9px',
+        fontSize: `${Phaser.Math.Clamp(Math.round(9 * uiScale), 8, 10)}px`,
         color: '#ff8484',
         align: 'center',
-        wordWrap: { width: width - 8 },
-      }).setOrigin(0.5);
+        wordWrap: { width: width - 12 },
+        maxLines: 2,
+      }).setOrigin(0.5, 1);
     }
 
     container.add([image, darkOverlay, frame, topTag, venueText, subtitle, ctaBg, ctaText]);
@@ -235,7 +253,7 @@ export default class ConcertPanel extends BasePanel {
         UIFactory.createFeedbackToast(
           this,
           this.cameras.main.width / 2,
-          this.cameras.main.height - 94,
+          Math.min(RS.closeBtnY(this.cameras.main.height) - 36, this.cameras.main.height - 70),
           'КОНЦЕРТ ЗАКРЫТ',
           blocker || 'Условия не выполнены.',
           true,
@@ -289,6 +307,32 @@ export default class ConcertPanel extends BasePanel {
       delay: 80 + index * 110,
       ease: 'Back.easeOut',
     });
+  }
+
+  private createCoverImage(key: string, x: number, y: number, w: number, h: number): Phaser.GameObjects.Image {
+    const img = this.add.image(x, y, key);
+    const frame = this.textures.getFrame(key);
+
+    if (!frame) {
+      return img.setDisplaySize(w, h);
+    }
+
+    const srcW = frame.cutWidth;
+    const srcH = frame.cutHeight;
+    const targetRatio = w / h;
+    const srcRatio = srcW / srcH;
+
+    if (srcRatio > targetRatio) {
+      const cropW = Math.round(srcH * targetRatio);
+      const cropX = Math.round((srcW - cropW) / 2);
+      img.setCrop(cropX, 0, cropW, srcH);
+    } else if (srcRatio < targetRatio) {
+      const cropH = Math.round(srcW / targetRatio);
+      const cropY = Math.round((srcH - cropH) / 2);
+      img.setCrop(0, cropY, srcW, cropH);
+    }
+
+    return img.setDisplaySize(w, h);
   }
 
   private createAmbientLights(width: number, height: number) {

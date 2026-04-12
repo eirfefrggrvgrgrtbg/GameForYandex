@@ -54,17 +54,18 @@ export default class TimingGame extends Phaser.Scene {
     this.roundsTotal = Math.max(1, this.cfg.timingRoundsOverride ?? diff.timingRounds);
     const { width, height } = this.cameras.main;
     const cx = width / 2;
+    const isSmall = width < 480;
 
     this.add.rectangle(0, 0, width, height, 0x06060f).setOrigin(0);
     this.add.rectangle(cx, 0, width, 5, diff.accentColor).setOrigin(0.5, 0);
 
     // Tier badge
     this.add.text(width - 10, 8, diff.label, {
-      font: 'bold 12px Arial', color: diff.accentHex,
+      font: `bold ${isSmall ? 11 : 12}px Arial`, color: diff.accentHex,
     }).setOrigin(1, 0);
 
-    this.add.text(cx, 28, '🎵 ПОПАДИ В ТАКТ', { font: 'bold 20px Arial', color: diff.accentHex }).setOrigin(0.5);
-    this.add.text(cx, 52, 'Нажми когда ползунок в зелёной зоне!', { font: '12px Arial', color: '#aaa' }).setOrigin(0.5);
+    this.add.text(cx, 28, '🎵 ПОПАДИ В ТАКТ', { font: `bold ${isSmall ? 17 : 20}px Arial`, color: diff.accentHex }).setOrigin(0.5);
+    this.add.text(cx, 52, 'Нажми когда ползунок в зелёной зоне!', { font: `${isSmall ? 11 : 12}px Arial`, color: '#aaa' }).setOrigin(0.5);
 
     this.roundText = this.add.text(cx, 74, `Раунд 1 / ${this.roundsTotal}`, {
       font: '14px Arial', color: '#fff',
@@ -76,9 +77,10 @@ export default class TimingGame extends Phaser.Scene {
       this.add.circle(dotX, 98, 8, 0x222244).setName(`dot_${i}`);
     }
 
-    // Bar track
+    // Bar track — use full width with responsive padding
+    const trackPad = isSmall ? 20 : 30;
     const trackY = height / 2;
-    const trackW = width - 60;
+    const trackW = width - trackPad * 2;
     this.add.rectangle(cx, trackY, trackW, 28, 0x1a1a2e).setOrigin(0.5);
 
     // Real green zone (center 30% of track)
@@ -96,22 +98,27 @@ export default class TimingGame extends Phaser.Scene {
 
     this.barGraphics = this.add.graphics();
     this.comboText = this.add.text(cx, trackY + 46, '', {
-      font: 'bold 14px Arial', color: '#FFD700',
+      font: `bold ${isSmall ? 13 : 14}px Arial`, color: '#FFD700',
     }).setOrigin(0.5);
 
-    // Hit button
+    // Hit button — responsive size
+    const btnW = Math.min(Math.round(width * 0.52), 240);
+    const btnH = Math.max(56, Math.round(height * 0.082));
+    const btnY = trackY + Math.round(height * 0.16);
     const btn = this.add
-      .rectangle(cx, trackY + 108, 200, 60, 0x1a1a2e)
+      .rectangle(cx, btnY, btnW, btnH, 0x1a1a2e)
       .setStrokeStyle(3, diff.accentColor)
       .setInteractive();
-    this.add.text(cx, trackY + 108, '🎤  БИТ!', {
-      font: 'bold 22px Arial', color: diff.accentHex,
+    this.add.text(cx, btnY, `🎤  БИТ!`, {
+      font: `bold ${isSmall ? 20 : 22}px Arial`, color: diff.accentHex,
     }).setOrigin(0.5);
 
     btn.on('pointerdown', () => this.onHit());
     this.input.keyboard?.on('keydown-SPACE', () => this.onHit());
 
-    this.add.text(cx, height - 18, '(пробел или нажми)', {
+    // Help text at safe distance from bottom
+    const helpY = height - Math.max(28, Math.round(height * 0.04));
+    this.add.text(cx, helpY, '(пробел или нажми)', {
       font: '11px Arial', color: '#333',
     }).setOrigin(0.5);
   }
@@ -124,7 +131,8 @@ export default class TimingGame extends Phaser.Scene {
     this.barPos = Phaser.Math.Clamp(this.barPos, 0, 1);
 
     const { width, height } = this.cameras.main;
-    const trackW = width - 60;
+    const trackPad = width < 480 ? 20 : 30;
+    const trackW = width - trackPad * 2;
     const trackY = height / 2;
     const barX = (width / 2 - trackW / 2) + this.barPos * trackW;
 
@@ -238,34 +246,49 @@ export default class TimingGame extends Phaser.Scene {
 
     const { width, height } = this.cameras.main;
     const cx = width / 2;
-    const cy = height / 2;
     const gc = GRADE_COLORS[result.grade];
 
-    this.add.rectangle(0, 0, width, height, 0x000000, 0.78).setOrigin(0).setDepth(20).setInteractive();
-    this.add.text(cx, cy - 92, 'РЕЗУЛЬТАТ', { font: 'bold 20px Arial', color: '#fff' }).setOrigin(0.5).setDepth(21);
-    this.add.text(cx, cy - 28, result.grade, { font: 'bold 90px Arial', color: gc }).setOrigin(0.5).setDepth(21);
+    this.add.rectangle(0, 0, width, height, 0x000000, 0.72).setOrigin(0).setDepth(19).setInteractive();
+    const safeB  = Math.max(52, Math.round(height * 0.08));
+    const cardTop = Math.round(height * 0.12);
+    const cardBot = height - safeB;
+    const cardH   = cardBot - cardTop;
+    const cardW   = Math.min(width - 16, 440);
+    const gradeFs = Phaser.Math.Clamp(Math.round(Math.min(width * 0.24, cardH * 0.28)), 56, 96);
+    const statFs  = Phaser.Math.Clamp(Math.round(width * 0.034), 12, 15);
+    const btnFs   = Phaser.Math.Clamp(Math.round(width * 0.044), 15, 18);
+
+    this.add.rectangle(cx, cardTop + cardH / 2, cardW, cardH, 0x06060f, 0.97)
+      .setStrokeStyle(1.5, diff.accentColor, 0.85).setOrigin(0.5).setDepth(20);
+
+    this.add.text(cx, cardTop + 18, 'РЕЗУЛЬТАТ', {
+      font: `bold ${Phaser.Math.Clamp(Math.round(width * 0.048), 16, 20)}px Arial`, color: '#fff'
+    }).setOrigin(0.5).setDepth(21);
+    this.add.text(cx, cardTop + cardH * 0.30, result.grade, {
+      font: `bold ${gradeFs}px Arial`, color: gc
+    }).setOrigin(0.5).setDepth(21);
 
     const perfectHits = this.hits.filter(h => h >= 0.9).length;
-    this.add.text(cx, cy + 46, `Perfect: ${perfectHits}/${this.roundsTotal}  |  Серия ×${result.combo}`, {
-      font: '14px Arial', color: '#ccc',
+    this.add.text(cx, cardTop + cardH * 0.53, `Perfect: ${perfectHits}/${this.roundsTotal}  |  Серия ×${result.combo}`, {
+      font: `${statFs}px Arial`, color: '#ccc',
     }).setOrigin(0.5).setDepth(21);
     if (typeof result.requiredHitsForLevel === 'number') {
       const flowOk = result.levelUpQualified ? '✓ Навык засчитан' : '✗ Навык не засчитан';
-      this.add.text(cx, cy + 56, `Попаданий: ${successHits}/${this.roundsTotal} (нужно ${result.requiredHitsForLevel})  ${flowOk}`, {
-        font: '12px Arial', color: result.levelUpQualified ? '#00ff88' : '#ff6666',
+      this.add.text(cx, cardTop + cardH * 0.61, `Попаданий: ${successHits}/${this.roundsTotal} (нужно ${result.requiredHitsForLevel})  ${flowOk}`, {
+        font: `${Math.round(statFs * 0.87)}px Arial`, color: result.levelUpQualified ? '#00ff88' : '#ff6666',
       }).setOrigin(0.5).setDepth(21);
     }
-    this.add.text(cx, cy + 72, `+${result.expGained} EXP  |  Бонус трека: +${result.qualityBonus}%`, {
-      font: '14px Arial', color: diff.accentHex,
+    this.add.text(cx, cardTop + cardH * 0.69, `+${result.expGained} EXP  |  Бонус трека: +${result.qualityBonus}%`, {
+      font: `${statFs}px Arial`, color: diff.accentHex,
     }).setOrigin(0.5).setDepth(21);
-    this.add.text(cx, cy + 90, `Уровень сложности: ${diff.label}`, {
-      font: '12px Arial', color: diff.accentHex,
+    this.add.text(cx, cardTop + cardH * 0.77, `Уровень сложности: ${diff.label}`, {
+      font: `${Math.round(statFs * 0.87)}px Arial`, color: diff.accentHex,
     }).setOrigin(0.5).setDepth(21);
 
-    const cont = this.add.text(cx, cy + 124, '[ Продолжить ]', {
-      font: '18px Arial', color: diff.accentHex,
-      backgroundColor: '#002211', padding: { x: 20, y: 10 },
-    }).setOrigin(0.5).setInteractive().setDepth(21);
+    const cont = this.add.text(cx, cardBot - 10, '[ Продолжить ]', {
+      font: `bold ${btnFs}px Arial`, color: diff.accentHex,
+      backgroundColor: '#002211', padding: { x: 24, y: 12 },
+    }).setOrigin(0.5, 1).setInteractive().setDepth(21);
 
     cont.on('pointerdown', () => {
       this.scene.stop();

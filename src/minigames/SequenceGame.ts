@@ -4,7 +4,7 @@
  * Great for: beatmaking, visual.
  */
 import Phaser from 'phaser';
-import { calcResult, MinigameConfig, GRADE_COLORS } from './MinigameManager';
+import { calcResult, getDifficultyConfig, MinigameConfig, GRADE_COLORS } from './MinigameManager';
 
 const COLORS = [0xff4444, 0x44ff88, 0x4488ff, 0xffcc00];
 const LABELS = ['🔴', '🟢', '🔵', '🟡'];
@@ -43,25 +43,31 @@ export default class SequenceGame extends Phaser.Scene {
 
   create() {
     const { width, height } = this.cameras.main;
+    const isSmall = width < 480;
 
     this.add.rectangle(0, 0, width, height, 0x0a0a1a).setOrigin(0);
     this.add.rectangle(width / 2, 0, width, 4, 0xffcc00).setOrigin(0.5, 0);
 
     this.add.text(width / 2, 30, 'ЗАПОМНИ РИМ', {
-      font: 'bold 20px Arial', color: '#ffcc00'
+      font: `bold ${isSmall ? 17 : 20}px Arial`, color: '#ffcc00'
     }).setOrigin(0.5);
     this.add.text(width / 2, 58, 'Повтори последовательность!', {
-      font: '13px Arial', color: '#aaa'
+      font: `${isSmall ? 12 : 13}px Arial`, color: '#aaa'
     }).setOrigin(0.5);
 
     this.statusText = this.add.text(width / 2, 85, '👁 Смотри...', {
       font: '16px Arial', color: '#fff'
     }).setOrigin(0.5);
 
-    // Create 4 buttons in 2×2 grid
-    const bw = 100, bh = 100, gap = 20;
-    const startX = width / 2 - bw - gap / 2;
-    const startY = height / 2 - bh - gap / 2;
+    // Create 4 buttons in 2×2 grid — responsive
+    const maxBtnSize = Math.min(Math.round(width * 0.38), 130);
+    const gap = Math.round(width * 0.05);
+    const bw = maxBtnSize;
+    const bh = maxBtnSize;
+    const gridW = bw * 2 + gap;
+    const gridH = bh * 2 + gap;
+    const startX = (width - gridW) / 2;
+    const startY = Math.round(height / 2 - gridH / 2 + 10);
 
     for (let i = 0; i < 4; i++) {
       const col = i % 2;
@@ -75,7 +81,7 @@ export default class SequenceGame extends Phaser.Scene {
       btn.setName(`btn_${i}`);
 
       const lbl = this.add.text(bx, by, LABELS[i], {
-        font: '32px Arial'
+        font: `${Math.max(24, Math.round(bw * 0.3))}px Arial`
       }).setOrigin(0.5);
 
       this.buttons.push(btn);
@@ -141,19 +147,37 @@ export default class SequenceGame extends Phaser.Scene {
   private finish() {
     const completed = this.playerSeq.length === this.sequence.length;
     const score = completed ? Math.max(0, 1 - this.mistakes * 0.4) : Math.max(0, (this.playerSeq.length / this.sequence.length) - this.mistakes * 0.2);
-    const result = calcResult(score, this.config.baseExp);
+    const diff = getDifficultyConfig(this.config.skillLevel);
+    const result = calcResult(score, this.config.baseExp, diff);
 
     const { width, height } = this.cameras.main;
-    this.add.rectangle(0, 0, width, height, 0x000000, 0.75).setOrigin(0);
-    this.add.text(width / 2, height / 2 - 80, 'РЕЗУЛЬТАТ', { font: 'bold 22px Arial', color: '#fff' }).setOrigin(0.5);
-    this.add.text(width / 2, height / 2 - 10, result.grade, {
-      font: 'bold 100px Arial', color: GRADE_COLORS[result.grade]
-    }).setOrigin(0.5);
-    this.add.text(width / 2, height / 2 + 60, 'База: +1 очко навыка', { font: '18px Arial', color: '#ccc' }).setOrigin(0.5);
+    const safeB  = Math.max(52, Math.round(height * 0.08));
+    const cardTop = Math.round(height * 0.15);
+    const cardBot = height - safeB;
+    const cardH   = cardBot - cardTop;
+    const cardW   = Math.min(width - 16, 400);
+    const gradeFs = Phaser.Math.Clamp(Math.round(Math.min(width * 0.26, cardH * 0.30)), 60, 100);
+    const statFs  = Phaser.Math.Clamp(Math.round(width * 0.038), 13, 16);
+    const btnFs   = Phaser.Math.Clamp(Math.round(width * 0.044), 15, 18);
 
-    const cont = this.add.text(width / 2, height / 2 + 110, '[ Продолжить ]', {
-      font: '18px Arial', color: '#ffcc00', backgroundColor: '#111100', padding: { x: 20, y: 10 }
-    }).setOrigin(0.5).setInteractive();
+    this.add.rectangle(0, 0, width, height, 0x000000, 0.72).setOrigin(0);
+    this.add.rectangle(width / 2, cardTop + cardH / 2, cardW, cardH, 0x060610, 0.97)
+      .setStrokeStyle(1.5, 0xffcc00, 0.8).setOrigin(0.5);
+
+    this.add.text(width / 2, cardTop + 18, 'РЕЗУЛЬТАТ', {
+      font: `bold ${Phaser.Math.Clamp(Math.round(width * 0.05), 16, 22)}px Arial`, color: '#fff'
+    }).setOrigin(0.5);
+    this.add.text(width / 2, cardTop + cardH * 0.35, result.grade, {
+      font: `bold ${gradeFs}px Arial`, color: GRADE_COLORS[result.grade]
+    }).setOrigin(0.5);
+    this.add.text(width / 2, cardTop + cardH * 0.64, 'База: +1 очко навыка', {
+      font: `${statFs}px Arial`, color: '#ccc'
+    }).setOrigin(0.5);
+
+    const cont = this.add.text(width / 2, cardBot - 10, '[ Продолжить ]', {
+      font: `bold ${btnFs}px Arial`, color: '#ffcc00',
+      backgroundColor: '#111100', padding: { x: 24, y: 12 }
+    }).setOrigin(0.5, 1).setInteractive();
 
     cont.on('pointerdown', () => {
       this.scene.stop();

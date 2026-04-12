@@ -56,17 +56,19 @@ export default class WorkPanel extends BasePanel {
     const state = gsm.getState();
     const weeklyCost = gsm.getWeeklyLivingCost();
 
-    this.add.text(width / 2, 74, `Еженедельные расходы: $${weeklyCost}${state.livingCostDebt > 0 ? ` | Долг: $${state.livingCostDebt}` : ''}`, {
-      fontFamily: 'Arial', fontSize: '11px', color: state.livingCostDebt > 0 ? '#ff8fab' : '#9ad1ff', align: 'center'
+    const infoY1 = Math.round(height * 0.088);
+    const infoY2 = Math.round(height * 0.112);
+    this.add.text(width / 2, infoY1, `Еженедельные расходы: $${weeklyCost}${state.livingCostDebt > 0 ? ` | Долг: $${state.livingCostDebt}` : ''}`, {
+      fontFamily: 'Arial', fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.028), 10, 13)}px`, color: state.livingCostDebt > 0 ? '#ff8fab' : '#9ad1ff', align: 'center'
     }).setOrigin(0.5);
 
     if (gsm.isBurnoutActive(state)) {
-      this.add.text(width / 2, 91, '🔥 Выгорание активно: эффективность работы -30%', {
-        fontFamily: 'Arial', fontSize: '11px', color: '#ff9f6e', align: 'center', fontStyle: 'bold'
+      this.add.text(width / 2, infoY2, '🔥 Выгорание активно: эффективность работы -30%', {
+        fontFamily: 'Arial', fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.028), 10, 13)}px`, color: '#ff9f6e', align: 'center', fontStyle: 'bold'
       }).setOrigin(0.5);
     }
 
-    this.listStartY = gsm.isBurnoutActive(state) ? 122 : 110;
+    this.listStartY = gsm.isBurnoutActive(state) ? infoY2 + 18 : infoY1 + 18;
     this.cardsContainer = this.add.container(0, this.listStartY);
     this.buildJobs(width, height, this.listStartY);
   }

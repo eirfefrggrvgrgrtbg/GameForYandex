@@ -50,6 +50,8 @@ export default class TourRussiaQuizGame extends Phaser.Scene {
   private optionBg: Phaser.GameObjects.Graphics[] = [];
   private optionHit: Phaser.GameObjects.Rectangle[] = [];
   private optionText: Phaser.GameObjects.Text[] = [];
+  private optionY: [number, number] = [364, 462];
+  private optionH = 84;
 
   constructor() {
     super('TourRussiaQuizGame');
@@ -113,7 +115,8 @@ export default class TourRussiaQuizGame extends Phaser.Scene {
     }).setOrigin(1, 0);
 
     const qCardY = 170;
-    const qCardH = 166;
+    const qCardH = Math.max(120, Math.round(height * 0.24));
+    const exprFontSize = height < 640 ? 40 : 54;
     const qCard = this.add.graphics();
     qCard.fillStyle(0x0f1729, 0.95);
     qCard.fillRoundedRect(16, qCardY, width - 32, qCardH, 16);
@@ -126,15 +129,20 @@ export default class TourRussiaQuizGame extends Phaser.Scene {
       letterSpacing: 2,
     }).setOrigin(0.5);
 
-    this.expressionText = this.add.text(width / 2, qCardY + 88, '', {
-      font: 'bold 54px Arial',
+    this.expressionText = this.add.text(width / 2, qCardY + Math.round(qCardH * 0.56), '', {
+      font: `bold ${exprFontSize}px Arial`,
       color: '#f8fafc',
     }).setOrigin(0.5);
+
+    // Answer buttons — positioned relative to screen height for safe zone compliance
+    const btnH = Math.max(52, Math.round(height * 0.1));
+    const btn0Y = qCardY + qCardH + 16;
+    const btn1Y = btn0Y + btnH + 12;
 
     const makeAnswerButton = (idx: 0 | 1, y: number) => {
       const x = 16;
       const w = width - 32;
-      const h = 84;
+      const h = btnH;
 
       const g = this.add.graphics();
       g.fillStyle(0x121d33, 0.96);
@@ -142,12 +150,13 @@ export default class TourRussiaQuizGame extends Phaser.Scene {
       g.lineStyle(1.2, 0x334e7f, 0.8);
       g.strokeRoundedRect(x, y, w, h, 14);
 
-      const txt = this.add.text(width / 2, y + 42, '', {
-        font: 'bold 34px Arial',
+      const answerFontSize = h < 68 ? 26 : 34;
+      const txt = this.add.text(width / 2, y + h / 2, '', {
+        font: `bold ${answerFontSize}px Arial`,
         color: '#ecfeff',
       }).setOrigin(0.5);
 
-      const hit = this.add.rectangle(width / 2, y + h / 2, w, h, 0x000000, 0)
+      const hit = this.add.rectangle(width / 2, y + btnH / 2, w, btnH, 0x000000, 0)
         .setInteractive({ useHandCursor: true });
 
       hit.on('pointerdown', () => this.submitAnswer(idx));
@@ -165,8 +174,10 @@ export default class TourRussiaQuizGame extends Phaser.Scene {
       this.optionText[idx] = txt;
     };
 
-    makeAnswerButton(0, 364);
-    makeAnswerButton(1, 462);
+    makeAnswerButton(0, btn0Y);
+    makeAnswerButton(1, btn1Y);
+    this.optionY = [btn0Y, btn1Y];
+    this.optionH = btnH;
 
     this.nextQuestion();
   }
@@ -250,9 +261,9 @@ export default class TourRussiaQuizGame extends Phaser.Scene {
   private drawOption(index: 0 | 1, fill: number, stroke: number) {
     const { width } = this.cameras.main;
     const x = 16;
-    const y = index === 0 ? 364 : 462;
+    const y = this.optionY[index];
     const w = width - 32;
-    const h = 84;
+    const h = this.optionH;
 
     const g = this.optionBg[index];
     g.clear();

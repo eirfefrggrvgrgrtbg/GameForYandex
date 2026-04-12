@@ -71,7 +71,7 @@ export default class CareerSummaryPanel extends Phaser.Scene {
     // ── SCROLLABLE AREA ───────────────────────────────────────────────────────
     const padX = 14;
     const topY = 62;
-    const bottomY = H - 72;
+    const bottomY = H - Math.max(72, Math.round(H * 0.11));
     const visH = bottomY - topY;
 
     const maskRect = this.make.graphics();
@@ -220,7 +220,7 @@ export default class CareerSummaryPanel extends Phaser.Scene {
     }).setOrigin(0, 0.5);
 
     const totalVal = this.add.text(W - padX - 16, cy + 26, this.score.totalScore.toLocaleString('ru-RU'), {
-      fontFamily: 'Arial', fontSize: '26px', fontStyle: 'bold',
+      fontFamily: 'Arial', fontSize: `${Phaser.Math.Clamp(Math.round(W * 0.06), 20, 28)}px`, fontStyle: 'bold',
       color: '#f5c842',
       shadow: { offsetX: 0, offsetY: 0, color: '#ffcc00', blur: 14, fill: true },
     }).setOrigin(1, 0.5);
@@ -262,9 +262,9 @@ export default class CareerSummaryPanel extends Phaser.Scene {
     }
 
     // ── BOTTOM BUTTONS ────────────────────────────────────────────────────────
-    const btnY = H - 35;
-    const btnW = 145;
-    const btnH = 38;
+    const btnY = H - Math.max(40, Math.round(H * 0.06)) - 10;
+    const btnW = Phaser.Math.Clamp(Math.round(W * 0.37), 120, 160);
+    const btnH = Math.max(36, Math.round(H * 0.055));
     const gap = 10;
     const totalBtnW = btnW * 2 + gap;
     const btnStartX = (W - totalBtnW) / 2;

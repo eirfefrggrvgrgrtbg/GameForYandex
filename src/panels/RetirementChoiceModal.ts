@@ -1,6 +1,7 @@
 import { GameStateManager } from "../core/GameStateManager";
 import Phaser from 'phaser';
 import { CutsceneManager } from '../narrative/CutsceneManager';
+import { RS } from '../ui/ResponsiveScale';
 
 export default class RetirementChoiceModal extends Phaser.Scene {
   constructor() {
@@ -11,6 +12,8 @@ export default class RetirementChoiceModal extends Phaser.Scene {
     const width = this.cameras.main.width;
     const height = this.cameras.main.height;
     const state = GameStateManager.getInstance().getState();
+    const isMobile = RS.isMobile(width);
+    const safeBottom = Math.max(56, Math.round(height * 0.078));
 
     // Check if player qualifies for Thailand ending
     const canRetire = state.stage >= 5 && state.money >= 2000000 && state.popularity >= 100;
@@ -20,13 +23,13 @@ export default class RetirementChoiceModal extends Phaser.Scene {
 
     if (!canRetire) {
       // Not eligible yet
-      this.add.text(width / 2, height / 2 - 50, 'Недоступно', {
-        font: 'bold 24px Arial',
+      this.add.text(width / 2, height / 2 - Math.round(height * 0.14), 'Недоступно', {
+        font: `bold ${Phaser.Math.Clamp(Math.round(width * 0.056), 18, 26)}px Arial`,
         color: '#ff4444'
       }).setOrigin(0.5);
 
-      this.add.text(width / 2, height / 2, 'Чтобы уйти на пенсию, нужно:', {
-        font: '16px Arial',
+      this.add.text(width / 2, height / 2 - Math.round(height * 0.07), 'Чтобы уйти на пенсию, нужно:', {
+        font: `${Phaser.Math.Clamp(Math.round(width * 0.038), 13, 18)}px Arial`,
         color: '#cccccc',
         align: 'center',
         wordWrap: { width: width * 0.8 }
@@ -38,20 +41,21 @@ export default class RetirementChoiceModal extends Phaser.Scene {
         `${state.popularity >= 100 ? '✓' : '✗'} Популярность 100% (${state.popularity}%)`
       ];
 
+      const rowH = Math.max(28, Math.round(height * 0.042));
       requirements.forEach((req, i) => {
         const color = req.startsWith('✓') ? '#88ff88' : '#ff8888';
-        this.add.text(width / 2, height / 2 + 50 + i * 30, req, {
-          font: '14px Arial',
+        this.add.text(width / 2, height / 2 + Math.round(height * 0.02) + i * rowH, req, {
+          font: `${Phaser.Math.Clamp(Math.round(width * 0.034), 12, 16)}px Arial`,
           color: color
         }).setOrigin(0.5);
       });
 
-      const closeBtn = this.add.text(width / 2, height - 50, 'ЗАКРЫТЬ', {
-        font: 'bold 16px Arial',
+      const closeBtn = this.add.text(width / 2, height - safeBottom, 'ЗАКРЫТЬ', {
+        font: `bold ${Phaser.Math.Clamp(Math.round(width * 0.038), 14, 18)}px Arial`,
         color: '#ffffff',
         backgroundColor: '#333333',
-        padding: { x: 30, y: 12 }
-      }).setOrigin(0.5).setInteractive();
+        padding: { x: isMobile ? 24 : 30, y: 12 }
+      }).setOrigin(0.5, 1).setInteractive({ useHandCursor: true });
 
       closeBtn.on('pointerdown', () => {
         this.scene.stop();
@@ -62,8 +66,8 @@ export default class RetirementChoiceModal extends Phaser.Scene {
     }
 
     // Eligible for retirement!
-    this.add.text(width / 2, 60, '🌴 УЙТИ НА ПЕНСИЮ? 🌴', {
-      font: 'bold 26px Arial',
+    this.add.text(width / 2, Math.round(height * 0.07), '🌴 УЙТИ НА ПЕНСИЮ? 🌴', {
+      font: `bold ${Phaser.Math.Clamp(Math.round(width * 0.058), 18, 28)}px Arial`,
       color: '#00ffaa'
     }).setOrigin(0.5);
 
@@ -81,27 +85,31 @@ export default class RetirementChoiceModal extends Phaser.Scene {
       'Это идеальный финал.'
     ].join('\n');
 
-    this.add.text(width / 2, height / 2 - 20, message, {
-      font: '15px Arial',
+    this.add.text(width / 2, height * 0.46, message, {
+      font: `${Phaser.Math.Clamp(Math.round(width * 0.034), 13, 16)}px Arial`,
       color: '#cccccc',
       align: 'center',
-      lineSpacing: 8
+      lineSpacing: 6,
+      wordWrap: { width: width * 0.85 },
     }).setOrigin(0.5);
 
-    // Choices
-    const yesBtn = this.add.text(width / 2, height - 120, 'ДА, ПОРА ОТДОХНУТЬ', {
-      font: 'bold 18px Arial',
-      color: '#ffffff',
-      backgroundColor: '#228844',
-      padding: { x: 30, y: 15 }
-    }).setOrigin(0.5).setInteractive();
+    // Choices — anchored to safe bottom
+    const btnGap = isMobile ? 8 : 10;
+    const noBtnH  = isMobile ? 40 : 46;
 
-    const noBtn = this.add.text(width / 2, height - 60, 'НЕТ, ЕЩЁ ПОРАБОТАЮ', {
-      font: 'bold 16px Arial',
+    const noBtn = this.add.text(width / 2, height - safeBottom, 'НЕТ, ЕЩЁ ПОРАБОТАЮ', {
+      font: `bold ${Phaser.Math.Clamp(Math.round(width * 0.038), 14, 18)}px Arial`,
       color: '#ffffff',
       backgroundColor: '#444444',
-      padding: { x: 30, y: 12 }
-    }).setOrigin(0.5).setInteractive();
+      padding: { x: isMobile ? 20 : 30, y: isMobile ? 10 : 13 }
+    }).setOrigin(0.5, 1).setInteractive({ useHandCursor: true });
+
+    const yesBtn = this.add.text(width / 2, height - safeBottom - noBtnH - btnGap, 'ДА, ПОРА ОТДОХНУТЬ', {
+      font: `bold ${Phaser.Math.Clamp(Math.round(width * 0.042), 15, 20)}px Arial`,
+      color: '#ffffff',
+      backgroundColor: '#228844',
+      padding: { x: isMobile ? 22 : 30, y: isMobile ? 12 : 15 }
+    }).setOrigin(0.5, 1).setInteractive({ useHandCursor: true });
 
     yesBtn.on('pointerover', () => yesBtn.setBackgroundColor('#33aa66'));
     yesBtn.on('pointerout', () => yesBtn.setBackgroundColor('#228844'));

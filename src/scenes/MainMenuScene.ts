@@ -78,7 +78,7 @@ export default class MainMenuScene extends Phaser.Scene {
     this.add.rectangle(0, 0, width, height, 0x000000, 0.85).setOrigin(0).setInteractive();
     
     const panelW = Math.min(width - 40, 400);
-    const panelH = 220;
+    const panelH = Math.min(220, Math.round(height * 0.3));
     this.add.rectangle(width / 2, height / 2, panelW, panelH, 0x1f1f33).setStrokeStyle(2, 0x4a4a6a);
     
     this.add.text(width / 2, height / 2 - 70, 'ВВЕДИ СВОЙ НИК:', {
@@ -160,7 +160,9 @@ export default class MainMenuScene extends Phaser.Scene {
     };
     this.input.keyboard?.on('keydown', keyEvent);
 
-    this.createGlassButton(width / 2, height / 2 + 60, 240, 45, 'ПОДТВЕРДИТЬ', 0x9d4edd, true, () => {
+    const confirmBtnW = Math.min(panelW - 40, 240);
+    const confirmBtnH = Math.max(44, Math.round(height * 0.058));
+    this.createGlassButton(width / 2, height / 2 + Math.round(panelH * 0.28), confirmBtnW, confirmBtnH, 'ПОДТВЕРДИТЬ', 0x9d4edd, true, () => {
       const finalName = currentName.trim() || 'Игрок';
       gsm.setPlayerName(finalName);
       

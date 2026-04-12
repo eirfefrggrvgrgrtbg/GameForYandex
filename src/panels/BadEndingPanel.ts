@@ -19,12 +19,12 @@ export default class BadEndingPanel extends Phaser.Scene {
       font: '20px Arial', color: '#ff5555', align: 'center', wordWrap: { width: width * 0.8 }
     }).setOrigin(0.5);
 
-    const toMenu = this.add.text(width / 2, height - 70, 'В ГЛАВНОЕ МЕНЮ', {
-      font: 'bold 16px Arial',
+    const toMenu = this.add.text(width / 2, height - Math.max(56, Math.round(height * 0.08)), 'В ГЛАВНОЕ МЕНЮ', {
+      font: `bold ${Phaser.Math.Clamp(Math.round(width * 0.04), 14, 18)}px Arial`,
       color: '#ffffff',
       backgroundColor: '#332244',
       padding: { x: 18, y: 10 },
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    }).setOrigin(0.5, 1).setInteractive({ useHandCursor: true });
 
     toMenu.on('pointerdown', () => {
       this.scene.start('MainMenuScene');

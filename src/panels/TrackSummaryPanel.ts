@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { TrackManager } from '../core/TrackManager';
 import { GameStateManager } from '../core/GameStateManager';
+import { RS } from '../ui/ResponsiveScale';
 
 export default class TrackSummaryPanel extends Phaser.Scene {
   private trackId = '';
@@ -30,6 +31,7 @@ export default class TrackSummaryPanel extends Phaser.Scene {
 
     const result = track.result;
     const hasPayout = track.pendingPayout && track.accruedRevenue > 0;
+    const isCompact = RS.isMobile(width) || height < 700;
 
     // Background
     this.add.rectangle(0, 0, width, height, 0x050810, 0.97).setOrigin(0);
@@ -41,17 +43,21 @@ export default class TrackSummaryPanel extends Phaser.Scene {
     this.add.rectangle(width / 2, 0, width, 4, 0x00e676).setOrigin(0.5, 0);
 
     // Title
-    this.add.text(width / 2, 32, '📊 ИТОГОВАЯ СВОДКА', {
-      font: 'bold 22px Arial', color: '#00e676'
+    const titleY = isCompact ? 18 : 32;
+    this.add.text(width / 2, titleY, '📊 ИТОГОВАЯ СВОДКА', {
+      font: `bold ${isCompact ? 18 : 22}px Arial`, color: '#00e676'
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, 60, `Пост-релизный цикл завершён`, {
-      font: '13px Arial', color: '#8fb8ff'
+    const subY = isCompact ? 38 : 60;
+    this.add.text(width / 2, subY, `Пост-релизный цикл завершён`, {
+      font: `${isCompact ? 11 : 13}px Arial`, color: '#8fb8ff'
     }).setOrigin(0.5);
 
     // Track name
-    this.add.text(width / 2, 92, `"${track.name}"`, {
-      font: 'bold 20px Arial', color: '#ffffff'
+    const nameY = isCompact ? 56 : 92;
+    this.add.text(width / 2, nameY, `"${track.name}"`, {
+      font: `bold ${isCompact ? 16 : 20}px Arial`, color: '#ffffff',
+      wordWrap: { width: cw - 20 },
     }).setOrigin(0.5);
 
     // Grade badge
@@ -64,104 +70,112 @@ export default class TrackSummaryPanel extends Phaser.Scene {
     const gradeColor = gradeColors[result.grade] ?? 0xFFFFFF;
     const gradeTextColor = gradeTextColors[result.grade] ?? '#FFFFFF';
 
-    this.add.circle(width / 2, 140, 28, gradeColor, 0.15).setStrokeStyle(2, gradeColor, 0.8);
-    this.add.text(width / 2, 140, result.grade, {
-      font: 'bold 28px Arial', color: gradeTextColor
+    const gradeY = isCompact ? nameY + 28 : 140;
+    const gradeR = isCompact ? 20 : 28;
+    this.add.circle(width / 2, gradeY, gradeR, gradeColor, 0.15).setStrokeStyle(2, gradeColor, 0.8);
+    this.add.text(width / 2, gradeY, result.grade, {
+      font: `bold ${isCompact ? 20 : 28}px Arial`, color: gradeTextColor
     }).setOrigin(0.5);
 
     // Main metrics card
-    const cardY = 185;
-    const cardH = 216;
+    const cardY = isCompact ? gradeY + gradeR + 10 : 185;
+    const rowGap = isCompact ? 32 : 34;
+    const cardH = isCompact ? rowGap * 5 + 30 : 216;
     this.add.rectangle(width / 2, cardY + cardH / 2, cw, cardH, 0x111325, 0.94)
       .setOrigin(0.5).setStrokeStyle(1.5, 0x3f3f66, 0.9);
 
     const leftX = width / 2 - cw / 2 + 24;
     const rightX = width / 2 + cw / 2 - 24;
+    const labelFs = isCompact ? 11 : 13;
+    const valueFs = isCompact ? 14 : 18;
 
     // Views
-    this.add.text(leftX, cardY + 20, '👁 Прослушивания', {
-      font: '13px Arial', color: '#a3b7cf'
+    this.add.text(leftX, cardY + 12, '👁 Прослушивания', {
+      font: `${labelFs}px Arial`, color: '#a3b7cf'
     });
-    this.add.text(rightX, cardY + 20, this.fmtViews(track.accruedViews), {
-      font: 'bold 18px Arial', color: '#9dd8ff'
+    this.add.text(rightX, cardY + 12, this.fmtViews(track.accruedViews), {
+      font: `bold ${valueFs}px Arial`, color: '#9dd8ff'
     }).setOrigin(1, 0);
 
     // Fans
-    this.add.text(leftX, cardY + 54, '👥 Новые фанаты', {
-      font: '13px Arial', color: '#a3b7cf'
+    this.add.text(leftX, cardY + 12 + rowGap, '👥 Новые фанаты', {
+      font: `${labelFs}px Arial`, color: '#a3b7cf'
     });
-    this.add.text(rightX, cardY + 54, `+${this.fmtViews(track.accruedFanGain)}`, {
-      font: 'bold 18px Arial', color: '#a0ffcf'
+    this.add.text(rightX, cardY + 12 + rowGap, `+${this.fmtViews(track.accruedFanGain)}`, {
+      font: `bold ${valueFs}px Arial`, color: '#a0ffcf'
     }).setOrigin(1, 0);
 
     // Popularity
-    this.add.text(leftX, cardY + 88, '⭐ Популярность', {
-      font: '13px Arial', color: '#a3b7cf'
+    this.add.text(leftX, cardY + 12 + rowGap * 2, '⭐ Популярность', {
+      font: `${labelFs}px Arial`, color: '#a3b7cf'
     });
-    this.add.text(rightX, cardY + 88, `+${track.accruedPopGain}`, {
-      font: 'bold 18px Arial', color: '#ffd166'
+    this.add.text(rightX, cardY + 12 + rowGap * 2, `+${track.accruedPopGain}`, {
+      font: `bold ${valueFs}px Arial`, color: '#ffd166'
     }).setOrigin(1, 0);
 
     // Revenue
-    this.add.text(leftX, cardY + 122, '💵 Доход', {
-      font: '13px Arial', color: '#a3b7cf'
+    this.add.text(leftX, cardY + 12 + rowGap * 3, '💵 Доход', {
+      font: `${labelFs}px Arial`, color: '#a3b7cf'
     });
     const revenueText = hasPayout ? `$${track.accruedRevenue}` : 'не монетизирован';
     const revenueColor = hasPayout ? '#88ffaa' : '#777';
-    this.add.text(rightX, cardY + 122, revenueText, {
-      font: 'bold 18px Arial', color: revenueColor
+    this.add.text(rightX, cardY + 12 + rowGap * 3, revenueText, {
+      font: `bold ${valueFs}px Arial`, color: revenueColor
     }).setOrigin(1, 0);
 
     if (track.featArtistName && track.featPlayerRevenueShare !== undefined) {
       const playerShare = Math.round(track.featPlayerRevenueShare * 100);
       const artistShare = track.featArtistCutPercent ?? Math.max(0, 100 - playerShare);
       const synergy = track.featSynergyPercent ?? 0;
-      this.add.text(leftX, cardY + 146, `🤝 Синергия ${synergy}% • твоя доля ${playerShare}% / артист ${artistShare}%`, {
-        font: '12px Arial', color: '#9fe2b4'
+      this.add.text(leftX, cardY + 12 + rowGap * 4, `🤝 ${synergy}% • ${playerShare}%/${artistShare}%`, {
+        font: `${Math.max(9, labelFs - 1)}px Arial`, color: '#9fe2b4',
+        wordWrap: { width: cw - 32 },
       });
     }
 
     // Status
     const statusLabels: Record<string, string> = { flop: 'ПРОВАЛ', norm: 'НОРМА', hit: 'ХИТ' };
     const statusColors: Record<string, string> = { flop: '#ff5d73', norm: '#9fb3c8', hit: '#00ff88' };
-    this.add.text(leftX, cardY + 168, 'Статус:', {
-      font: '13px Arial', color: '#a3b7cf'
+    const statusRowIdx = track.featArtistName ? 5 : 4;
+    this.add.text(leftX, cardY + 12 + rowGap * statusRowIdx, 'Статус:', {
+      font: `${labelFs}px Arial`, color: '#a3b7cf'
     });
-    this.add.text(rightX, cardY + 168, statusLabels[result.status] ?? '—', {
-      font: 'bold 18px Arial', color: statusColors[result.status] ?? '#fff'
+    this.add.text(rightX, cardY + 12 + rowGap * statusRowIdx, statusLabels[result.status] ?? '—', {
+      font: `bold ${valueFs}px Arial`, color: statusColors[result.status] ?? '#fff'
     }).setOrigin(1, 0);
 
-    this.add.text(leftX, cardY + 192, 'Вердикт:', {
-      font: '12px Arial', color: '#a3b7cf'
+    this.add.text(leftX, cardY + 14 + rowGap * (statusRowIdx + 1), 'Вердикт:', {
+      font: `${labelFs}px Arial`, color: '#a3b7cf'
     });
-    this.add.text(rightX, cardY + 192, result.verdict ?? '—', {
-      font: 'bold 12px Arial', color: '#d7ffe8'
+    this.add.text(rightX, cardY + 14 + rowGap * (statusRowIdx + 1), result.verdict ?? '—', {
+      font: `bold ${Math.max(10, labelFs)}px Arial`, color: '#d7ffe8',
+      wordWrap: { width: cw / 2 - 10 },
     }).setOrigin(1, 0);
 
     // Critic reaction
-    const criticY = cardY + cardH + 18;
+    const criticY = cardY + cardH + (isCompact ? 10 : 18);
     if (track.criticReaction) {
       this.add.text(width / 2, criticY, `"${track.criticReaction}"`, {
-        font: 'italic 13px Arial', color: '#e7b7ff', align: 'center',
+        font: `italic ${isCompact ? 11 : 13}px Arial`, color: '#e7b7ff', align: 'center',
         wordWrap: { width: cw - 30 }
       }).setOrigin(0.5);
     }
 
     if (result.insights && result.insights.length > 0) {
-      this.add.text(width / 2, criticY + 26, `Причины: ${result.insights.slice(0, 2).join(' | ')}`, {
-        font: '11px Arial', color: '#b8c5e8', align: 'center', wordWrap: { width: cw - 24 }
+      this.add.text(width / 2, criticY + (isCompact ? 20 : 26), `Причины: ${result.insights.slice(0, 2).join(' | ')}`, {
+        font: `${isCompact ? 10 : 11}px Arial`, color: '#b8c5e8', align: 'center', wordWrap: { width: cw - 24 }
       }).setOrigin(0.5);
     }
 
     // Viral badge
     if (result.viralHit) {
-      this.add.text(width / 2, criticY + 52, '🔥 ВИРУСНЫЙ ХИТ!', {
-        font: 'bold 14px Arial', color: '#ff4488'
+      this.add.text(width / 2, criticY + (isCompact ? 40 : 52), '🔥 ВИРУСНЫЙ ХИТ!', {
+        font: `bold ${isCompact ? 12 : 14}px Arial`, color: '#ff4488'
       }).setOrigin(0.5);
     }
 
     // Payout button or notification
-    const btnY = height - 60;
+    const btnY = height - Math.max(56, Math.round(height * 0.082));
     if (hasPayout) {
       const payoutBtn = this.add.text(width / 2, btnY, `💰 ПОЛУЧИТЬ $${track.accruedRevenue}`, {
         font: 'bold 18px Arial', color: '#0b0b0b', backgroundColor: '#00e676',

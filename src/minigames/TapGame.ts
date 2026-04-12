@@ -57,6 +57,7 @@ export default class TapGame extends Phaser.Scene {
 
     const { width, height } = this.cameras.main;
     const cx = width / 2;
+    const isSmall = width < 480;
 
     // Background
     this.add.rectangle(0, 0, width, height, 0x06060f).setOrigin(0);
@@ -64,12 +65,14 @@ export default class TapGame extends Phaser.Scene {
 
     // Tier badge
     this.add.text(width - 10, 8, diff.label, {
-      font: 'bold 12px Arial', color: diff.accentHex,
+      font: `bold ${isSmall ? 11 : 12}px Arial`, color: diff.accentHex,
     }).setOrigin(1, 0);
 
     // Title
-    this.add.text(cx, 28, '⚡ БЫСТРЫЙ ПОТОК', { font: 'bold 20px Arial', color: diff.accentHex }).setOrigin(0.5);
-    this.add.text(cx, 52, 'Тапай ЗЕЛЁНУЮ зону — избегай КРАСНЫХ!', { font: '12px Arial', color: '#aaa' }).setOrigin(0.5);
+    const titleFontSize = isSmall ? 17 : 20;
+    const subFontSize = isSmall ? 11 : 12;
+    this.add.text(cx, 28, '⚡ БЫСТРЫЙ ПОТОК', { font: `bold ${titleFontSize}px Arial`, color: diff.accentHex }).setOrigin(0.5);
+    this.add.text(cx, 52, 'Тапай ЗЕЛЁНУЮ зону — избегай КРАСНЫХ!', { font: `${subFontSize}px Arial`, color: '#aaa' }).setOrigin(0.5);
 
     // Timer bar bg
     this.add.rectangle(cx, 70, width - 24, 8, 0x1a1a2e).setOrigin(0.5);
@@ -80,46 +83,53 @@ export default class TapGame extends Phaser.Scene {
       font: '16px monospace', color: '#ffffff',
     }).setOrigin(0.5);
 
-    // Large tap count
-    this.tapText = this.add.text(cx, height / 2 - 70, '0', {
-      font: 'bold 80px Arial', color: diff.accentHex,
+    // Large tap count — font size scales with screen height
+    const countFontSize = Math.min(80, Math.round(height * 0.13));
+    this.tapText = this.add.text(cx, height / 2 - Math.round(height * 0.12), '0', {
+      font: `bold ${countFontSize}px Arial`, color: diff.accentHex,
     }).setOrigin(0.5);
 
-    this.add.text(cx, height / 2 + 24, `Цель: ${diff.tapTarget} тапов для S`, {
-      font: '13px Arial', color: '#555',
+    this.add.text(cx, height / 2 + Math.round(height * 0.04), `Цель: ${diff.tapTarget} тапов для S`, {
+      font: `${isSmall ? 12 : 13}px Arial`, color: '#555',
     }).setOrigin(0.5);
 
     // Combo display
-    this.comboText = this.add.text(cx, height / 2 + 44, '', {
-      font: 'bold 15px Arial', color: '#FFD700',
+    this.comboText = this.add.text(cx, height / 2 + Math.round(height * 0.08), '', {
+      font: `bold ${isSmall ? 14 : 15}px Arial`, color: '#FFD700',
     }).setOrigin(0.5);
 
-    // === Main tap zone ===
+    // === Main tap zone — responsive size & position ===
+    const zoneW = Math.min(Math.round(width * 0.52), 240);
+    const zoneH = Math.max(68, Math.round(height * 0.1));
     this.mainZoneX = cx;
-    this.mainZoneY = height / 2 + 132;
+    // Position zone in the lower third of screen, with at least 60px from bottom
+    this.mainZoneY = Math.min(height - 60 - zoneH / 2, height / 2 + Math.round(height * 0.22));
     this.mainZone = this.add
-      .rectangle(this.mainZoneX, this.mainZoneY, 200, 76, 0x00ff8822)
+      .rectangle(this.mainZoneX, this.mainZoneY, zoneW, zoneH, 0x00ff8822)
       .setStrokeStyle(3, 0x00ff88)
       .setInteractive();
     this.mainZoneLabel = this.add.text(this.mainZoneX, this.mainZoneY, '👆  ТАП', {
-      font: 'bold 20px Arial', color: '#00ff88',
+      font: `bold ${isSmall ? 18 : 20}px Arial`, color: '#00ff88',
     }).setOrigin(0.5);
 
     this.mainZone.on('pointerdown', () => this.onHit());
 
-    // === Fake (trap) zones ===
+    // === Fake (trap) zones — responsive positions ===
+    const fakeOffset = Math.round(width * 0.34);
+    const fakeW = Math.min(90, Math.round(width * 0.22));
+    const fakeH = Math.max(50, Math.round(zoneH * 0.78));
     const fakeSlots = [
-      { x: cx - 132, y: this.mainZoneY },
-      { x: cx + 132, y: this.mainZoneY },
+      { x: cx - fakeOffset, y: this.mainZoneY },
+      { x: cx + fakeOffset, y: this.mainZoneY },
     ];
     for (let i = 0; i < diff.tapFakeZones; i++) {
       const pos = fakeSlots[i];
       const fz = this.add
-        .rectangle(pos.x, pos.y, 90, 58, 0xff222211)
+        .rectangle(pos.x, pos.y, fakeW, fakeH, 0xff222211)
         .setStrokeStyle(2, 0xff4444)
         .setInteractive();
-      this.add.text(pos.x, pos.y - 8, '✋', { font: '20px Arial', color: '#ff4444' }).setOrigin(0.5);
-      this.add.text(pos.x, pos.y + 14, 'МИМО', { font: '9px Arial', color: '#ff4444' }).setOrigin(0.5);
+      this.add.text(pos.x, pos.y - Math.round(fakeH * 0.18), '✋', { font: '18px Arial', color: '#ff4444' }).setOrigin(0.5);
+      this.add.text(pos.x, pos.y + Math.round(fakeH * 0.22), 'МИМО', { font: '9px Arial', color: '#ff4444' }).setOrigin(0.5);
       fz.on('pointerdown', () => this.onTrap());
       this.fakeZones.push(fz);
     }
@@ -236,26 +246,41 @@ export default class TapGame extends Phaser.Scene {
 
     const { width, height } = this.cameras.main;
     const cx = width / 2;
-    const cy = height / 2;
     const gc = GRADE_COLORS[result.grade];
 
-    this.add.rectangle(0, 0, width, height, 0x000000, 0.78).setOrigin(0).setDepth(20).setInteractive();
-    this.add.text(cx, cy - 92, 'РЕЗУЛЬТАТ', { font: 'bold 20px Arial', color: '#fff' }).setOrigin(0.5).setDepth(21);
-    this.add.text(cx, cy - 28, result.grade, { font: 'bold 90px Arial', color: gc }).setOrigin(0.5).setDepth(21);
-    this.add.text(cx, cy + 46, `${this.taps} тапов  |  Макс. комбо ×${result.combo}`, {
-      font: '14px Arial', color: '#ccc',
+    this.add.rectangle(0, 0, width, height, 0x000000, 0.72).setOrigin(0).setDepth(19).setInteractive();
+    const safeB  = Math.max(52, Math.round(height * 0.08));
+    const cardTop = Math.round(height * 0.12);
+    const cardBot = height - safeB;
+    const cardH   = cardBot - cardTop;
+    const cardW   = Math.min(width - 16, 440);
+    const gradeFs = Phaser.Math.Clamp(Math.round(Math.min(width * 0.24, cardH * 0.28)), 56, 96);
+    const statFs  = Phaser.Math.Clamp(Math.round(width * 0.034), 12, 15);
+    const btnFs   = Phaser.Math.Clamp(Math.round(width * 0.044), 15, 18);
+
+    this.add.rectangle(cx, cardTop + cardH / 2, cardW, cardH, 0x06060f, 0.97)
+      .setStrokeStyle(1.5, diff.accentColor, 0.85).setOrigin(0.5).setDepth(20);
+
+    this.add.text(cx, cardTop + 18, 'РЕЗУЛЬТАТ', {
+      font: `bold ${Phaser.Math.Clamp(Math.round(width * 0.048), 16, 20)}px Arial`, color: '#fff'
     }).setOrigin(0.5).setDepth(21);
-    this.add.text(cx, cy + 66, `+${result.expGained} EXP  |  Бонус трека: +${result.qualityBonus}%`, {
-      font: '14px Arial', color: diff.accentHex,
+    this.add.text(cx, cardTop + cardH * 0.30, result.grade, {
+      font: `bold ${gradeFs}px Arial`, color: gc
     }).setOrigin(0.5).setDepth(21);
-    this.add.text(cx, cy + 84, `Уровень сложности: ${diff.label}`, {
-      font: '12px Arial', color: diff.accentHex,
+    this.add.text(cx, cardTop + cardH * 0.56, `${this.taps} тапов  |  Макс. комбо ×${result.combo}`, {
+      font: `${statFs}px Arial`, color: '#ccc',
+    }).setOrigin(0.5).setDepth(21);
+    this.add.text(cx, cardTop + cardH * 0.65, `+${result.expGained} EXP  |  Бонус трека: +${result.qualityBonus}%`, {
+      font: `${statFs}px Arial`, color: diff.accentHex,
+    }).setOrigin(0.5).setDepth(21);
+    this.add.text(cx, cardTop + cardH * 0.74, `Уровень сложности: ${diff.label}`, {
+      font: `${Math.round(statFs * 0.87)}px Arial`, color: diff.accentHex,
     }).setOrigin(0.5).setDepth(21);
 
-    const cont = this.add.text(cx, cy + 118, '[ Продолжить ]', {
-      font: '18px Arial', color: diff.accentHex,
-      backgroundColor: '#110011', padding: { x: 20, y: 10 },
-    }).setOrigin(0.5).setInteractive().setDepth(21);
+    const cont = this.add.text(cx, cardBot - 10, '[ Продолжить ]', {
+      font: `bold ${btnFs}px Arial`, color: diff.accentHex,
+      backgroundColor: '#0d0d1a', padding: { x: 24, y: 12 },
+    }).setOrigin(0.5, 1).setInteractive().setDepth(21);
 
     cont.on('pointerdown', () => {
       this.scene.stop();

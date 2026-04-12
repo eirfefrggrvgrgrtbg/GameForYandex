@@ -54,7 +54,7 @@ export default class EventHistoryPanel extends Phaser.Scene {
     }
 
     // Close button
-    const closeBtn = this.add.text(width / 2, height - 40, 'ЗАКРЫТЬ', {
+    const closeBtn = this.add.text(width / 2, height - Math.max(56, Math.round(height * 0.075)), 'ЗАКРЫТЬ', {
       font: 'bold 18px Arial',
       color: '#ffffff',
       backgroundColor: '#333333',

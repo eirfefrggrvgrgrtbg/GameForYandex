@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { StageInfo } from '../logic/StageProgression';
+import { RS } from '../ui/ResponsiveScale';
 
 export default class StageUnlockModal extends Phaser.Scene {
   private stageInfo!: StageInfo;
@@ -15,86 +16,103 @@ export default class StageUnlockModal extends Phaser.Scene {
   create() {
     const width = this.cameras.main.width;
     const height = this.cameras.main.height;
+    const isMobile = RS.isMobile(width);
+    const safeBottom = Math.max(56, Math.round(height * 0.078));
 
     // Dark overlay
     this.add.rectangle(0, 0, width, height, 0x000000, 0.95).setOrigin(0);
 
+    const titleFontSize = Phaser.Math.Clamp(Math.round(width * 0.058), 18, 28);
+    const nameFontSize  = Phaser.Math.Clamp(Math.round(width * 0.065), 20, 30);
+    const bodyFontSize  = Phaser.Math.Clamp(Math.round(width * 0.036), 13, 17);
+    const smallFont     = Phaser.Math.Clamp(Math.round(width * 0.032), 12, 15);
+
+    const headerY    = Math.round(height * 0.07);
+    const nameY      = Math.round(height * 0.14);
+    const levelY     = Math.round(height * 0.21);
+    const descY      = Math.round(height * 0.27);
+
     // Celebratory header
-    this.add.text(width / 2, 60, '🎉 НОВЫЙ УРОВЕНЬ! 🎉', {
-      font: 'bold 26px Arial',
+    this.add.text(width / 2, headerY, '🎉 НОВЫЙ УРОВЕНЬ! 🎉', {
+      font: `bold ${titleFontSize}px Arial`,
       color: '#ffcc00'
     }).setOrigin(0.5);
 
     // Stage name
-    this.add.text(width / 2, 110, this.stageInfo.nameRu, {
-      font: 'bold 28px Arial',
+    this.add.text(width / 2, nameY, this.stageInfo.nameRu, {
+      font: `bold ${nameFontSize}px Arial`,
       color: '#ffffff'
     }).setOrigin(0.5);
 
     // Stage level indicator
-    this.add.text(width / 2, 145, `ЭТАП ${this.stageInfo.level} из 5`, {
-      font: '16px Arial',
+    this.add.text(width / 2, levelY, `ЭТАП ${this.stageInfo.level} из 5`, {
+      font: `${bodyFontSize}px Arial`,
       color: '#aaaaaa'
     }).setOrigin(0.5);
 
     // Description
-    this.add.text(width / 2, 190, this.stageInfo.storyGoal + '\n' + this.stageInfo.pressure, {
-      font: '15px Arial',
+    const descText = this.add.text(width / 2, descY, this.stageInfo.storyGoal + '\n' + this.stageInfo.pressure, {
+      font: `${smallFont}px Arial`,
       color: '#cccccc',
       align: 'center',
       wordWrap: { width: width * 0.85 }
     }).setOrigin(0.5);
 
+    // Compute dynamic Y for lists based on actual description height
+    const listRowH  = isMobile ? 22 : 26;
+    const listStartY = descText.y + descText.height / 2 + Math.round(height * 0.025);
+
     // New unlocks section
+    let currentY = listStartY;
     if (this.stageInfo.newUnlocks.length > 0) {
-      this.add.text(width / 2, 240, 'НОВЫЕ ВОЗМОЖНОСТИ:', {
-        font: 'bold 16px Arial',
+      this.add.text(width / 2, currentY, 'НОВЫЕ ВОЗМОЖНОСТИ:', {
+        font: `bold ${smallFont}px Arial`,
         color: '#00ff88'
       }).setOrigin(0.5);
+      currentY += Math.round(height * 0.03);
 
-      this.stageInfo.newUnlocks.forEach((unlock, index) => {
-        this.add.text(width / 2, 270 + index * 25, `✓ ${unlock}`, {
-          font: '14px Arial',
-          color: '#88ffcc'
+      this.stageInfo.newUnlocks.forEach((unlock) => {
+        this.add.text(width / 2, currentY, `✓ ${unlock}`, {
+          font: `${smallFont}px Arial`,
+          color: '#88ffcc',
+          wordWrap: { width: width * 0.85 },
+          align: 'center',
         }).setOrigin(0.5);
+        currentY += listRowH;
       });
     }
 
     // Bonuses section
-    const bonusY = 270 + this.stageInfo.newUnlocks.length * 25 + 20;
     if (this.stageInfo.bonuses.length > 0) {
-      this.add.text(width / 2, bonusY, 'БОНУСЫ:', {
-        font: 'bold 16px Arial',
+      currentY += Math.round(height * 0.018);
+      this.add.text(width / 2, currentY, 'БОНУСЫ:', {
+        font: `bold ${smallFont}px Arial`,
         color: '#ffaa00'
       }).setOrigin(0.5);
+      currentY += Math.round(height * 0.03);
 
-      this.stageInfo.bonuses.forEach((bonus, index) => {
-        this.add.text(width / 2, bonusY + 30 + index * 25, `★ ${bonus}`, {
-          font: '14px Arial',
-          color: '#ffcc88'
+      this.stageInfo.bonuses.forEach((bonus) => {
+        this.add.text(width / 2, currentY, `★ ${bonus}`, {
+          font: `${smallFont}px Arial`,
+          color: '#ffcc88',
+          wordWrap: { width: width * 0.85 },
+          align: 'center',
         }).setOrigin(0.5);
+        currentY += listRowH;
       });
     }
 
-    // Continue button
-    const continueBtn = this.add.text(width / 2, height - 40, 'ПРОДОЛЖИТЬ', {
-      font: 'bold 20px Arial',
+    // Continue button — anchored to safe bottom
+    const continueBtn = this.add.text(width / 2, height - safeBottom, 'ПРОДОЛЖИТЬ', {
+      font: `bold ${Phaser.Math.Clamp(Math.round(width * 0.048), 16, 22)}px Arial`,
       color: '#ffffff',
       backgroundColor: '#228822',
-      padding: { x: 40, y: 15 }
-    }).setOrigin(0.5).setInteractive();
+      padding: { x: isMobile ? 28 : 40, y: isMobile ? 12 : 15 }
+    }).setOrigin(0.5, 1).setInteractive({ useHandCursor: true });
 
-    continueBtn.on('pointerover', () => {
-      continueBtn.setBackgroundColor('#33aa33');
-    });
-
-    continueBtn.on('pointerout', () => {
-      continueBtn.setBackgroundColor('#228822');
-    });
-
-    continueBtn.on('pointerdown', () => {
-      this.closeModal();
-    });
+    continueBtn.on('pointerover', () => continueBtn.setBackgroundColor('#33aa33'));
+    continueBtn.on('pointerout',  () => continueBtn.setBackgroundColor('#228822'));
+    continueBtn.on('pointerdown', () => this.closeModal());
 
     // Add some visual flair
     this.addParticles(width, height);

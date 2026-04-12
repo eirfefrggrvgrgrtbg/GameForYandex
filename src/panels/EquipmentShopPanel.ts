@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
 import { UIFactory } from '../ui/UIFactory';
 import { EQUIPMENT_ITEMS, formatEquipmentBonuses, type EquipmentItem, type SetupSkillKey } from '../data/EquipmentConfig';
+import { RS } from '../ui/ResponsiveScale';
 
 const SKILL_LABELS: Record<SetupSkillKey, string> = {
   text: 'Текст',
@@ -72,16 +73,17 @@ const stageTextStr = `Этап ${this.viewStage}${state.stage < this.viewStage ?
     const arrowOffset = Math.max(90, centerStageText.width / 2 + 30);
 
     // Draw arrows
+    const arrowFs = RS.captionFs(width);
     if (this.viewStage > 1) {
-      this.add.text(width / 2 - arrowOffset, Math.round(height * 0.165), '◄ Пред', { fontSize: '14px', color: '#ffb26b', fontStyle: 'bold' })
+      this.add.text(width / 2 - arrowOffset, Math.round(height * 0.165), '◄ Пред', { fontSize: `${arrowFs}px`, color: '#ffb26b', fontStyle: 'bold' })
         .setOrigin(0.5).setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.viewStage--; this.scene.restart(); });
     }
     if (this.viewStage < 5) {
-      this.add.text(width / 2 + arrowOffset, Math.round(height * 0.165), 'След ►', { fontSize: '14px', color: '#ffb26b', fontStyle: 'bold' })
+      this.add.text(width / 2 + arrowOffset, Math.round(height * 0.165), 'След ►', { fontSize: `${arrowFs}px`, color: '#ffb26b', fontStyle: 'bold' })
         .setOrigin(0.5).setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.viewStage++; this.scene.restart(); });
     }
 
-    const cardW = Math.min(width - 24, 700);
+    const cardW = RS.contentW(width);
     const cardX = (width - cardW) / 2;
     const cardH = Phaser.Math.Clamp(Math.round(height * 0.165), 120, 150);
     const gap = 10;

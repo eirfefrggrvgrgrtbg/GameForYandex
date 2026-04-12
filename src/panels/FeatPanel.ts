@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { UIFactory } from '../ui/UIFactory';
 import { GameStateManager } from '../core/GameStateManager';
+import { RS } from '../ui/ResponsiveScale';
 import {
   RU_FEAT_ARTISTS,
   WEST_FEAT_ARTISTS,
@@ -41,6 +42,7 @@ const FEAT_DEAL_OPTIONS: FeatDealOption[] = [
 export default class FeatPanel extends Phaser.Scene {
   private region: FeatRegion = 'ru';
   private page = 0;
+  private totalPages = 1;
   private returnTo: string = 'TrackBuilderPanel';
   private dealChecks: Record<FeatDealOptionId, boolean> = {
     rush: false,
@@ -73,6 +75,21 @@ export default class FeatPanel extends Phaser.Scene {
 
   create() {
     this.render();
+    this.addSwipeGesture();
+  }
+
+  private addSwipeGesture() {
+    let swipeStartY = 0;
+    this.input.on('pointerdown', (ptr: Phaser.Input.Pointer) => {
+      swipeStartY = ptr.y;
+    });
+    this.input.on('pointerup', (ptr: Phaser.Input.Pointer) => {
+      const dy = swipeStartY - ptr.y;
+      const dx = Math.abs(ptr.x - ptr.downX);
+      if (Math.abs(dy) < 30 || dx > Math.abs(dy) * 0.8) return;
+      if (dy > 0 && this.page < this.totalPages - 1) { this.page++; this.render(); }
+      else if (dy < 0 && this.page > 0) { this.page--; this.render(); }
+    });
   }
 
   private getSource(): FeatArtist[] {
@@ -169,6 +186,7 @@ export default class FeatPanel extends Phaser.Scene {
 
     const width = this.cameras.main.width;
     const height = this.cameras.main.height;
+    const isMobile = RS.isMobile(width);
     const gsm = GameStateManager.getInstance();
     const state = gsm.getState();
     const selected = gsm.getSelectedFeat();
@@ -178,54 +196,62 @@ export default class FeatPanel extends Phaser.Scene {
     UIFactory.createModalBackground(this, width, height);
 
     // TOP BLOCK
-    this.add.text(width / 2, 45, 'ВЫБОР ФИТА', {
+    const titleFs = RS.titleFs(width);
+    this.add.text(width / 2, isMobile ? 28 : 45, 'ВЫБОР ФИТА', {
       fontFamily: 'Trebuchet MS',
-      fontSize: '36px',
+      fontSize: `${titleFs}px`,
       color: '#ffffff',
       fontStyle: 'bold',
       align: 'center',
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, 78, 'Специальный гость усиливает релиз, но забирает часть роялти.', {
+    const subFs = RS.tinyFs(width);
+    this.add.text(width / 2, isMobile ? 50 : 78, 'Специальный гость усиливает релиз, но забирает часть роялти.', {
       fontFamily: 'Arial',
-      fontSize: '15px',
+      fontSize: `${subFs}px`,
       color: '#a9b7e8',
       align: 'center',
+      wordWrap: { width: width - 30 },
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, 100, 'Синергия = совместимость твоих навыков и гостя: выше % -> сильнее буст и мягче потеря доли.', {
-      fontFamily: 'Arial',
-      fontSize: '12px',
-      color: '#90a6d8',
-      align: 'center',
-    }).setOrigin(0.5);
+    if (!isMobile) {
+      this.add.text(width / 2, 100, 'Синергия = совместимость твоих навыков и гостя: выше % -> сильнее буст и мягче потеря доли.', {
+        fontFamily: 'Arial',
+        fontSize: `${RS.tinyFs(width)}px`,
+        color: '#90a6d8',
+        align: 'center',
+      }).setOrigin(0.5);
+    }
 
     // SCENE SWITCH (Middle-Top)
-    const switchY = 130;
+    const switchY = isMobile ? 74 : 130;
+    const switchW = Math.min(320, width - 40);
+    const switchHalfW = Math.round(switchW / 2);
     
     // Background for switch
-    this.add.rectangle(width / 2, switchY, 320, 40, 0x141829, 0.8)
+    this.add.rectangle(width / 2, switchY, switchW, 36, 0x141829, 0.8)
       .setStrokeStyle(1, 0x2a3556, 1)
       .setInteractive();
 
     const isRu = this.region === 'ru';
     
-    const ruBox = this.add.rectangle(width / 2 - 80, switchY, 156, 34, isRu ? 0x3d5af1 : 0x141829, isRu ? 1 : 0)
+    const ruBox = this.add.rectangle(width / 2 - switchHalfW / 2, switchY, switchHalfW - 2, 30, isRu ? 0x3d5af1 : 0x141829, isRu ? 1 : 0)
       .setInteractive({ useHandCursor: true });
     
-    this.add.text(width / 2 - 80, switchY, 'СНГ Сцена', {
+    const switchFs = RS.captionFs(width);
+    this.add.text(width / 2 - switchHalfW / 2, switchY, 'СНГ Сцена', {
       fontFamily: 'Arial',
-      fontSize: '14px',
+      fontSize: `${switchFs}px`,
       color: isRu ? '#ffffff' : '#6b7a9e',
       fontStyle: 'bold',
     }).setOrigin(0.5);
 
-    const westBox = this.add.rectangle(width / 2 + 80, switchY, 156, 34, !isRu ? 0x3d5af1 : 0x141829, !isRu ? 1 : 0)
+    const westBox = this.add.rectangle(width / 2 + switchHalfW / 2, switchY, switchHalfW - 2, 30, !isRu ? 0x3d5af1 : 0x141829, !isRu ? 1 : 0)
       .setInteractive({ useHandCursor: true });
 
-    this.add.text(width / 2 + 80, switchY, 'Западная Сцена', {
+    this.add.text(width / 2 + switchHalfW / 2, switchY, 'Западная Сцена', {
       fontFamily: 'Arial',
-      fontSize: '14px',
+      fontSize: `${switchFs}px`,
       color: !isRu ? '#ffffff' : '#6b7a9e',
       fontStyle: 'bold',
     }).setOrigin(0.5);
@@ -233,46 +259,65 @@ export default class FeatPanel extends Phaser.Scene {
     ruBox.on('pointerdown', () => { if (!isRu) { this.region = 'ru'; this.page = 0; this.render(); }});
     westBox.on('pointerdown', () => { if (isRu) { this.region = 'west'; this.page = 0; this.render(); }});
 
-    // CARDS LIST
+    // CARDS LIST  — layout computed bottom-up to avoid magic-number chains
     const source = this.getSource();
-    const bottomH = 80;
-    const bottomY = height - bottomH / 2;
-    const optionsY = height - bottomH - 30; // above bottom bar
-    const pagY = optionsY - 40; // above options
-    
-    // Dynamic page size based on available space
-    const availableForCards = pagY - 170; // startY is 185 but let's say 170 is top
-    const cardH = 74;
-    const cardSpacing = 12;
+
+    // ── Step 1: bottom safe zone (system bars + small buffer)
+    const safePad     = Math.round(height * 0.025);
+
+    // ── Step 2: bottom summary bar
+    const bottomH     = Math.max(isMobile ? 64 : 76, Math.round(height * 0.10));
+    const bottomY     = height - safePad - Math.round(bottomH / 2);
+
+    // ── Step 3: deal-modifier options block (above bottom bar)
+    const optRowH     = isMobile ? 24 : 32;
+    const optGap      = isMobile ? 3 : 6;
+    const optBlockH   = FEAT_DEAL_OPTIONS.length * optRowH + (FEAT_DEAL_OPTIONS.length - 1) * optGap;
+    const optBlockTop = bottomY - Math.round(bottomH / 2) - (isMobile ? 6 : 10) - optBlockH;
+    const optionsY    = optBlockTop + Math.round(optBlockH / 2);
+
+    // ── Step 4: pagination row (above options)
+    const pagH        = Math.max(isMobile ? 22 : 28, Math.round(height * 0.038));
+    const pagY        = optBlockTop - (isMobile ? 4 : 8) - Math.round(pagH / 2);
+
+    // ── Step 5: cards area (from header to pagination)
+    const startY      = switchY + (isMobile ? 28 : 50);
+    const availableForCards = pagY - Math.round(pagH / 2) - (isMobile ? 6 : 10) - startY;
+    const cardH       = Math.max(
+      isMobile ? 54 : 64,
+      Math.min(Math.round(height * 0.095), isMobile ? 76 : 92),
+    );
+    const cardSpacing = Math.max(isMobile ? 6 : 8, Math.round(height * 0.008));
     const pageSize = Math.max(2, Math.floor(availableForCards / (cardH + cardSpacing)));
     
     const pageCount = Math.max(1, Math.ceil(source.length / pageSize));
+    this.totalPages = pageCount;
     this.page = Phaser.Math.Clamp(this.page, 0, pageCount - 1);
     const pageStart = this.page * pageSize;
     const pageItems = source.slice(pageStart, pageStart + pageSize);
 
-    const cardW = 640;
-    const startY = 185;
+    const cardW = Math.min(width - 16, 640);
 
 
     pageItems.forEach((artist, idx) => {
-      const y = startY + idx * (cardH + 12);
+      const y = startY + idx * (cardH + cardSpacing);
       this.renderArtistCard(width / 2, y + cardH / 2, cardW, cardH, artist, selectedId, state.money, dealDraft.extraFee, dealDraft.artistCutDelta);
     });
 
     // PAGINATION
         // pagY is already computed above
     
+    const pagFs = RS.tinyFs(width);
     const prevBtn = this.add.text(width / 2 - 70, pagY, '◄ НАЗАД', {
-      fontFamily: 'Arial', fontSize: '13px', color: this.page > 0 ? '#b8c8ff' : '#3a4a7a', fontStyle: 'bold'
+      fontFamily: 'Arial', fontSize: `${pagFs}px`, color: this.page > 0 ? '#b8c8ff' : '#3a4a7a', fontStyle: 'bold'
     }).setOrigin(0.5).setInteractive({ useHandCursor: this.page > 0 });
     
     this.add.text(width / 2, pagY, `${this.page + 1} / ${pageCount}`, {
-      fontFamily: 'Arial', fontSize: '13px', color: '#6b7a9e'
+      fontFamily: 'Arial', fontSize: `${pagFs}px`, color: '#6b7a9e'
     }).setOrigin(0.5);
 
     const nextBtn = this.add.text(width / 2 + 70, pagY, 'ВПЕРЕД ►', {
-      fontFamily: 'Arial', fontSize: '13px', color: this.page < pageCount - 1 ? '#b8c8ff' : '#3a4a7a', fontStyle: 'bold'
+      fontFamily: 'Arial', fontSize: `${pagFs}px`, color: this.page < pageCount - 1 ? '#b8c8ff' : '#3a4a7a', fontStyle: 'bold'
     }).setOrigin(0.5).setInteractive({ useHandCursor: this.page < pageCount - 1 });
 
     if (this.page > 0) prevBtn.on('pointerdown', () => { this.page--; this.render(); });
@@ -280,27 +325,46 @@ export default class FeatPanel extends Phaser.Scene {
 
     // MODIFIERS (Compact block below cards)
     // optionsY is already computed above
-    FEAT_DEAL_OPTIONS.forEach((option, index) => {
-      const checked = this.dealChecks[option.id];
-      const optW = 200;
-      const x = (width / 2) - 210 + index * 210;
-      
-      const box = this.add.rectangle(x, optionsY, optW - 10, 32, checked ? 0x1f3460 : 0x101423)
-        .setStrokeStyle(1, checked ? 0x4f6bd4 : 0x2a3556)
-        .setInteractive({ useHandCursor: true });
+    const optFs = RS.tinyFs(width);
+    if (isMobile) {
+      // Vertical compact list on mobile
+      FEAT_DEAL_OPTIONS.forEach((option, index) => {
+        const checked = this.dealChecks[option.id];
+        const optW = Math.min(width - 20, 340);
+        const x = width / 2;
+        const oy = optionsY + index * 26;
         
-      const optLabel = this.add.text(x, optionsY, `${option.title} (+$${option.fee}, -${option.artistCutDelta}% доля)`, {
-        fontFamily: 'Arial', fontSize: '11px', 
-        color: checked ? '#ffffff' : '#6b7a9e',
-        fontStyle: checked ? 'bold' : 'normal'
-      }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-      optLabel.on('pointerdown', () => { this.dealChecks[option.id] = !this.dealChecks[option.id]; this.render(); });
-
-      box.on('pointerdown', () => {
-        this.dealChecks[option.id] = !this.dealChecks[option.id];
-        this.render();
+        const box = this.add.rectangle(x, oy, optW, 22, checked ? 0x1f3460 : 0x101423)
+          .setStrokeStyle(1, checked ? 0x4f6bd4 : 0x2a3556)
+          .setInteractive({ useHandCursor: true });
+          
+        const optLabel = this.add.text(x, oy, `${option.title} (+$${option.fee}, -${option.artistCutDelta}%)`, {
+          fontFamily: 'Arial', fontSize: `${optFs}px`, 
+          color: checked ? '#ffffff' : '#6b7a9e',
+          fontStyle: checked ? 'bold' : 'normal'
+        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+        optLabel.on('pointerdown', () => { this.dealChecks[option.id] = !this.dealChecks[option.id]; this.render(); });
+        box.on('pointerdown', () => { this.dealChecks[option.id] = !this.dealChecks[option.id]; this.render(); });
       });
-    });
+    } else {
+      FEAT_DEAL_OPTIONS.forEach((option, index) => {
+        const checked = this.dealChecks[option.id];
+        const optW = 200;
+        const x = (width / 2) - 210 + index * 210;
+        
+        const box = this.add.rectangle(x, optionsY, optW - 10, 32, checked ? 0x1f3460 : 0x101423)
+          .setStrokeStyle(1, checked ? 0x4f6bd4 : 0x2a3556)
+          .setInteractive({ useHandCursor: true });
+          
+        const optLabel = this.add.text(x, optionsY, `${option.title} (+$${option.fee}, -${option.artistCutDelta}% доля)`, {
+          fontFamily: 'Arial', fontSize: `${optFs}px`, 
+          color: checked ? '#ffffff' : '#6b7a9e',
+          fontStyle: checked ? 'bold' : 'normal'
+        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+        optLabel.on('pointerdown', () => { this.dealChecks[option.id] = !this.dealChecks[option.id]; this.render(); });
+        box.on('pointerdown', () => { this.dealChecks[option.id] = !this.dealChecks[option.id]; this.render(); });
+      });
+    }
 
     // BOTTOM SUMMARY BAR
     // bottomY is already computed above
@@ -310,8 +374,10 @@ export default class FeatPanel extends Phaser.Scene {
 
     // Summary Text
     const summaryText = selected
-      ? `ВЫБРАН: ${this.getCollabLabel(selected)} • ИТОГО: $${(selected.fee + dealDraft.extraFee).toLocaleString()}`
-      : 'ФИТ НЕ ВЫБРАН (СОЛО-ТРЕК)';
+      ? (isMobile
+          ? `${this.getCollabLabel(selected)} • $${(selected.fee + dealDraft.extraFee).toLocaleString()}`
+          : `ВЫБРАН: ${this.getCollabLabel(selected)} • ИТОГО: $${(selected.fee + dealDraft.extraFee).toLocaleString()}`)
+      : (isMobile ? 'НЕ ВЫБРАН (СОЛО)' : 'ФИТ НЕ ВЫБРАН (СОЛО-ТРЕК)');
 
     const selectedSynergy = selected
       ? calcFeatSynergyPercent(selected, {
@@ -326,40 +392,74 @@ export default class FeatPanel extends Phaser.Scene {
       : 0;
     const selectedPlayerShare = selected ? Math.max(45, 100 - selectedArtistCut) : 100;
 
-    this.add.text(width / 2 - 220, bottomY - 11, summaryText, {
-      fontFamily: 'Arial',
-      fontSize: '14px',
-      color: selected ? '#4ade80' : '#d0d4f0',
-      fontStyle: 'bold',
-    }).setOrigin(0, 0.5).setDepth(11);
+    const sumFs = RS.captionFs(width);
+    const sumSmFs = RS.tinyFs(width);
+    const sumBtnFs = RS.tinyFs(width);
+    if (isMobile) {
+      // Mobile: stacked compact layout
+      this.add.text(width / 2, bottomY - 14, summaryText, {
+        fontFamily: 'Arial', fontSize: `${sumFs}px`,
+        color: selected ? '#4ade80' : '#d0d4f0', fontStyle: 'bold',
+      }).setOrigin(0.5).setDepth(11);
 
-    const splitText = selected
-      ? `Синергия ${selectedSynergy}% • Твоя доля ${selectedPlayerShare}% / Доля фита ${selectedArtistCut}%`
-      : 'Соло: 100% роялти остаётся тебе';
-    this.add.text(width / 2 - 220, bottomY + 11, splitText, {
-      fontFamily: 'Arial',
-      fontSize: '12px',
-      color: '#8fb8ff',
-    }).setOrigin(0, 0.5).setDepth(11);
+      const splitText = selected
+        ? `Синергия ${selectedSynergy}% • ${selectedPlayerShare}%/${selectedArtistCut}%`
+        : '100% роялти';
+      this.add.text(width / 2, bottomY + 2, splitText, {
+        fontFamily: 'Arial', fontSize: `${sumSmFs}px`, color: '#8fb8ff',
+      }).setOrigin(0.5).setDepth(11);
 
-    // Back / Solo / Confirm buttons
-    const cancelBtn = this.add.text(width / 2 + 30, bottomY, 'СБРОС (СОЛО)', {
-      fontFamily: 'Arial', fontSize: '13px', color: '#ff9cb4',
-      backgroundColor: '#2a141b', padding: { x: 16, y: 10 }, fontStyle: 'bold'
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setDepth(11);
+      const cancelBtn = this.add.text(width / 2 - Math.round(width * 0.2), bottomY + 22, 'СБРОС', {
+        fontFamily: 'Arial', fontSize: `${sumBtnFs}px`, color: '#ff9cb4',
+        backgroundColor: '#2a141b', padding: { x: 10, y: 6 }, fontStyle: 'bold'
+      }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setDepth(11);
 
-    cancelBtn.on('pointerdown', () => {
-      gsm.clearSelectedFeat();
-      this.dealChecks = { rush: false, exclusiveVerse: false, socialPush: false };
-      this.render(); // Just re-render without feat
-    });
+      cancelBtn.on('pointerdown', () => {
+        gsm.clearSelectedFeat();
+        this.dealChecks = { rush: false, exclusiveVerse: false, socialPush: false };
+        this.render();
+      });
 
-    const confirmBtn = this.add.text(width / 2 + 180, bottomY, 'ПОДТВЕРДИТЬ', {
-      fontFamily: 'Arial', fontSize: '14px', color: '#ffffff',
-      backgroundColor: '#3d5af1', padding: { x: 24, y: 10 }, fontStyle: 'bold'
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setDepth(11);
+      const confirmBtn = this.add.text(width / 2 + Math.round(width * 0.2), bottomY + 22, 'ОК', {
+        fontFamily: 'Arial', fontSize: `${sumBtnFs}px`, color: '#ffffff',
+        backgroundColor: '#3d5af1', padding: { x: 18, y: 6 }, fontStyle: 'bold'
+      }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setDepth(11);
 
-    confirmBtn.on('pointerdown', () => this.closeAndReturn());
+      confirmBtn.on('pointerdown', () => this.closeAndReturn());
+    } else {
+      this.add.text(RS.contentX(width), bottomY - 11, summaryText, {
+        fontFamily: 'Arial', fontSize: `${sumFs}px`,
+        color: selected ? '#4ade80' : '#d0d4f0', fontStyle: 'bold',
+        wordWrap: { width: Math.round(width * 0.5) },
+        maxLines: 1,
+      }).setOrigin(0, 0.5).setDepth(11);
+
+      const splitText = selected
+        ? `Синергия ${selectedSynergy}% • Твоя доля ${selectedPlayerShare}% / Доля фита ${selectedArtistCut}%`
+        : 'Соло: 100% роялти остаётся тебе';
+      this.add.text(RS.contentX(width), bottomY + 11, splitText, {
+        fontFamily: 'Arial', fontSize: `${sumSmFs}px`, color: '#8fb8ff',
+      }).setOrigin(0, 0.5).setDepth(11);
+
+      // Back / Solo / Confirm buttons
+      const cancelBtn = this.add.text(width * 0.62, bottomY, 'СБРОС (СОЛО)', {
+        fontFamily: 'Arial', fontSize: `${sumBtnFs}px`, color: '#ff9cb4',
+        backgroundColor: '#2a141b', padding: { x: 16, y: 10 }, fontStyle: 'bold'
+      }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setDepth(11);
+
+      cancelBtn.on('pointerdown', () => {
+        gsm.clearSelectedFeat();
+        this.dealChecks = { rush: false, exclusiveVerse: false, socialPush: false };
+        this.render();
+      });
+
+      const confirmBtn = this.add.text(width * 0.80, bottomY, 'ПОДТВЕРДИТЬ', {
+        fontFamily: 'Arial', fontSize: `${sumBtnFs}px`, color: '#ffffff',
+        backgroundColor: '#3d5af1', padding: { x: 24, y: 10 }, fontStyle: 'bold'
+      }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setDepth(11);
+
+      confirmBtn.on('pointerdown', () => this.closeAndReturn());
+    }
   }
 
   private renderArtistCard(
@@ -377,6 +477,9 @@ export default class FeatPanel extends Phaser.Scene {
     const state = gsm.getState();
     const isSelected = selectedId === artist.id;
     const tier = this.getTierMeta(artist);
+    const isMobile = w < 400;
+    const cFs = RS.captionFs(w);
+    const tFs = RS.tinyFs(w);
     const synergy = calcFeatSynergyPercent(artist, {
       text: state.skills.text.level,
       flow: state.skills.flow.level,
@@ -397,38 +500,48 @@ export default class FeatPanel extends Phaser.Scene {
     this.add.rectangle(x - w / 2 + 4, y, 8, h - 8, this.hexToColor(tier.color));
 
     // Name and Rarity
-    this.add.text(x - w / 2 + 22, y - 14, collabName.toUpperCase(), {
-      fontFamily: 'Trebuchet MS', fontSize: '18px', color: '#ffffff', fontStyle: 'bold'
+    const nameFontSize = isMobile ? Math.max(12, Math.round(w * 0.036)) : 18;
+    this.add.text(x - w / 2 + 22, y - (isMobile ? 12 : 14), collabName.toUpperCase(), {
+      fontFamily: 'Trebuchet MS', fontSize: `${nameFontSize}px`, color: '#ffffff', fontStyle: 'bold'
     }).setOrigin(0, 0.5);
 
-    this.add.text(x - w / 2 + 22, y + 8, `${tier.rarity} • ${styleName}`, {
-      fontFamily: 'Arial', fontSize: '12px', color: tier.color, fontStyle: 'bold'
+    this.add.text(x - w / 2 + 22, y + (isMobile ? 4 : 8), `${tier.rarity} • ${styleName}`, {
+      fontFamily: 'Arial', fontSize: `${tFs}px`, color: tier.color, fontStyle: 'bold'
     }).setOrigin(0, 0.5);
 
-    this.add.text(x - w / 2 + 22, y + 24, `Сила: +${artist.qualityBonus + artist.promoBonus + Math.round(artist.fanBoost/10)} • Доля тебе ${playerShare}%`, {
-      fontFamily: 'Arial', fontSize: '11px', color: '#6b7a9e'
-    }).setOrigin(0, 0.5);
+    if (!isMobile) {
+      this.add.text(x - w / 2 + 22, y + 24, `Сила: +${artist.qualityBonus + artist.promoBonus + Math.round(artist.fanBoost/10)} • Доля тебе ${playerShare}%`, {
+        fontFamily: 'Arial', fontSize: `${tFs}px`, color: '#6b7a9e'
+      }).setOrigin(0, 0.5);
+    } else {
+      this.add.text(x - w / 2 + 22, y + 18, `Доля ${playerShare}%`, {
+        fontFamily: 'Arial', fontSize: `${tFs}px`, color: '#6b7a9e'
+      }).setOrigin(0, 0.5);
+    }
 
-    // Synergy
+    // Synergy — centered only on wide cards
+    const synergyX = isMobile ? x - w / 2 + Math.round(w * 0.5) : x;
     const synColor = synergy >= 70 ? '#4ade80' : synergy >= 40 ? '#fcd34d' : '#f87171';
-    this.add.text(x, y - 8, `СИНЕРГИЯ
-${synergy}%`, {
-      fontFamily: 'Arial', fontSize: '13px', color: synColor, fontStyle: 'bold', align: 'center'
+    this.add.text(synergyX, y - 8, isMobile ? `${synergy}%` : `СИНЕРГИЯ\n${synergy}%`, {
+      fontFamily: 'Arial', fontSize: `${cFs}px`, color: synColor, fontStyle: 'bold', align: 'center'
     }).setOrigin(0.5);
 
     // Action Right Zone
     const priceText = status.priceText;
     const btnBgColor = isSelected ? '#4ade80' : status.canPick ? '#3d5af1' : '#2a2d44';
     const btnTextColor = isSelected ? '#000000' : status.canPick ? '#ffffff' : '#6b7a9e';
-    const btnText = isSelected ? 'ВЫБРАНО' : status.canPick ? 'ВЫБРАТЬ' : 'НЕТ ДЕНЕГ';
+    const btnText = isSelected ? 'ВЫБРАНО' : status.canPick ? 'ВЫБРАТЬ' : 'НЕТ $';
 
+    const priceFs = cFs;
     this.add.text(x + w / 2 - 20, y - 10, priceText, {
-      fontFamily: 'Arial', fontSize: '15px', color: status.canPick || isSelected ? '#ffffff' : '#ff9cb4', fontStyle: 'bold'
+      fontFamily: 'Arial', fontSize: `${priceFs}px`, color: status.canPick || isSelected ? '#ffffff' : '#ff9cb4', fontStyle: 'bold'
     }).setOrigin(1, 0.5);
 
+    const btnFs = tFs;
+    const btnPad = isMobile ? { x: 8, y: 5 } : { x: 14, y: 6 };
     const pickBtn = this.add.text(x + w / 2 - 20, y + 15, btnText, {
-      fontFamily: 'Arial', fontSize: '12px', color: btnTextColor,
-      backgroundColor: btnBgColor, padding: { x: 14, y: 6 }, fontStyle: 'bold'
+      fontFamily: 'Arial', fontSize: `${btnFs}px`, color: btnTextColor,
+      backgroundColor: btnBgColor, padding: btnPad, fontStyle: 'bold'
     }).setOrigin(1, 0.5).setInteractive({ useHandCursor: status.canPick || isSelected });
 
     bgRender.setInteractive({ useHandCursor: status.canPick || isSelected });

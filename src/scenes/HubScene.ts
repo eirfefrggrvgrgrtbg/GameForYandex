@@ -6,6 +6,7 @@ import type { ReleasedTrack } from '../core/TrackManager';
 import { ActionsConfig } from '../data/ActionsConfig';
 import { StageProgression } from '../logic/StageProgression';
 import { UIFactory } from '../ui/UIFactory';
+import { RS } from '../ui/ResponsiveScale';
 import { CutsceneManager } from '../narrative/CutsceneManager';
 import { getDaysUntilNextStage1Control, getDaysUntilStage1Final } from '../data/SchoolTimeline';
 import { POST_RELEASE_DAYS } from '../data/TrackConfig';
@@ -17,14 +18,22 @@ export default class HubScene extends Phaser.Scene {
   private currentTab: TabKey = 'home';
   private resizeBound = false;
   private navHeight = 72;
-  private notificationsShownThisResume = false; // Prevent notification spam
-  private pendingStageUp: any = null; // Stash stage transition until scene is awake
+  private notificationsShownThisResume = false; 
+  private pendingStageUp: any = null; 
   private trackWidgetContainer: Phaser.GameObjects.Container | null = null;
   private trackWidgetCollapsed = false;
-  private pendingCycleComplete: string[] = []; // track IDs that finished post-release cycle
+  private pendingCycleComplete: string[] = []; 
   private questWidgetContainer: Phaser.GameObjects.Container | null = null;
+  private questPanelCollapsed = false;
   private hudBottomY = 0;
   private debugToggleKey?: Phaser.Input.Keyboard.Key;
+
+  // Mobile HUD track carousel
+  private trackCarouselContainer: Phaser.GameObjects.Container | null = null;
+  private trackCarouselMaskGfx: Phaser.GameObjects.Graphics | null = null;
+  private trackCarouselTimer: Phaser.Time.TimerEvent | null = null;
+  private trackCarouselIdx = 0;
+  private trackCarouselRect: { x: number; y: number; w: number; h: number } | null = null;
 
   // Text elements
   private TopPhaseStageText!: Phaser.GameObjects.Text;
@@ -40,6 +49,17 @@ export default class HubScene extends Phaser.Scene {
   // Containers
   private cardsContainer!: Phaser.GameObjects.Container;
   private navContainer!: Phaser.GameObjects.Container;
+  private cardsMaskGfx: Phaser.GameObjects.Graphics | null = null;
+
+  // Scroll state for cards area (mobile-safe drag)
+  private cardsBaseY = 0;
+  private cardsViewportBottomY = 0;
+  private cardsScrollEnabled = false;
+  private cardsScrollMinY = 0;
+  private cardsScrollMaxY = 0;
+  private cardsScrollDragging = false;
+  private cardsScrollStartPointerY = 0;
+  private cardsScrollStartContainerY = 0;
 
   constructor() {
     super('HubScene');
@@ -49,18 +69,40 @@ export default class HubScene extends Phaser.Scene {
     this.currentTab = data.tab ?? this.currentTab;
     this.resizeBound = false;
     this.notificationsShownThisResume = false; // Reset on init
+    // Reset carousel state on scene restart/resize
+    this.trackCarouselIdx = 0;
+    if (this.trackCarouselTimer) {
+      this.trackCarouselTimer.remove(false);
+      this.trackCarouselTimer = null;
+    }
+    this.trackCarouselContainer = null;
+    this.trackCarouselMaskGfx = null;
+    this.trackCarouselRect = null;
+    this.cardsMaskGfx = null;
+    this.cardsScrollEnabled = false;
+    this.cardsScrollDragging = false;
   }
 
   create() {
     const width = this.cameras.main.width;
     const height = this.cameras.main.height;
-    this.navHeight = Phaser.Math.Clamp(Math.round(height * 0.11), 72, 110);
+    this.navHeight = RS.navH(height);
 
     if (!this.resizeBound) {
       this.resizeBound = true;
       this.scale.on('resize', this.handleResize, this);
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
         this.scale.off('resize', this.handleResize, this);
+        this.input.off('pointerdown', this.onCardsPointerDown, this);
+        this.input.off('pointermove', this.onCardsPointerMove, this);
+        this.input.off('pointerup', this.onCardsPointerUp, this);
+        this.input.off('pointerupoutside', this.onCardsPointerUp, this);
+        this.cardsScrollDragging = false;
+        this.cardsScrollEnabled = false;
+        if (this.cardsMaskGfx) {
+          this.cardsMaskGfx.destroy();
+          this.cardsMaskGfx = null;
+        }
         this.resizeBound = false;
         if (this.debugToggleKey) {
           this.debugToggleKey.off('down');
@@ -81,14 +123,27 @@ export default class HubScene extends Phaser.Scene {
       });
     }
 
+    // On mobile, start with track widget collapsed so it doesn't cover action cards
+    if (RS.isMobile(width)) {
+      this.trackWidgetCollapsed = true;
+      this.questPanelCollapsed = true;
+    }
+
     this.createAtmosphere(width, height);
     this.hudBottomY = this.createHUD(width, height);
     this.createPremiumShopButton(width, height);
     
-    this.cardsContainer = this.add.container(0, this.hudBottomY + Math.round(height * 0.02));
+    const cardsGap = Phaser.Math.Clamp(Math.round(height * 0.012), 6, 16);
+    this.cardsContainer = this.add.container(0, this.hudBottomY + cardsGap);
     this.navContainer = this.add.container(0, height - this.navHeight);
+    this.cardsBaseY = this.hudBottomY + cardsGap;
 
     this.createBottomNav(width, this.navHeight);
+
+    this.input.on('pointerdown', this.onCardsPointerDown, this);
+    this.input.on('pointermove', this.onCardsPointerMove, this);
+    this.input.on('pointerup', this.onCardsPointerUp, this);
+    this.input.on('pointerupoutside', this.onCardsPointerUp, this);
 
     // Initial state event bus
     const mgr = GameStateManager.getInstance();
@@ -104,8 +159,7 @@ export default class HubScene extends Phaser.Scene {
     };
 
     mgr.onStageUp = (stageInfo) => {
-      // Queue the cutscene. If scene is paused, it will play on resume.
-      // If scene is awake, it will be caught by updateAll / manually.
+      
       this.pendingStageUp = stageInfo;
 
       if (this.scene.isActive()) {
@@ -227,61 +281,127 @@ export default class HubScene extends Phaser.Scene {
   }
 
   private createHUD(width: number, height: number): number {
-    const panelX = Math.round(width * 0.02);
-    const panelW = width - panelX * 2;
-    const panelY = Math.round(height * 0.015);
-    const panelH = Phaser.Math.Clamp(Math.round(height * 0.2), 124, 190);
-    const isMobileNarrow = width < 480;
+    const pad = RS.sidePad(width);
+    const panelX = pad;
+    const panelW = width - pad * 2;
+    const panelY = Math.round(height * 0.012);
+    const isMobile = RS.isMobile(width);
+
+    const panelH = RS.hudH(width, height);
 
     const bg = this.add.graphics();
     bg.fillStyle(0x1a1525, 0.9);
-    bg.fillRoundedRect(panelX, panelY, panelW, panelH, 12);
+    bg.fillRoundedRect(panelX, panelY, panelW, panelH, RS.radius(width));
     bg.lineStyle(2, 0x9d4edd, 0.5);
-    bg.strokeRoundedRect(panelX, panelY, panelW, panelH, 12);
+    bg.strokeRoundedRect(panelX, panelY, panelW, panelH, RS.radius(width));
 
-    const titleY = panelY + Math.round(panelH * 0.12);
-    const leftX = panelX + Math.round(panelW * 0.04);
-    const rightX = panelX + Math.round(panelW * 0.53);
-    const row1Y = panelY + Math.round(panelH * 0.34);
-    const row2Y = panelY + Math.round(panelH * 0.5);
-    const row3Y = panelY + Math.round(panelH * 0.66);
+    const titleY = panelY + Math.round(panelH * 0.09);
+    const leftX  = panelX + Math.round(panelW * 0.04);
+    const rightX = panelX + Math.round(panelW * (isMobile ? 0.50 : 0.53));
 
+    // Adaptive row positions based on panel height
+    const rowCount = isMobile ? 4 : 3;
+    const rowSpacing = (panelH - Math.round(panelH * 0.22) - Math.round(panelH * 0.14)) / rowCount;
+    const rowBaseY = panelY + Math.round(panelH * 0.22);
+    const row1Y = rowBaseY;
+    const row2Y = rowBaseY + Math.round(rowSpacing);
+    const row3Y = rowBaseY + Math.round(rowSpacing * 2);
+    const row4Y = isMobile ? rowBaseY + Math.round(rowSpacing * 3) : row3Y;
+
+    // Title — larger on mobile for clear readability
+    const titleFs = isMobile
+      ? Math.max(14, Math.round(width * 0.038))
+      : RS.captionFs(width);
     this.TopPhaseStageText = this.add.text(width / 2, titleY, '', {
       fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
-      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.018), isMobileNarrow ? 10 : 12, 21)}px`, color: '#e0aaff', fontStyle: 'bold'
+      fontSize: `${titleFs}px`,
+      color: '#e0aaff',
+      fontStyle: 'bold',
     }).setOrigin(0.5);
 
-    const style = {
+    // Stats font — ensure minimum readability on mobile
+    const statFs = isMobile
+      ? Math.max(12, Math.round(width * 0.034))
+      : RS.captionFs(width);
+
+    // Column widths for overflow protection
+    const leftColMaxW  = rightX - leftX - 6;
+    const rightColMaxW = panelX + panelW - 6 - rightX;
+
+    const style: Phaser.Types.GameObjects.Text.TextStyle = {
       fontFamily: 'monospace',
-      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.017), isMobileNarrow ? 10 : 12, 17)}px`,
+      fontSize: `${statFs}px`,
       color: '#fff',
+      wordWrap: isMobile ? { width: leftColMaxW } : undefined,
+      maxLines: 1,
     };
-    
-    this.moneyText = this.add.text(leftX, row1Y, '', style);
+    const rightStyle: Phaser.Types.GameObjects.Text.TextStyle = isMobile ? {
+      fontFamily: 'monospace',
+      fontSize: `${statFs}px`,
+      color: '#fff',
+      wordWrap: { width: rightColMaxW },
+      maxLines: 1,
+    } : style;
+
+    this.moneyText  = this.add.text(leftX, row1Y, '', style);
     this.energyText = this.add.text(leftX, row2Y, '', style);
-    this.studyText = this.add.text(leftX, row3Y, '', style);
 
-    this.moodText = this.add.text(rightX, row1Y, '', style);
-    this.fansText = this.add.text(rightX, row2Y, '', style);
-    this.popText = this.add.text(rightX, row3Y, '', style);
+    if (isMobile) {
+      this.moodText  = this.add.text(leftX, row3Y, '', style);
+      this.studyText = this.add.text(leftX, row4Y, '', style);
+      this.fansText  = this.add.text(rightX, row1Y, '', rightStyle);
+      this.popText   = this.add.text(rightX, row2Y, '', rightStyle);
+    } else {
+      this.studyText = this.add.text(leftX, row3Y, '', style);
+      this.moodText  = this.add.text(rightX, row1Y, '', style);
+      this.fansText  = this.add.text(rightX, row2Y, '', style);
+      this.popText   = this.add.text(rightX, row3Y, '', style);
+    }
 
-    this.messageText = this.add.text(width / 2, panelY + panelH - Math.round(panelH * 0.12), '', {
-      fontFamily: 'Arial', fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.014), isMobileNarrow ? 9 : 10, 14)}px`, color: '#ffaaaa', fontStyle: 'bold'
-    }).setOrigin(0.5);
+    // Carousel clipping rect: mobile, rows 3-4 of right column
+    if (isMobile) {
+      const rightEdge = panelX + panelW - 6;
+      this.trackCarouselRect = {
+        x: rightX,
+        y: row3Y - 2,
+        w: rightEdge - rightX,
+        h: row4Y + statFs + 6 - (row3Y - 2),
+      };
+    } else {
+      this.trackCarouselRect = null;
+    }
+
+    const msgFs = isMobile
+      ? Math.max(10, Math.round(width * 0.026))
+      : RS.tinyFs(width);
+    this.messageText = this.add.text(
+      width / 2,
+      panelY + panelH - (isMobile ? 8 : Math.round(panelH * 0.1)),
+      '',
+      {
+        fontFamily: 'Arial',
+        fontSize: `${msgFs}px`,
+        color: '#ffaaaa',
+        fontStyle: 'bold',
+        wordWrap: { width: panelW - 20 },
+      }
+    ).setOrigin(0.5, 1);
 
     return panelY + panelH;
   }
 
   private createPremiumShopButton(width: number, height: number) {
-    const panelX = Math.round(width * 0.02);
-    const panelW = width - panelX * 2;
-    const panelY = Math.round(height * 0.015);
-    const panelH = Phaser.Math.Clamp(Math.round(height * 0.2), 124, 190);
-    const isMobileNarrow = width < 480;
+    const pad = RS.sidePad(width);
+    const panelX = pad;
+    const panelW = width - pad * 2;
+    const panelY = Math.round(height * 0.012);
+    const isMobile = RS.isMobile(width);
+    const isXS = RS.isXS(width);
+    const panelH = RS.hudH(width, height);
 
-    const iconRadius = Phaser.Math.Clamp(Math.round(width * 0.016), isMobileNarrow ? 10 : 12, 17);
+    const iconRadius = Phaser.Math.Clamp(Math.round(width * 0.018), isXS ? 10 : 12, 17);
     const journalX = panelX + panelW - iconRadius - 10;
-    const journalY = panelY + iconRadius + (isMobileNarrow ? 4 : 8);
+    const journalY = panelY + iconRadius + (isXS ? 4 : 8);
     const shopX = journalX - iconRadius * 2 - 10;
     const shopY = journalY;
 
@@ -301,10 +421,10 @@ export default class HubScene extends Phaser.Scene {
       fontSize: `${Phaser.Math.Clamp(iconRadius + 4, 14, 22)}px`,
     }).setOrigin(0.5).setPadding(0, 3, 0, 0).setDepth(21);
 
-    if (!isMobileNarrow) {
+    if (!isMobile) {
       const hintStyle: Phaser.Types.GameObjects.Text.TextStyle = {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.011), 8, 10)}px`,
+        fontSize: `${RS.tinyFs(width) - 2}px`,
         color: '#b5b8d6',
       };
       this.add.text(journalX, Math.min(panelY + panelH - 2, journalY + iconRadius + 3), 'Журнал', hintStyle).setOrigin(0.5, 0).setDepth(21);
@@ -328,27 +448,91 @@ export default class HubScene extends Phaser.Scene {
     this.rebuildCards();
     this.renderTrackLifeWidget();
     this.renderQuestWidget();
+    this.renderMobileTrackCarousel();
+  }
+
+  private getHubToastY(): number {
+    const h = this.cameras.main.height;
+    const safeGap = Phaser.Math.Clamp(Math.round(h * 0.045), 24, 40);
+    return h - this.navHeight - safeGap;
+  }
+
+  private onCardsPointerDown(pointer: Phaser.Input.Pointer) {
+    if (!this.cardsScrollEnabled) return;
+    if (pointer.y < this.cardsBaseY || pointer.y > this.cardsViewportBottomY) return;
+
+    this.cardsScrollDragging = true;
+    this.cardsScrollStartPointerY = pointer.y;
+    this.cardsScrollStartContainerY = this.cardsContainer.y;
+  }
+
+  private onCardsPointerMove(pointer: Phaser.Input.Pointer) {
+    if (!this.cardsScrollDragging || !pointer.isDown) return;
+
+    const nextY = Phaser.Math.Clamp(
+      this.cardsScrollStartContainerY + (pointer.y - this.cardsScrollStartPointerY),
+      this.cardsScrollMinY,
+      this.cardsScrollMaxY,
+    );
+    this.cardsContainer.y = nextY;
+  }
+
+  private onCardsPointerUp() {
+    this.cardsScrollDragging = false;
+  }
+
+  private applyCardsViewport(width: number, height: number, contentBottomLocal: number) {
+    const maskTopY = this.cardsBaseY;
+    const maskH = Math.max(0, height - maskTopY - this.navHeight - 2);
+
+    this.cardsViewportBottomY = maskTopY + maskH;
+
+    if (this.cardsMaskGfx) {
+      this.cardsMaskGfx.destroy();
+      this.cardsMaskGfx = null;
+    }
+
+    if (maskH > 0) {
+      this.cardsMaskGfx = this.make.graphics();
+      this.cardsMaskGfx.fillStyle(0xffffff);
+      this.cardsMaskGfx.fillRect(0, maskTopY, width, maskH);
+      this.cardsContainer.setMask(this.cardsMaskGfx.createGeometryMask());
+      this.cardsMaskGfx.setVisible(false);
+    }
+
+    const viewportH = Math.max(0, maskH);
+    const overflow = Math.max(0, contentBottomLocal - viewportH);
+
+    this.cardsScrollMinY = this.cardsBaseY - overflow;
+    this.cardsScrollMaxY = this.cardsBaseY;
+    this.cardsScrollEnabled = overflow > 2;
+
+    if (!this.cardsScrollEnabled) {
+      this.cardsContainer.y = this.cardsBaseY;
+    } else {
+      this.cardsContainer.y = Phaser.Math.Clamp(this.cardsContainer.y, this.cardsScrollMinY, this.cardsScrollMaxY);
+    }
   }
 
   private updateHUDText() {
     const width = this.cameras.main.width;
-    const isMobileNarrow = width < 480;
+    const isXS = RS.isMobile(width);
     const gsm = GameStateManager.getInstance();
     const state = gsm.getState();
     const burnoutActive = gsm.isBurnoutActive(state);
     const phaseRu = state.phase === 'Morning' ? 'Утро' : (state.phase === 'Day' ? 'День' : 'Вечер');
     
-    const stageName = isMobileNarrow
+    const stageName = isXS
       ? this.getCompactStageName(state.stage)
       : StageProgression.getStageInfoByLevel(state.stage).nameRu;
-    const topLine = isMobileNarrow
+    const topLine = isXS
       ? `Д${state.day} | ${phaseRu.toUpperCase()} | ${stageName.toUpperCase()}`
       : `ДЕНЬ ${state.day} | ${phaseRu.toUpperCase()} | ${stageName.toUpperCase()}`;
     this.TopPhaseStageText.setText(topLine);
     
     const debtPart = state.livingCostDebt > 0 ? ` | Долг $${state.livingCostDebt}` : '';
-    this.moneyText.setText(isMobileNarrow ? `💵 $${state.money}${debtPart}` : `💵 Деньги: $${state.money}${debtPart}`);
-    this.energyText.setText(isMobileNarrow ? `⚡ ${state.energy}/100` : `⚡ Энергия: ${state.energy}/100`);
+    this.moneyText.setText(isXS ? `💵 $${state.money}${debtPart}` : `💵 Деньги: $${state.money}${debtPart}`);
+    this.energyText.setText(isXS ? `⚡ ${state.energy}/100` : `⚡ Энергия: ${state.energy}/100`);
     if (state.stage === 1 && state.examsPassed === 0) {
       const daysToControl = getDaysUntilNextStage1Control(state.day);
       const daysToFinal = getDaysUntilStage1Final(state.day);
@@ -359,18 +543,18 @@ export default class HubScene extends Phaser.Scene {
           : `${daysToControl}д`;
 
       this.studyText.setText(
-        isMobileNarrow
+        isXS
           ? `📚 ${state.studyReadiness}% | 📝 ${controlLabel}`
           : `📚 Учёба: ${state.studyReadiness}% | Контр.: ${controlLabel}`
       );
     } else {
-      this.studyText.setText(isMobileNarrow ? '📚 Выпуск: ✔' : '📚 Школа: окончена');
+      this.studyText.setText(isXS ? '📚 Выпуск: ✔' : '📚 Школа: окончена');
     }
 
-    const burnoutSuffix = burnoutActive ? (isMobileNarrow ? ' | 🔥' : ' | 🔥 ВЫГОРАНИЕ') : '';
+    const burnoutSuffix = burnoutActive ? ' | 🔥 ВЫГОРАНИЕ' : '';
     this.moodText.setText(
-      isMobileNarrow
-        ? `😊 ${state.mood}% | 😰 ${state.stress}%${burnoutSuffix}`
+      isXS
+        ? `😊 ${state.mood}% 😰 ${state.stress}%`
         : `😊 Настр.: ${state.mood}% | 😰 Стресс: ${state.stress}%${burnoutSuffix}`
     );
     
@@ -380,8 +564,8 @@ export default class HubScene extends Phaser.Scene {
     } else if (state.fans >= 1000) {
       fDisplay = (state.fans / 1000).toFixed(1) + 'K';
     }
-    this.fansText.setText(isMobileNarrow ? `👥 ${fDisplay}` : `👥 Фанаты: ${fDisplay}`);
-    this.popText.setText(isMobileNarrow ? `⭐ ${state.popularity}%` : `🌟 Популярность: ${state.popularity}%`);
+    this.fansText.setText(isXS ? `👥 ${fDisplay}` : `👥 Фанаты: ${fDisplay}`);
+    this.popText.setText(isXS ? `⭐ ${state.popularity}%` : `🌟 Популярность: ${state.popularity}%`);
 
     if (state.creativeDebtLock && state.livingCostDebt > 0) {
       this.messageText.setText(`⚠ Оплати жильё ($${state.livingCostDebt}), иначе запись треков заблокирована.`);
@@ -450,12 +634,12 @@ export default class HubScene extends Phaser.Scene {
     tabs.forEach((tab, i) => {
       const centerX = i * tabWidth + tabWidth / 2;
       
-      const navIconSize = Phaser.Math.Clamp(Math.round(navHeight * 0.27), 16, 28);
+      const navIconSize = Phaser.Math.Clamp(Math.round(navHeight * 0.27), 16, 26);
       const iconTxt = this.add.text(centerX, Math.round(navHeight * 0.3), tab.icon, { fontSize: `${navIconSize}px` })
         .setOrigin(0.5)
         .setPadding(0, Math.max(2, Math.round(navIconSize * 0.2)), 0, 0);
       const labelTxt = this.add.text(centerX, Math.round(navHeight * 0.66), tab.label, { 
-        fontFamily: '"Helvetica Neue", Helvetica, sans-serif', fontSize: `${Phaser.Math.Clamp(Math.round(navHeight * 0.15), 10, 14)}px`, color: '#a39bc5' 
+        fontFamily: '"Helvetica Neue", Helvetica, sans-serif', fontSize: `${Phaser.Math.Clamp(Math.round(navHeight * 0.16), 10, 14)}px`, color: '#a39bc5' 
       }).setOrigin(0.5);
 
       const zone = this.add.zone(centerX, navHeight / 2, tabWidth, navHeight).setInteractive({ useHandCursor: true });
@@ -467,6 +651,9 @@ export default class HubScene extends Phaser.Scene {
 
       zone.on('pointerdown', () => {
         this.currentTab = tab.key as TabKey;
+        if (RS.isMobile(width) && this.currentTab === 'skills' && width <= 430) {
+          this.questPanelCollapsed = true;
+        }
         this.navContainer.getAll().forEach(child => {
           if (child instanceof Phaser.GameObjects.Graphics && child !== bg) {
             child.setVisible(false);
@@ -498,7 +685,13 @@ export default class HubScene extends Phaser.Scene {
   private rebuildCards() {
     this.cardsContainer.removeAll(true);
     const width = this.cameras.main.width;
-    const isMobileNarrow = width < 480;
+    const height = this.cameras.main.height;
+    const isMobile = RS.isMobile(width);
+    const cardsGap = Phaser.Math.Clamp(Math.round(height * 0.012), 6, 16);
+    this.cardsBaseY = this.hudBottomY + cardsGap;
+    this.cardsContainer.y = this.cardsBaseY;
+    this.cardsScrollEnabled = false;
+    this.cardsScrollDragging = false;
     
     const state = GameStateManager.getInstance().getState();
     const gsm = GameStateManager.getInstance();
@@ -668,39 +861,247 @@ export default class HubScene extends Phaser.Scene {
 
     const visibleCards = cards;
 
-    if (visibleCards.length === 0) {
-      const emptyMessages: Record<TabKey, string> = {
-        home: 'Сейчас на этой вкладке\nнет доступных действий.',
-        music: 'Музыкальные активности\nоткроются позже.',
-        work: 'Сейчас нет доступных\nподработок.',
-        career: 'Карьера откроется\nна следующей фазе развития.',
-        skills: 'Сейчас на этой вкладке\nнет доступных действий.',
-      };
+    const emptyMessages: Record<TabKey, string> = {
+      home: 'Сейчас на этой вкладке\nнет доступных действий.',
+      music: 'Музыкальные активности\nоткроются позже.',
+      work: 'Сейчас нет доступных\nподработок.',
+      career: 'Карьера откроется\nна следующей фазе развития.',
+      skills: 'Сейчас на этой вкладке\nнет доступных действий.',
+    };
 
-      const msg = this.add.text(width / 2, 56, emptyMessages[this.currentTab], {
-        fontFamily: 'Arial', fontSize: '14px', color: '#a39bc5', align: 'center'
+    let yOffset = 0;
+    const cardH = RS.cardH(width, height);
+    const cardGap = RS.cardGap(width, height);
+
+    // ── QUESTS SECTION (before action cards on mobile tabs) ─────────────────
+    if (isMobile) {
+      const questsData = QuestManager.getInstance().getActiveQuests();
+      if (questsData.length > 0) {
+        const sectionW = RS.contentW(width);
+        const sectionX = RS.contentX(width);
+        const viewportH = Math.max(140, height - this.navHeight - yOffset - 8);
+        const reservedCardsH = this.currentTab === 'skills'
+          ? Math.max(180, Math.round(viewportH * 0.58))
+          : Math.max(120, Math.round(viewportH * 0.4));
+        const questBudgetH = Math.max(90, viewportH - reservedCardsH);
+        const questScale = Phaser.Math.Clamp(questBudgetH / Math.max(1, questsData.length * 102), 0.78, 1);
+        const questBodyFs = Math.max(9, Math.round(RS.tinyFs(width) * questScale));
+
+        const dividerBg = this.add.graphics();
+        dividerBg.fillStyle(0x121a30, 0.9);
+        dividerBg.fillRoundedRect(sectionX, yOffset, sectionW, 28, 8);
+        dividerBg.lineStyle(1, 0x37508a, 0.75);
+        dividerBg.strokeRoundedRect(sectionX, yOffset, sectionW, 28, 8);
+
+        const divLbl = this.add.text(sectionX + 10, yOffset + 14, `🎯 Задания · Этап ${state.stage}`, {
+          fontFamily: 'Arial',
+          fontSize: `${RS.tinyFs(width)}px`,
+          color: '#c6d8ff',
+          fontStyle: 'bold',
+        }).setOrigin(0, 0.5);
+
+        const toggleTx = this.add.text(sectionX + sectionW - 10, yOffset + 14, this.questPanelCollapsed ? '▸' : '▾', {
+          fontFamily: 'Arial',
+          fontSize: `${RS.bodyFs(width)}px`,
+          color: '#c6d8ff',
+          fontStyle: 'bold',
+        }).setOrigin(1, 0.5);
+
+        const toggleSection = () => {
+          this.questPanelCollapsed = !this.questPanelCollapsed;
+          this.rebuildCards();
+          this.renderQuestWidget();
+        };
+        const headerZone = this.add.zone(sectionX, yOffset, sectionW, 28)
+          .setOrigin(0)
+          .setInteractive({ useHandCursor: true });
+        headerZone.on('pointerdown', toggleSection);
+
+        this.cardsContainer.add([dividerBg, divLbl, toggleTx, headerZone]);
+        yOffset += 36;
+
+        if (this.questPanelCollapsed) {
+          yOffset += 4;
+        } else {
+
+          const qGapY = Math.max(6, Math.round(8 * questScale));
+          const qCardW = RS.contentW(width);
+
+          // Layout constants
+          const PAD_X = Math.max(8, Math.round(10 * questScale));
+          const PAD_Y = Math.max(6, Math.round(8 * questScale));
+          const ICON_AREA = Phaser.Math.Clamp(Math.round(22 * questScale), 18, 28);
+          const REWARD_AREA = Math.min(Math.round(96 * questScale), Math.round(qCardW * 0.34));
+          const HEADER_H = Math.max(16, Math.round(20 * questScale));
+          const FOOTER_H = Math.max(18, Math.round(22 * questScale));
+          const GAP_H_B = Math.max(3, Math.round(4 * questScale));
+          const GAP_B_F = Math.max(4, Math.round(6 * questScale));
+
+          let questYCursor = yOffset;
+
+          questsData.forEach(({ quest, progress }) => {
+            const canClaim = progress.completed && !progress.rewardClaimed;
+            const instruction = quest.description?.trim() || 'Выполни условия задания.';
+
+            // ── Measure description height so card grows with text
+            const _mDesc = this.add.text(-9999, -9999, instruction, {
+              fontFamily: 'Arial',
+              fontSize: `${questBodyFs}px`,
+              wordWrap: { width: qCardW - PAD_X * 2 },
+              maxLines: 2,
+            }).setVisible(false);
+            const descH = Math.ceil(_mDesc.height);
+            _mDesc.destroy();
+
+            const qCardH = PAD_Y + HEADER_H + GAP_H_B + descH + GAP_B_F + FOOTER_H + PAD_Y;
+            const cardX = sectionX;
+            const cardY = questYCursor;
+
+            // ── BACKGROUND
+            const qBg = this.add.graphics();
+            qBg.fillStyle(canClaim ? 0x102c24 : 0x111828, 0.95);
+            qBg.fillRoundedRect(cardX, cardY, qCardW, qCardH, 10);
+            qBg.lineStyle(1.2, canClaim ? 0x4ade80 : 0x30466f, 0.8);
+            qBg.strokeRoundedRect(cardX, cardY, qCardW, qCardH, 10);
+
+            // ── HEADER: icon | title | reward
+            const hY = cardY + PAD_Y;
+
+            const iconTx = this.add.text(cardX + PAD_X, hY, quest.icon, {
+              fontSize: '13px',
+            }).setPadding(0, 2, 0, 0);
+
+            const rewardLabel = quest.rewardLabel.length > 12
+              ? `${quest.rewardLabel.slice(0, 11)}…`
+              : quest.rewardLabel;
+            const rewardTx = this.add.text(cardX + qCardW - PAD_X, hY, rewardLabel, {
+              fontFamily: 'Arial',
+              fontSize: `${questBodyFs}px`,
+              color: '#ffd166',
+              fontStyle: 'bold',
+            }).setOrigin(1, 0);
+
+            const titleAreaW = qCardW - PAD_X - ICON_AREA - REWARD_AREA - PAD_X;
+            const titleTx = this.add.text(cardX + PAD_X + ICON_AREA, hY, quest.title, {
+              fontFamily: 'Arial',
+              fontSize: `${questBodyFs}px`,
+              color: canClaim ? '#8ef0b5' : '#e6ecff',
+              fontStyle: 'bold',
+              wordWrap: { width: titleAreaW },
+              maxLines: 1,
+            });
+
+            // ── BODY: description
+            const bY = hY + HEADER_H + GAP_H_B;
+            const instructionTx = this.add.text(cardX + PAD_X, bY, instruction, {
+              fontFamily: 'Arial',
+              fontSize: `${questBodyFs}px`,
+              color: '#aab9db',
+              wordWrap: { width: qCardW - PAD_X * 2 },
+              maxLines: 2,
+            });
+
+            // ── FOOTER: left status/count + bar + right action/pct
+            const fMidY = cardY + qCardH - PAD_Y - Math.round(FOOTER_H / 2);
+
+            const target = Math.max(1, quest.target || 1);
+            const current = Math.min(target, progress.current);
+            const ratio = progress.completed ? 1 : Phaser.Math.Clamp(current / target, 0, 1);
+
+            this.cardsContainer.add([qBg, iconTx, rewardTx, titleTx, instructionTx]);
+
+            if (canClaim) {
+              // Left: "Готово к выдаче"  |  Right: "Забрать" button
+              const statusTx = this.add.text(cardX + PAD_X, fMidY, 'Готово к выдаче', {
+                fontFamily: 'Arial',
+                fontSize: `${Math.max(questBodyFs - 1, 9)}px`,
+                color: '#72e5a1',
+                fontStyle: 'bold',
+              }).setOrigin(0, 0.5);
+
+              const claimBtn = this.add.text(cardX + qCardW - PAD_X, fMidY, 'Забрать', {
+                fontFamily: 'Arial',
+                fontSize: `${questBodyFs}px`,
+                color: '#0b0b0b',
+                backgroundColor: '#4ade80',
+                padding: { x: 8, y: 4 },
+                fontStyle: 'bold',
+              }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
+              claimBtn.on('pointerdown', () => this.claimQuestReward(quest.id));
+
+              this.cardsContainer.add([statusTx, claimBtn]);
+            } else {
+              // Left: "N/M"  |  Bar (middle)  |  Right: "XX%"
+              const countLabel = `${current}/${target}`;
+              const pctLabel = `${Math.round(ratio * 100)}%`;
+              const smallFs = Math.max(questBodyFs - 1, 9);
+
+              const countTx = this.add.text(cardX + PAD_X, fMidY, countLabel, {
+                fontFamily: 'Arial',
+                fontSize: `${smallFs}px`,
+                color: '#8ca3d2',
+              }).setOrigin(0, 0.5);
+
+              const pctTx = this.add.text(cardX + qCardW - PAD_X, fMidY, pctLabel, {
+                fontFamily: 'Arial',
+                fontSize: `${smallFs}px`,
+                color: '#9fb5de',
+              }).setOrigin(1, 0.5);
+
+              const barH = Math.max(4, Math.round(5 * questScale));
+              const barStartX = cardX + PAD_X + 32;
+              const barEndX = cardX + qCardW - PAD_X - 28;
+              const barW = Math.max(10, barEndX - barStartX);
+
+              const barBg = this.add.graphics();
+              barBg.fillStyle(0x222c47, 0.85);
+              barBg.fillRoundedRect(barStartX, fMidY - Math.round(barH / 2), barW, barH, 2);
+
+              const barFill = this.add.graphics();
+              barFill.fillStyle(0x5aa6ff, 0.95);
+              barFill.fillRoundedRect(
+                barStartX, fMidY - Math.round(barH / 2),
+                Math.max(4, Math.round(barW * ratio)), barH, 2
+              );
+
+              this.cardsContainer.add([countTx, barBg, barFill, pctTx]);
+            }
+
+            questYCursor += qCardH + qGapY;
+          });
+
+          yOffset = questYCursor - qGapY + 6;
+        }
+      }
+    }
+
+    if (visibleCards.length === 0) {
+      const msg = this.add.text(width / 2, yOffset + 56, emptyMessages[this.currentTab], {
+        fontFamily: 'Arial', fontSize: `${RS.captionFs(width)}px`, color: '#a39bc5', align: 'center',
+        wordWrap: { width: RS.contentW(width) },
       }).setOrigin(0.5);
       this.cardsContainer.add(msg);
       return;
     }
 
-    let yOffset = 0;
-    const cardH = isMobileNarrow
-      ? Phaser.Math.Clamp(Math.round(this.cameras.main.height * 0.125), 96, 126)
-      : Phaser.Math.Clamp(Math.round(this.cameras.main.height * 0.11), 82, 108);
-    const cardGap = Math.max(10, Math.round(this.cameras.main.height * 0.014));
-
     // Skills tab: 3-column grid layout
     if (this.currentTab === 'skills') {
-      const cols = 3;
-      const gridGap = 10;
-      const totalWidth = Math.min(width - 40, 520);
-      const startX = (width - totalWidth) / 2;
+      const cols = width <= 480 ? 2 : 3;
+      const gridGap = RS.cardGap(width, height);
+      const totalWidth = RS.contentW(width);
+      const startX = RS.contentX(width);
       const cellW = Math.floor((totalWidth - gridGap * (cols - 1)) / cols);
-      const cellH = Math.round(cellW * 0.85);
       
       const totalRows = Math.ceil(visibleCards.length / cols);
       const lastRowItems = visibleCards.length % cols || cols;
+      const availableH = Math.max(120, height - RS.navH(height) - yOffset - 8);
+      const idealCellH = Math.round(cellW * 0.84);
+      const fitCellH = Math.floor((availableH - gridGap * (totalRows - 1)) / totalRows);
+      const cellH = Phaser.Math.Clamp(
+        Math.min(idealCellH, fitCellH),
+        Math.max(72, Math.round(cellW * 0.58)),
+        Math.round(cellW * 0.92),
+      );
       
       visibleCards.forEach((c, idx) => {
         const phaseReason = this.getPhaseUnavailableReason(c.allowedPhases, state.phase);
@@ -719,44 +1120,57 @@ export default class HubScene extends Phaser.Scene {
         }
         
         const cx = rowStartX + col * (cellW + gridGap);
-        const cy = row * (cellH + gridGap);
+        const cy = yOffset + row * (cellH + gridGap);
         
         const cardBg = this.add.graphics();
         const alpha = isDisabled ? 0.42 : 0.85;
         cardBg.fillStyle(0x1a1525, alpha);
-        cardBg.fillRoundedRect(cx, cy, cellW, cellH, 12);
+        const rad = RS.radius(width);
+        cardBg.fillRoundedRect(cx, cy, cellW, cellH, rad);
         
         if (!isDisabled) {
           cardBg.lineStyle(1.5, 0x9d4edd, 0.5);
-          cardBg.strokeRoundedRect(cx, cy, cellW, cellH, 12);
+          cardBg.strokeRoundedRect(cx, cy, cellW, cellH, rad);
         } else {
           cardBg.lineStyle(1, 0x5a5773, 0.45);
-          cardBg.strokeRoundedRect(cx, cy, cellW, cellH, 12);
+          cardBg.strokeRoundedRect(cx, cy, cellW, cellH, rad);
         }
         
-        const iconSize = Math.round(cellW * 0.32);
+        const iconSize = Phaser.Math.Clamp(Math.round(cellW * 0.30), 22, 40);
         const iconTx = this.add.text(cx + cellW / 2, cy + cellH * 0.38, c.icon, {
           fontSize: `${iconSize}px`
         }).setOrigin(0.5, 0.5).setPadding(0, Math.max(3, Math.round(iconSize * 0.18)), 0, 0);
         
         const titleTx = this.add.text(cx + cellW / 2, cy + cellH * 0.78, c.title, {
           fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
-          fontSize: `${Math.round(cellW * 0.14)}px`,
+          fontSize: `${Phaser.Math.Clamp(Math.round(cellW * 0.14), 11, 18)}px`,
           color: isDisabled ? '#8e8aa6' : '#fff',
           fontStyle: 'bold',
           align: 'center',
+          wordWrap: { width: cellW - 8 },
+          maxLines: 1,
         }).setOrigin(0.5);
         
         this.cardsContainer.add([cardBg, iconTx, titleTx]);
         
         const zone = this.add.zone(cx, cy, cellW, cellH).setOrigin(0).setInteractive({ useHandCursor: true });
         
-        zone.on('pointerdown', () => {
+        let tapDownX = 0;
+        let tapDownY = 0;
+        zone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+          tapDownX = pointer.x;
+          tapDownY = pointer.y;
+        });
+
+        zone.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+          if (Phaser.Math.Distance.Between(pointer.x, pointer.y, tapDownX, tapDownY) > 12) {
+            return;
+          }
           if (isDisabled) {
             UIFactory.createFeedbackToast(
               this,
               this.cameras.main.width / 2,
-              this.cameras.main.height - 96,
+              this.getHubToastY(),
               'ДЕЙСТВИЕ НЕДОСТУПНО',
               disabledReason || 'Условия не выполнены.',
               true,
@@ -775,6 +1189,9 @@ export default class HubScene extends Phaser.Scene {
         
         this.cardsContainer.add(zone);
       });
+
+      const contentBottom = yOffset + totalRows * cellH + Math.max(0, totalRows - 1) * gridGap;
+      this.applyCardsViewport(width, height, contentBottom);
       return;
     }
 
@@ -786,52 +1203,66 @@ export default class HubScene extends Phaser.Scene {
 
       const cardBg = this.add.graphics();
       const alpha = isDisabled ? 0.42 : 0.8;
+      const rad = RS.radius(width);
       
       cardBg.fillStyle(0x1a1525, alpha);
-      const cw = Math.min(width - 20, 600);
-      const cx = (width - cw) / 2;
-      const titleX = cx + Math.round(cardH * 0.76);
-      const textWrapWidth = Math.max(120, cw - Math.round(cardH * 0.76) - 14);
-      cardBg.fillRoundedRect(cx, yOffset, cw, cardH, 12);
+      const cw = RS.contentW(width);
+      const cx = RS.contentX(width);
+      const iconAreaW = Phaser.Math.Clamp(Math.round(cardH * 0.72), 48, 72);
+      const titleX = cx + iconAreaW;
+      const textWrapWidth = Math.max(80, cw - iconAreaW - RS.cardPad(width));
+      cardBg.fillRoundedRect(cx, yOffset, cw, cardH, rad);
       
       if (!isDisabled) {
         cardBg.lineStyle(1, 0x9d4edd, 0.4);
-        cardBg.strokeRoundedRect(cx, yOffset, cw, cardH, 12);
+        cardBg.strokeRoundedRect(cx, yOffset, cw, cardH, rad);
       } else {
         cardBg.lineStyle(1, 0x5a5773, 0.45);
-        cardBg.strokeRoundedRect(cx, yOffset, cw, cardH, 12);
+        cardBg.strokeRoundedRect(cx, yOffset, cw, cardH, rad);
       }
 
-      const listIconSize = Phaser.Math.Clamp(Math.round(cardH * 0.34), 22, 34);
-      const iconTx = this.add.text(cx + Math.round(cardH * 0.38), yOffset + cardH / 2, c.icon, { fontSize: `${listIconSize}px` })
+      const listIconSize = Phaser.Math.Clamp(Math.round(cardH * 0.32), 20, 32);
+      const iconTx = this.add.text(cx + Math.round(iconAreaW / 2), yOffset + cardH / 2, c.icon, { fontSize: `${listIconSize}px` })
         .setOrigin(0.5)
         .setPadding(0, Math.max(3, Math.round(listIconSize * 0.16)), 0, 0);
       
-      const titleTx = this.add.text(titleX, yOffset + Math.round(cardH * 0.2), c.title, {
+      const titleTx = this.add.text(titleX, yOffset + Math.round(cardH * 0.18), c.title, {
         fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
-        fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.2), isMobileNarrow ? 12 : 14, 22)}px`,
+        fontSize: `${RS.bodyFs(width)}px`,
         color: isDisabled ? '#8e8aa6' : '#fff',
         fontStyle: 'bold',
         wordWrap: { width: textWrapWidth },
+        maxLines: 1,
       });
       
-      const subTx = this.add.text(titleX, yOffset + Math.round(cardH * 0.54), isDisabled ? disabledReason! : c.sub, {
+      const subTx = this.add.text(titleX, yOffset + Math.round(cardH * 0.52), isDisabled ? disabledReason! : c.sub, {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.15), isMobileNarrow ? 10 : 11, 14)}px`,
+        fontSize: `${RS.captionFs(width)}px`,
         color: '#a39bc5',
         wordWrap: { width: textWrapWidth },
+        maxLines: 2,
       });
 
       this.cardsContainer.add([cardBg, iconTx, titleTx, subTx]);
 
-      const zone = this.add.zone(cx, yOffset, cw, Math.max(cardH, 56)).setOrigin(0).setInteractive({ useHandCursor: true });
+      const zone = this.add.zone(cx, yOffset, cw, Math.max(cardH, RS.minTouch())).setOrigin(0).setInteractive({ useHandCursor: true });
       
-      zone.on('pointerdown', () => {
+      let tapDownX = 0;
+      let tapDownY = 0;
+      zone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+        tapDownX = pointer.x;
+        tapDownY = pointer.y;
+      });
+
+      zone.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+        if (Phaser.Math.Distance.Between(pointer.x, pointer.y, tapDownX, tapDownY) > 12) {
+          return;
+        }
         if (isDisabled) {
           UIFactory.createFeedbackToast(
             this,
             this.cameras.main.width / 2,
-            this.cameras.main.height - 96,
+            this.getHubToastY(),
             'ДЕЙСТВИЕ НЕДОСТУПНО',
             disabledReason || 'Условия не выполнены.',
             true,
@@ -852,6 +1283,10 @@ export default class HubScene extends Phaser.Scene {
 
       yOffset += cardH + cardGap;
     });
+
+    const contentBottom = Math.max(yOffset - cardGap, 0);
+    this.applyCardsViewport(width, height, contentBottom);
+
   }
 
   private getCompactStageName(level: number): string {
@@ -1046,14 +1481,14 @@ export default class HubScene extends Phaser.Scene {
     if (!action.allowedPhases.includes(state.phase)) {
       const reason = this.getPhaseUnavailableReason(action.allowedPhases, state.phase) ?? 'Сейчас недоступно.';
       this.messageText.setText(reason);
-      UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.cameras.main.height - 96, 'ДЕЙСТВИЕ НЕДОСТУПНО', reason, true);
+      UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.getHubToastY(), 'ДЕЙСТВИЕ НЕДОСТУПНО', reason, true);
       return;
     }
     
     if (action.energyCost > 0 && state.energy < action.energyCost) {
       const reason = `Нужно ${action.energyCost} энергии.`;
       this.messageText.setText(reason);
-      UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.cameras.main.height - 96, 'ДЕЙСТВИЕ НЕДОСТУПНО', reason, true);
+      UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.getHubToastY(), 'ДЕЙСТВИЕ НЕДОСТУПНО', reason, true);
       return;
     }
 
@@ -1061,7 +1496,7 @@ export default class HubScene extends Phaser.Scene {
     if (requiredMoney > 0 && state.money < requiredMoney) {
       const reason = `Нужно $${requiredMoney}.`;
       this.messageText.setText(reason);
-      UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.cameras.main.height - 96, 'ДЕЙСТВИЕ НЕДОСТУПНО', reason, true);
+      UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.getHubToastY(), 'ДЕЙСТВИЕ НЕДОСТУПНО', reason, true);
       return;
     }
 
@@ -1081,7 +1516,7 @@ export default class HubScene extends Phaser.Scene {
     UIFactory.createFeedbackToast(
       this,
       this.cameras.main.width / 2,
-      this.cameras.main.height - 96,
+      this.getHubToastY(),
       action.shortName || action.name,
       action.feedback || 'Действие выполнено.',
       false,
@@ -1107,7 +1542,7 @@ export default class HubScene extends Phaser.Scene {
       UIFactory.createFeedbackToast(
         this,
         this.cameras.main.width / 2,
-        this.cameras.main.height - 96,
+        this.getHubToastY(),
         'МАЛО ЭНЕРГИИ',
         'Для тренировки нужно минимум 15⚡.',
         true,
@@ -1135,7 +1570,7 @@ export default class HubScene extends Phaser.Scene {
           UIFactory.createFeedbackToast(
             this,
             this.cameras.main.width / 2,
-            this.cameras.main.height - 96,
+            this.getHubToastY(),
             'ТРЕНИРОВКА',
             `${label}: +1 уровень${result.qualityBonus > 0 ? `  |  Бонус трека: +${result.qualityBonus}%` : ''}`,
             false,
@@ -1144,7 +1579,7 @@ export default class HubScene extends Phaser.Scene {
           UIFactory.createFeedbackToast(
             this,
             this.cameras.main.width / 2,
-            this.cameras.main.height - 96,
+            this.getHubToastY(),
             'СЛАБЫЙ РЕЗУЛЬТАТ',
             'Оценка C/F: уровень не повышен.',
             true,
@@ -1158,6 +1593,163 @@ export default class HubScene extends Phaser.Scene {
 
         this.updateAll();
       },
+    });
+  }
+
+  // =================== MOBILE HUD TRACK CAROUSEL ===================
+
+  private renderMobileTrackCarousel(): void {
+    const width = this.cameras.main.width;
+    if (!RS.isMobile(width) || !this.trackCarouselRect) return;
+
+    // Cleanup previous render
+    if (this.trackCarouselTimer) {
+      this.trackCarouselTimer.remove(false);
+      this.trackCarouselTimer = null;
+    }
+    if (this.trackCarouselContainer) {
+      this.trackCarouselContainer.destroy();
+      this.trackCarouselContainer = null;
+    }
+    if (this.trackCarouselMaskGfx) {
+      this.trackCarouselMaskGfx.destroy();
+      this.trackCarouselMaskGfx = null;
+    }
+
+    const tracks = TrackManager.getInstance().getActivePostReleaseTracks();
+    const showNormal = tracks.length === 0;
+
+    // fans/pop/mood are always visible (carousel only covers rows 3-4 of right column)
+    if (showNormal) return;
+
+    const { x: cx, y: cy, w: cw, h: ch } = this.trackCarouselRect;
+    const slideH = ch;
+
+    // Clamp index
+    this.trackCarouselIdx = Math.min(this.trackCarouselIdx, tracks.length - 1);
+
+    // Geometry mask so slides clip strictly to right-column bounds
+    this.trackCarouselMaskGfx = this.make.graphics({ x: 0, y: 0 }, false);
+    this.trackCarouselMaskGfx.fillStyle(0xffffff);
+    this.trackCarouselMaskGfx.fillRect(cx, cy, cw, ch);
+    const mask = new Phaser.Display.Masks.GeometryMask(this, this.trackCarouselMaskGfx);
+
+    this.trackCarouselContainer = this.add.container(0, 0).setDepth(16).setMask(mask);
+
+    // Font sizes: scaled to available carousel area height/width
+    // Area is ~2 stat rows high — keep fonts readable but compact
+    const nameFs = Math.max(13, Math.round(cw / 13));
+    const carStatFs = Math.max(11, Math.round(cw / 15));
+    // Approximate max chars for track name
+    const maxChars = Math.max(8, Math.floor(cw / (nameFs * 0.62)));
+    const barH = 3;
+    const lineGap = Math.round(nameFs * 1.32); // gap between name and status rows
+    const barTopOffset = lineGap + carStatFs + 4;  // y offset for the progress bar
+
+    const buildSlide = (track: ReleasedTrack, yStart: number): Phaser.GameObjects.Container => {
+      // Children are at LOCAL (cx, cy + rowOffset) so world y = cy + yStart + rowOffset.
+      // Tween on slide.y moves world positions: yStart=0 is "in view", yStart=±slideH is off-screen.
+      const slide = this.add.container(0, yStart);
+
+      const displayName = track.name.length > maxChars
+        ? track.name.substring(0, maxChars) + '…'
+        : track.name;
+
+      // Row 1 — track name
+      const nameTx = this.add.text(cx, cy, `🎵 ${displayName}`, {
+        fontFamily: 'Arial',
+        fontSize: `${nameFs}px`,
+        color: '#dce8ff',
+        fontStyle: 'bold',
+      });
+      slide.add(nameTx);
+
+      // Row 2 — day status + gain
+      const dayNum = track.postReleaseDay + 1;
+      const lastGain = track.dailyGains.length > 0
+        ? track.dailyGains[track.dailyGains.length - 1]
+        : null;
+      const gainParts: string[] = [];
+      if (lastGain) {
+        if (lastGain.views > 0)   gainParts.push(`+${this.fmtNum(lastGain.views)}👁`);
+        if (lastGain.fans > 0)    gainParts.push(`+${this.fmtNum(lastGain.fans)}👥`);
+        if (lastGain.revenue > 0) gainParts.push(`+$${this.fmtNum(lastGain.revenue)}`);
+      }
+      // Show all gains (views / fans / revenue) — all 3 if present
+      const gainStr = gainParts.join('  ');
+      const statusTx = this.add.text(cx, cy + lineGap, `Д${dayNum}/${POST_RELEASE_DAYS}${gainStr ? '  ' + gainStr : ''}`, {
+        fontFamily: 'Arial',
+        fontSize: `${carStatFs}px`,
+        color: '#7fc8a8',
+      });
+      slide.add(statusTx);
+
+      // Row 3 — mini progress bar (remaining life)
+      const barW = Math.min(cw - 4, Math.round(cw * 0.85));
+      const progress  = track.postReleaseDay / Math.max(1, POST_RELEASE_DAYS - 1);
+      const remaining = Math.max(0, 1 - progress);
+
+      const barBg = this.add.graphics();
+      barBg.fillStyle(0x223044, 1);
+      barBg.fillRoundedRect(cx, cy + barTopOffset, barW, barH, 2);
+      slide.add(barBg);
+
+      if (remaining > 0) {
+        const barFg = this.add.graphics();
+        barFg.fillStyle(0x5ab8ff, 0.9);
+        barFg.fillRoundedRect(cx, cy + barTopOffset, Math.max(3, Math.round(barW * remaining)), barH, 2);
+        slide.add(barFg);
+      }
+
+      return slide;
+    };
+
+    // Hit zone declared first so doAdvance closure can reference it
+    const hitZone = this.add.zone(cx, cy, cw, ch).setOrigin(0).setInteractive({ useHandCursor: true });
+    this.trackCarouselContainer.add(hitZone);
+
+    let currentSlide = buildSlide(tracks[this.trackCarouselIdx], 0);
+    this.trackCarouselContainer.add(currentSlide);
+    this.trackCarouselContainer.bringToTop(hitZone);
+
+    if (tracks.length <= 1) return; // single track — no cycling needed
+
+    // Shared advance function: circular drum — used by both auto-timer and tap
+    const doAdvance = () => {
+      if (!this.trackCarouselContainer) return;
+      const nextIdx = (this.trackCarouselIdx + 1) % tracks.length;
+      const nextSlide = buildSlide(tracks[nextIdx], slideH);
+      this.trackCarouselContainer.add(nextSlide);
+      this.trackCarouselContainer.bringToTop(hitZone);
+
+      const outSlide = currentSlide;
+      this.tweens.add({
+        targets: outSlide,
+        y: -slideH,
+        duration: 200,
+        ease: 'Quad.easeInOut',
+        onComplete: () => { if (outSlide.active) outSlide.destroy(); },
+      });
+      this.tweens.add({
+        targets: nextSlide,
+        y: 0,
+        duration: 200,
+        ease: 'Quad.easeInOut',
+      });
+      currentSlide = nextSlide;
+      this.trackCarouselIdx = nextIdx;
+    };
+
+    // Tap = manual advance; resets auto-timer so it doesn't fire too soon after tap
+    hitZone.on('pointerdown', () => {
+      doAdvance();
+      if (this.trackCarouselTimer) this.trackCarouselTimer.elapsed = 0;
+    });
+
+    this.trackCarouselTimer = this.time.addEvent({
+      delay: 3000,
+      loop: true,
+      callback: doAdvance,
     });
   }
 
@@ -1175,12 +1767,13 @@ export default class HubScene extends Phaser.Scene {
 
     if (activeTracks.length === 0) return;
 
-    const width = this.cameras.main.width;
-    const isMobile = width < 480;
-    const widgetW = isMobile ? Math.min(width - 10, 200) : Math.min(220, width * 0.3);
-    const widgetX = width - widgetW - 8;
+    const width  = this.cameras.main.width;
+    const height = this.cameras.main.height;
+
+    const widgetW = Phaser.Math.Clamp(Math.round(width * 0.28), 180, 240);
+    const widgetX = width - widgetW - RS.sidePad(width);
     const widgetTopOffset = 6;
-    const widgetY = isMobile ? Math.max(90, this.hudBottomY + widgetTopOffset) : this.hudBottomY + widgetTopOffset;
+    const widgetY = this.hudBottomY + widgetTopOffset;
     const maxVisible = this.trackWidgetCollapsed ? 0 : Math.min(4, activeTracks.length);
 
     this.trackWidgetContainer = this.add.container(0, 0).setDepth(50);
@@ -1191,8 +1784,8 @@ export default class HubScene extends Phaser.Scene {
       ? `📈 Треки (${activeTracks.length}) ▸`
       : `📈 Треки (${activeTracks.length}) ▾`;
 
-    const toggleBtn = this.add.text(width - 8, toggleY, toggleLabel, {
-      fontFamily: 'Arial', fontSize: `${isMobile ? 10 : 11}px`,
+    const toggleBtn = this.add.text(width - RS.sidePad(width), toggleY, toggleLabel, {
+      fontFamily: 'Arial', fontSize: `${RS.tinyFs(width)}px`,
       color: '#b8c8ff', backgroundColor: '#1a1525',
       padding: { x: 6, y: 3 },
     }).setOrigin(1, 0).setInteractive({ useHandCursor: true }).setDepth(51);
@@ -1206,18 +1799,18 @@ export default class HubScene extends Phaser.Scene {
 
     if (maxVisible === 0) return;
 
-    const cardH = isMobile ? 56 : 86;
-    const cardGap = 4;
-    const startY = toggleY + 22;
+    const cardH = Math.max(74, Math.round(height * 0.11));
+    const cardGap = Math.max(4, Math.round(height * 0.008));
+    const startY = toggleY + RS.tinyFs(width) + 8 + Math.round(height * 0.022);
 
     activeTracks.slice(0, maxVisible).forEach((track, i) => {
       const cardY = startY + i * (cardH + cardGap);
-      this.renderTrackWidgetCard(track, widgetX, cardY, widgetW, cardH, isMobile);
+      this.renderTrackWidgetCard(track, widgetX, cardY, widgetW, cardH, false);
     });
   }
 
   private renderTrackWidgetCard(
-    track: ReleasedTrack, x: number, y: number, w: number, h: number, isMobile: boolean
+    track: ReleasedTrack, x: number, y: number, w: number, h: number, _isMobile: boolean
   ) {
     if (!this.trackWidgetContainer) return;
 
@@ -1234,14 +1827,14 @@ export default class HubScene extends Phaser.Scene {
     const sparkX = x + w - sparkW - 6;
 
     // Track name (truncated)
-    const maxNameLen = isMobile ? 12 : 16;
+    const maxNameLen = 16;
     const displayName = track.name.length > maxNameLen
       ? track.name.substring(0, maxNameLen) + '…'
       : track.name;
 
     this.trackWidgetContainer.add(
       this.add.text(textX, y + 5, `🎵 ${displayName}`, {
-        fontFamily: 'Arial', fontSize: `${isMobile ? 9 : 10}px`,
+        fontFamily: 'Arial', fontSize: '10px',
         color: '#e0e0ff', fontStyle: 'bold',
       }).setDepth(51)
     );
@@ -1253,8 +1846,8 @@ export default class HubScene extends Phaser.Scene {
     const status = `День ${dayNum}/${POST_RELEASE_DAYS} · ${statusTexts[statusIdx]}`;
     
     this.trackWidgetContainer.add(
-      this.add.text(textX, y + (isMobile ? 18 : 20), status, {
-        fontFamily: 'Arial', fontSize: `${isMobile ? 8 : 9}px`,
+      this.add.text(textX, y + 20, status, {
+        fontFamily: 'Arial', fontSize: '9px',
         color: '#8fb8ff',
       }).setDepth(51)
     );
@@ -1273,8 +1866,8 @@ export default class HubScene extends Phaser.Scene {
       }
       const gainText = gainParts.join('  ');
       this.trackWidgetContainer.add(
-        this.add.text(textX, y + (isMobile ? 33 : 35), gainText, {
-          fontFamily: 'Arial', fontSize: `${isMobile ? 8 : 9}px`,
+        this.add.text(textX, y + 35, gainText, {
+          fontFamily: 'Arial', fontSize: '9px',
           color: '#a0ffcf',
         }).setDepth(51)
       );
@@ -1409,14 +2002,14 @@ export default class HubScene extends Phaser.Scene {
     }
 
     const width = this.cameras.main.width;
-    if (width < 900) return; // Only for PC/Desktop
+    if (width < 900) return; // Desktop-only widget; mobile quests shown inline in all tabs
 
     const state = GameStateManager.getInstance().getState();
     if (state.devOverrides?.taskPanelEnabled === false) {
       return;
     }
 
-    const questsData = QuestManager.getInstance().getActiveQuests();
+    const questsData = QuestManager.getInstance().getActiveQuests().slice(0, 2);
     if (questsData.length === 0) return;
 
     this.questWidgetContainer = this.add.container(0, 0).setDepth(45);
@@ -1427,24 +2020,26 @@ export default class HubScene extends Phaser.Scene {
     const widgetY = this.hudBottomY + widgetTopOffset;
     const titleW = widgetW - 74;
     const descW = widgetW - 88;
-    const rowLayouts = questsData.map(({ quest, progress }) => {
-      const measureTitle = this.add.text(-1000, -1000, quest.title, {
-        fontFamily: 'Arial',
-        fontSize: '13px',
-        fontStyle: quest.type === 'main' ? 'bold' : undefined,
-        wordWrap: { width: titleW }
-      }).setVisible(false);
-      const measureDesc = this.add.text(-1000, -1000, quest.description, {
-        fontFamily: 'Arial',
-        fontSize: '11px',
-        wordWrap: { width: descW }
-      }).setVisible(false);
-      const rowH = Math.max(72, 18 + measureTitle.height + 4 + measureDesc.height + 20);
-      measureTitle.destroy();
-      measureDesc.destroy();
-      return { quest, progress, rowH };
-    });
-    const bgH = 48 + rowLayouts.reduce((sum, row) => sum + row.rowH, 0);
+    const rowLayouts = this.questPanelCollapsed
+      ? []
+      : questsData.map(({ quest, progress }) => {
+          const measureTitle = this.add.text(-1000, -1000, quest.title, {
+            fontFamily: 'Arial',
+            fontSize: '13px',
+            fontStyle: quest.type === 'main' ? 'bold' : undefined,
+            wordWrap: { width: titleW }
+          }).setVisible(false);
+          const measureDesc = this.add.text(-1000, -1000, quest.description, {
+            fontFamily: 'Arial',
+            fontSize: '11px',
+            wordWrap: { width: descW }
+          }).setVisible(false);
+          const rowH = Math.max(72, 18 + measureTitle.height + 4 + measureDesc.height + 20);
+          measureTitle.destroy();
+          measureDesc.destroy();
+          return { quest, progress, rowH };
+        });
+    const bgH = this.questPanelCollapsed ? 42 : 48 + rowLayouts.reduce((sum, row) => sum + row.rowH, 0);
     // Widget background
     const bg = this.add.graphics();
     bg.fillStyle(0x111525, 0.92);
@@ -1453,20 +2048,40 @@ export default class HubScene extends Phaser.Scene {
     bg.strokeRoundedRect(widgetX, widgetY, widgetW, bgH, 8);
     this.questWidgetContainer!.add(bg);
 
-    const titleStr = `🎯 ЗАДАНИЯ (ЭТАП ${state.stage})`;
-    const title = this.add.text(widgetX + 15, widgetY + 10, titleStr, {
+    const titleStr = `🎯 Задания · Этап ${state.stage}`;
+    const title = this.add.text(widgetX + 10, widgetY + 12, titleStr, {
       fontFamily: 'Arial',
-      fontSize: '14px',
-      color: '#ffffff',
+      fontSize: '13px',
+      color: '#c6d8ff',
       fontStyle: 'bold'
     });
-    this.questWidgetContainer!.add(title);
+    const toggleBtn = this.add.text(widgetX + widgetW - 10, widgetY + 10, this.questPanelCollapsed ? '▸' : '▾', {
+      fontFamily: 'Arial',
+      fontSize: '16px',
+      color: '#c6d8ff',
+      fontStyle: 'bold'
+    }).setOrigin(1, 0);
+
+    const toggleDesktopSection = () => {
+      this.questPanelCollapsed = !this.questPanelCollapsed;
+      this.rebuildCards();
+      this.renderQuestWidget();
+    };
+    const headerZone = this.add.zone(widgetX, widgetY, widgetW, 34)
+      .setOrigin(0)
+      .setInteractive({ useHandCursor: true });
+    headerZone.on('pointerdown', toggleDesktopSection);
+    this.questWidgetContainer!.add([title, toggleBtn, headerZone]);
+
+    if (this.questPanelCollapsed) {
+      this.checkQuestNotifications();
+      return;
+    }
 
     let currentY = widgetY + 44;
     
     rowLayouts.forEach(({ quest, progress, rowH }) => {
       const rowTop = currentY;
-      const footerY = rowTop + rowH - 22;
 
       // Icon
       const icon = this.add.text(widgetX + 14, rowTop + 18, quest.icon, { fontSize: '20px' })

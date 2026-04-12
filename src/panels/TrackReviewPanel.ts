@@ -16,191 +16,183 @@ export default class TrackReviewPanel extends Phaser.Scene {
 
   create() {
     const { width, height } = this.cameras.main;
-    const cw = Math.min(width - 24, Math.round(width * 0.92));
-    const panelTop = Math.round(height * 0.11);
-    const panelH = Math.round(height * 0.74);
-    const panelBottom = panelTop + panelH;
+    const cx = width / 2;
+    const safeB  = Math.max(52, Math.round(height * 0.082));
+    const inset  = Math.max(12, Math.round(width * 0.036));
+    const cardW  = width - inset * 2;
+    const cardX  = inset;
 
     const track = TrackManager.getInstance().getTrackById(this.trackId);
     if (!track || !track.result) {
       this.add.rectangle(0, 0, width, height, 0x05050a, 0.95).setOrigin(0);
-      this.add.text(width / 2, height / 2 - 20, 'Ревью недоступно', {
+      this.add.text(cx, height / 2 - 20, 'Ревью недоступно', {
         font: 'bold 22px Arial', color: '#ffb4b4'
       }).setOrigin(0.5);
-
-      const close = this.add.text(width / 2, height / 2 + 40, 'Вернуться', {
+      const close = this.add.text(cx, height / 2 + 40, 'Вернуться', {
         font: '16px Arial', color: '#0b0b0b', backgroundColor: '#ff8844', padding: { x: 20, y: 10 }
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-      close.on('pointerdown', () => {
-        this.scene.stop();
-        this.scene.resume('HubScene');
-      });
+      close.on('pointerdown', () => { this.scene.stop(); this.scene.resume('HubScene'); });
       return;
     }
 
     const result = track.result;
-    const stage = GameStateManager.getInstance().getState().stage;
-
-    // Use the stage-aware critic reaction stored on the track
+    const stage  = GameStateManager.getInstance().getState().stage;
     const criticReaction = track.criticReaction ?? this.getFallbackCriticText(result.criticScore);
-    
-    const statusLabels: Record<'flop' | 'norm' | 'hit', string> = {
-      flop: 'ПРОВАЛ',
-      norm: 'НОРМА',
-      hit: 'ХИТ',
-    };
+    const statusLabels: Record<'flop' | 'norm' | 'hit', string> = { flop: 'ПРОВАЛ', norm: 'НОРМА', hit: 'ХИТ' };
 
-    this.add.rectangle(0, 0, width, height, 0x060814, 0.96).setOrigin(0);
-    this.add.rectangle(width / 2, 0, width, 4, 0xff8844).setOrigin(0.5, 0);
+    // ── Background ───────────────────────────────────────────────────
+    this.add.rectangle(0, 0, width, height, 0x060814, 0.97).setOrigin(0);
+    this.add.rectangle(cx, 0, width, 4, 0xff8844).setOrigin(0.5, 0);
 
-    this.add.text(width / 2, Math.round(height * 0.04), 'ЛЕНТА КРИТИКОВ', {
-      font: 'bold 24px Arial', color: '#ffb26b'
+    // ── Header ───────────────────────────────────────────────────────
+    const hFs   = Phaser.Math.Clamp(Math.round(width * 0.052), 17, 22);
+    const subFs = Phaser.Math.Clamp(Math.round(width * 0.030), 10, 13);
+    const titleY = Math.round(height * 0.033);
+    this.add.text(cx, titleY, 'ЛЕНТА КРИТИКОВ', {
+      font: `bold ${hFs}px Arial`, color: '#ffb26b'
     }).setOrigin(0.5);
 
-    // Stage-aware subtitle
     const subtitle = stage >= 3
-      ? `Индустрия обсуждает новый дроп: "${track.name}"`
-      : `Критики заметили трек: "${track.name}"`;
-
-    this.add.text(width / 2, Math.round(height * 0.075), subtitle, {
-      font: 'bold 15px Arial', color: '#ffffff', align: 'center', wordWrap: { width: cw }
+      ? `Индустрия обсуждает: "${track.name}"`
+      : `Критики заметили: "${track.name}"`;
+    this.add.text(cx, titleY + hFs + 5, subtitle, {
+      font: `${subFs}px Arial`, color: '#cccccc', align: 'center',
+      wordWrap: { width: cardW }
     }).setOrigin(0.5);
 
-    this.add.rectangle(width / 2, panelTop + panelH / 2, cw, panelH, 0x111325, 0.94)
-      .setOrigin(0.5)
-      .setStrokeStyle(1.5, 0x3f3f66, 0.9);
+    // ── Main card ────────────────────────────────────────────────────
+    const cardTop = Math.round(height * 0.115);
+    const cardBot = height - safeB - Math.round(height * 0.065);
+    const cH      = cardBot - cardTop;
+    this.add.rectangle(cx, cardTop + cH / 2, cardW, cH, 0x0e1020, 0.96)
+      .setOrigin(0.5).setStrokeStyle(1.5, 0x3f3f66, 0.9);
+
+    // ── Breakdown rows (two-line: label+score / bar) ─────────────────
+    const labelFs = Phaser.Math.Clamp(Math.round(width * 0.028), 10, 12);
+    const scoreFs = Phaser.Math.Clamp(Math.round(width * 0.034), 12, 14);
+    const barH    = Math.max(7, Math.round(height * 0.011));
+    const rowH    = labelFs + barH + 14;
 
     const rows = [
-      { label: 'РИФМЫ / ОБРАЗЫ', value: result.criticBreakdown.rhymesImagery, color: '#8ecae6' },
-      { label: 'СТРУКТУРА / РИТМИКА', value: result.criticBreakdown.structureRhythm, color: '#7de2d1' },
-      { label: 'РЕАЛИЗАЦИЯ СТИЛЯ', value: result.criticBreakdown.styleImplementation, color: '#ffd166' },
-      { label: 'ИНДИВИДУАЛЬНОСТЬ / ХАРИЗМА', value: result.criticBreakdown.individualityCharisma, color: '#ef476f' },
-      { label: 'АТМОСФЕРА / ВАЙБ', value: result.criticBreakdown.atmosphereVibe, color: '#c77dff' },
+      { label: 'РИФМЫ / ОБРАЗЫ',             value: result.criticBreakdown?.rhymesImagery       ?? 0, color: '#8ecae6' },
+      { label: 'СТРУКТУРА / РИТМИКА',         value: result.criticBreakdown?.structureRhythm     ?? 0, color: '#7de2d1' },
+      { label: 'РЕАЛИЗАЦИЯ СТИЛЯ',            value: result.criticBreakdown?.styleImplementation ?? 0, color: '#ffd166' },
+      { label: 'ИНДИВИДУАЛЬНОСТЬ / ХАРИЗМА',  value: result.criticBreakdown?.individualityCharisma ?? 0, color: '#ef476f' },
+      { label: 'АТМОСФЕРА / ВАЙБ',            value: result.criticBreakdown?.atmosphereVibe      ?? 0, color: '#c77dff' },
     ];
 
-    const startY = panelTop + Math.round(panelH * 0.14);
-    const rowH = Math.max(42, Math.round(panelH * 0.11));
+    const rowsTop   = cardTop + Math.round(cH * 0.045);
+    const barInnerW = cardW - 32;
 
     rows.forEach((row, i) => {
-      const y = startY + i * rowH;
+      const ry   = rowsTop + i * rowH;
+      const barY = ry + labelFs + 3;
 
-      this.add.text(width / 2 - cw / 2 + 20, y, row.label, {
-        font: 'bold 12px Arial', color: '#d4d7f1'
-      }).setOrigin(0, 0.5);
+      // Label (left, top)
+      this.add.text(cardX + 16, ry, row.label, {
+        font: `bold ${labelFs}px Arial`, color: '#d4d7f1'
+      }).setOrigin(0, 0);
 
-      const barX = width / 2 + 18;
-      const barW = cw / 2 - 56;
-      this.add.rectangle(barX, y, barW, 14, 0x20243a, 0.95).setOrigin(0, 0.5);
+      // Score badge (right, top)
+      this.add.text(cardX + cardW - 16, ry, `${row.value}/10`, {
+        font: `bold ${scoreFs}px Arial`, color: row.color
+      }).setOrigin(1, 0);
 
-      const fillW = Math.max(8, Math.round((row.value / 10) * barW));
-      const fill = this.add.rectangle(barX, y, fillW, 14, Phaser.Display.Color.HexStringToColor(row.color).color, 0.98)
-        .setOrigin(0, 0.5)
-        .setScale(0, 1);
-      this.tweens.add({
-        targets: fill,
-        scaleX: 1,
-        duration: 280,
-        delay: 200 + i * 120,
-        ease: 'Sine.Out',
-      });
+      // Bar background (full inner width)
+      this.add.rectangle(cardX + 16, barY, barInnerW, barH, 0x1c2040, 0.95).setOrigin(0, 0);
 
-      this.add.text(width / 2 + cw / 2 - 14, y, `${row.value}/10`, {
-        font: 'bold 14px Arial', color: row.color
-      }).setOrigin(1, 0.5);
+      // Bar fill (animated)
+      const fillW = Math.max(barH, Math.round((row.value / 10) * barInnerW));
+      const fill  = this.add.rectangle(
+        cardX + 16, barY, fillW, barH,
+        Phaser.Display.Color.HexStringToColor(row.color).color, 0.95
+      ).setOrigin(0, 0).setScale(0, 1);
+      this.tweens.add({ targets: fill, scaleX: 1, duration: 300, delay: 150 + i * 110, ease: 'Sine.Out' });
     });
 
-    const scoreY = startY + rowH * rows.length + Math.round(panelH * 0.05);
+    // ── Stats section ────────────────────────────────────────────────
+    let yc = rowsTop + rows.length * rowH + Math.round(cH * 0.03);
+    this.add.rectangle(cx, yc, cardW - 24, 1, 0x3a3f5c, 0.8).setOrigin(0.5, 0);
+    yc += 10;
 
-    const adAreaH = track.adBoosted ? 26 : 42;
-    const contentBottom = panelBottom - adAreaH - 18;
-    const availableH = Math.max(118, contentBottom - scoreY);
+    const totFs  = Phaser.Math.Clamp(Math.round(width * 0.042), 14, 18);
+    const sFs    = Phaser.Math.Clamp(Math.round(width * 0.030), 10, 13);
 
-    const scoreText = this.add.text(width / 2, scoreY, `ИТОГОВАЯ ОЦЕНКА КРИТИКОВ: ${result.criticScore}/50`, {
-      font: `bold ${Math.min(20, Math.max(14, Math.round(availableH * 0.12)))}px Arial`, color: '#ffcc88'
+    this.add.text(cx, yc, `ОЦЕНКА КРИТИКОВ: ${result.criticScore}/50`, {
+      font: `bold ${totFs}px Arial`, color: '#ffcc88'
     }).setOrigin(0.5, 0);
+    yc += totFs + 7;
 
     const verdict = result.verdict ?? this.getFallbackVerdict(result.criticScore);
-    let yCursor = scoreText.y + scoreText.height + 8;
-
-    const verdictText = this.add.text(width / 2, yCursor, `Вердикт: ${result.grade} • ${verdict}`, {
-      font: 'bold 12px Arial', color: '#a0ffcf'
+    this.add.text(cx, yc, `Вердикт: ${result.grade} • ${verdict}`, {
+      font: `bold ${sFs}px Arial`, color: '#a0ffcf'
     }).setOrigin(0.5, 0);
-    yCursor += verdictText.height + 4;
+    yc += sFs + 5;
 
-    const responseText = this.add.text(width / 2, yCursor, `Отклик: ${statusLabels[result.status]}`, {
-      font: '12px Arial', color: '#9fd6ff'
-    }).setOrigin(0.5, 0);
-    yCursor += responseText.height + 4;
+    const isComplete  = track.postReleaseComplete;
+    const metricsLbl  = isComplete ? 'Итого' : 'Текущие';
+    this.add.text(cx, yc,
+      `${statusLabels[result.status]}  •  ${metricsLbl}: 👁 ${this.fmtViews(track.accruedViews)}  👥 +${track.accruedFanGain}  ⭐ +${track.accruedPopGain}`,
+      { font: `${sFs}px Arial`, color: '#9fd6ff', align: 'center', wordWrap: { width: cardW - 32 } }
+    ).setOrigin(0.5, 0);
+    yc += sFs * 2 + 4;
 
-    const isComplete = track.postReleaseComplete;
-    const metricsLabel = isComplete ? 'Итого' : 'Текущие';
-    const metricsText = this.add.text(width / 2, yCursor, `${metricsLabel}: 👁 ${this.fmtViews(track.accruedViews)}   👥 +${track.accruedFanGain}   ⭐ +${track.accruedPopGain}`, {
-      font: '12px Arial', color: '#cbe0ff', align: 'center'
+    this.add.text(cx, yc, `"${criticReaction}"`, {
+      font: `italic ${sFs}px Arial`, color: '#e7b7ff', align: 'center',
+      wordWrap: { width: cardW - 40 }
     }).setOrigin(0.5, 0);
-    yCursor += metricsText.height + 6;
-
-    const reactionText = this.add.text(width / 2, yCursor, `"${criticReaction}"`, {
-      font: 'italic 11px Arial', color: '#e7b7ff', align: 'center', wordWrap: { width: cw - 44 }
-    }).setOrigin(0.5, 0);
-    yCursor += reactionText.height + 8;
+    yc += sFs * 2 + 6;
 
     const insights = (result.insights && result.insights.length > 0)
       ? result.insights.slice(0, 2)
       : this.getFallbackInsights(result.criticScore);
-    this.add.text(width / 2 - cw / 2 + 34, yCursor, 'Почему такой результат:', {
-      font: 'bold 10px Arial', color: '#d8def8'
-    }).setOrigin(0, 0);
-    this.add.text(width / 2 - cw / 2 + 34, yCursor + 14, `• ${insights.join('\n• ')}`, {
-      font: '10px Arial', color: '#c9d0f1', align: 'left', wordWrap: { width: cw - 68 }
-    }).setOrigin(0, 0);
+    const adAreaTop = cardBot - 34;
+    if (yc + sFs * 3 < adAreaTop - 4) {
+      this.add.text(cardX + 16, yc, `• ${insights.join('\n• ')}`, {
+        font: `${Math.round(sFs * 0.87)}px Arial`, color: '#c9d0f1',
+        align: 'left', wordWrap: { width: cardW - 40 }
+      }).setOrigin(0, 0);
+    }
 
-    const adY = panelBottom - 30;
+    // ── Ad button ────────────────────────────────────────────────────
     if (!track.adBoosted) {
-      const adBtn = this.add.text(width / 2, adY, '📢 Рекламный буст ×1.5 [СМОТРЕТЬ РЕКЛАМУ]', {
-        font: 'bold 12px Arial',
-        color: '#0b0b0b',
-        backgroundColor: '#ffd166',
-        padding: { x: 10, y: 6 },
-      }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
+      const adBtn = this.add.text(cx, adAreaTop, '📢 Рекламный буст ×1.5  [РЕКЛАМА]', {
+        font: `bold ${sFs}px Arial`, color: '#0b0b0b',
+        backgroundColor: '#ffd166', padding: { x: 12, y: 7 },
+      }).setOrigin(0.5, 0.5).setInteractive({ useHandCursor: true });
       adBtn.on('pointerdown', () => {
-        adBtn.disableInteractive(); // prevent double-tap
+        adBtn.disableInteractive();
         const adResult = TrackManager.getInstance().applyReleaseAdBoost(this.trackId);
         UIFactory.createFeedbackToast(
-          this,
-          width / 2,
-          height - 78,
+          this, cx, height - safeB - 10,
           adResult.ok ? 'РЕКЛАМНЫЙ БУСТ ×1.5' : 'РЕКЛАМНЫЙ БУСТ',
-          adResult.message,
-          !adResult.ok,
+          adResult.message, !adResult.ok,
         );
-
         if (adResult.ok) {
           this.time.delayedCall(600, () => this.scene.restart({ trackId: this.trackId }));
         }
       });
     } else {
-      this.add.text(width / 2, adY, '✅ Рекламный буст применён (×1.5)', {
-        font: '12px Arial', color: '#9fe2b4'
-      }).setOrigin(0.5);
+      this.add.text(cx, adAreaTop, '✅ Рекламный буст применён (×1.5)', {
+        font: `${sFs}px Arial`, color: '#9fe2b4'
+      }).setOrigin(0.5, 0.5);
     }
 
-    const buttonsY = height - 30;
-    const historyBtn = this.add.text(width / 2 - 84, buttonsY, '📋 История', {
-      font: '15px Arial', color: '#aaa', backgroundColor: '#222233', padding: { x: 12, y: 8 }
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    historyBtn.on('pointerdown', () => {
-      this.scene.stop();
-      this.scene.launch('TrackHistoryPanel');
-    });
+    // ── Buttons ──────────────────────────────────────────────────────
+    const btnY   = height - safeB;
+    const btnFs  = Phaser.Math.Clamp(Math.round(width * 0.036), 13, 15);
 
-    const closeBtn = this.add.text(width / 2 + 86, buttonsY, '✓ Продолжить', {
-      font: '15px Arial', color: '#0b0b0b', backgroundColor: '#ff8844', padding: { x: 14, y: 8 }
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    closeBtn.on('pointerdown', () => {
-      this.scene.stop();
-      this.scene.resume('HubScene');
-    });
+    const historyBtn = this.add.text(cx - 6, btnY, '📋 История', {
+      font: `${btnFs}px Arial`, color: '#aaaaaa',
+      backgroundColor: '#1e2133', padding: { x: 12, y: 10 }
+    }).setOrigin(1, 1).setInteractive({ useHandCursor: true });
+    historyBtn.on('pointerdown', () => { this.scene.stop(); this.scene.launch('TrackHistoryPanel'); });
+
+    const closeBtn = this.add.text(cx + 6, btnY, '✓ Продолжить', {
+      font: `bold ${btnFs}px Arial`, color: '#0b0b0b',
+      backgroundColor: '#ff8844', padding: { x: 12, y: 10 }
+    }).setOrigin(0, 1).setInteractive({ useHandCursor: true });
+    closeBtn.on('pointerdown', () => { this.scene.stop(); this.scene.resume('HubScene'); });
   }
 
   private getFallbackCriticText(criticScore: number): string {

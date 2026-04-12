@@ -70,16 +70,17 @@ export default class HoldZoneGame extends Phaser.Scene {
 
     const { width, height } = this.cameras.main;
     const cx = width / 2;
+    const isSmall = width < 480;
 
     this.add.rectangle(0, 0, width, height, 0x06060f).setOrigin(0);
     this.add.rectangle(cx, 0, width, 5, diff.accentColor).setOrigin(0.5, 0);
 
     this.add.text(width - 10, 8, diff.label, {
-      font: 'bold 12px Arial', color: diff.accentHex,
+      font: `bold ${isSmall ? 11 : 12}px Arial`, color: diff.accentHex,
     }).setOrigin(1, 0);
 
-    this.add.text(cx, 28, '🎙 ДЕРЖИ ГОЛОС', { font: 'bold 20px Arial', color: diff.accentHex }).setOrigin(0.5);
-    this.add.text(cx, 52, 'Держи курсор в ЗЕЛЁНОЙ зоне!', { font: '12px Arial', color: '#aaa' }).setOrigin(0.5);
+    this.add.text(cx, 28, '🎙 ДЕРЖИ ГОЛОС', { font: `bold ${isSmall ? 17 : 20}px Arial`, color: diff.accentHex }).setOrigin(0.5);
+    this.add.text(cx, 52, 'Держи курсор в ЗЕЛЁНОЙ зоне!', { font: `${isSmall ? 11 : 12}px Arial`, color: '#aaa' }).setOrigin(0.5);
 
     if (diff.holdFakeZone) {
       this.add.text(cx + 40, 72, '⚠ Красная зона — ловушка!', {
@@ -90,34 +91,43 @@ export default class HoldZoneGame extends Phaser.Scene {
     // Vertical track
     this.trackX = cx;
     this.trackTopY = 90;
-    this.trackH = height - 210;
+    // Leave enough room below track for: timer(22px), score(20px), combo(20px), button(52px), safe-zone(20px) = 134px
+    const bottomSafe = Math.max(134, Math.round(height * 0.22));
+    this.trackH = Math.max(120, height - this.trackTopY - bottomSafe);
     this.add.rectangle(this.trackX, this.trackTopY + this.trackH / 2, this.trackW, this.trackH, 0x1a1a2e).setOrigin(0.5);
 
     this.zoneGraphics = this.add.graphics();
     this.cursorGraphics = this.add.graphics();
 
-    this.timerText = this.add.text(cx, height - 110, (diff.holdDuration / 1000).toFixed(1), {
+    const belowTrack = this.trackTopY + this.trackH;
+    this.timerText = this.add.text(cx, belowTrack + 14, (diff.holdDuration / 1000).toFixed(1), {
       font: '18px monospace', color: '#fff',
     }).setOrigin(0.5);
-    this.scoreText = this.add.text(cx, height - 88, 'В зоне: 0%', {
+    this.scoreText = this.add.text(cx, belowTrack + 36, 'В зоне: 0%', {
       font: '14px Arial', color: '#aaa',
     }).setOrigin(0.5);
-    this.comboText = this.add.text(cx, height - 68, '', {
+    this.comboText = this.add.text(cx, belowTrack + 56, '', {
       font: 'bold 14px Arial', color: '#FFD700',
     }).setOrigin(0.5);
 
-    // Hold button
+    // Hold button \u2014 safe zone from bottom
+    const btnW = Math.min(Math.round(width * 0.55), 240);
+    const btnH = Math.max(48, Math.round(height * 0.072));
+    const btnY = height - Math.max(52, Math.round(height * 0.075));
     const btn = this.add
-      .rectangle(cx, height - 34, 210, 38, 0x1a1a2e)
+      .rectangle(cx, btnY, btnW, btnH, 0x1a1a2e)
       .setStrokeStyle(2, diff.accentColor)
       .setInteractive();
-    this.add.text(cx, height - 34, '👊  ДЕРЖИ', {
-      font: 'bold 16px Arial', color: diff.accentHex,
+    this.add.text(cx, btnY, '👊  ДЕРЖИ', {
+      font: `bold ${isSmall ? 15 : 16}px Arial`, color: diff.accentHex,
     }).setOrigin(0.5);
 
+    // Mobile-friendly: treat any touch anywhere on screen as hold
     btn.on('pointerdown', () => { this.isHolding = true; });
-    this.input.on('pointerup', () => { this.isHolding = false; });
+    btn.on('pointerup',   () => { this.isHolding = false; });
     this.input.on('pointerdown', () => { this.isHolding = true; });
+    this.input.on('pointerup',   () => { this.isHolding = false; });
+    this.input.on('pointerout',  () => { this.isHolding = false; });
 
     this.timerEvent = this.time.addEvent({
       delay: 50, loop: true, callback: this.tick, callbackScope: this,
@@ -137,7 +147,9 @@ export default class HoldZoneGame extends Phaser.Scene {
     // Cursor physics: hold pushes up, gravity pulls down; harder at higher tiers
     const holdPower = (0.014 + diff.tier * 0.0015) * difficultyMult;
     const gravity   = (0.007 + diff.tier * 0.0008) * difficultyMult;
-    const drift = this.isHolding ? -holdPower : gravity;
+    // Also check activePointer.isDown as fallback for mobile
+    const holding = this.isHolding || this.input.activePointer.isDown;
+    const drift = holding ? -holdPower : gravity;
     this.cursorY = Phaser.Math.Clamp(this.cursorY + drift, 0, 1);
 
     // Move zone (tier 3+)
@@ -248,28 +260,42 @@ export default class HoldZoneGame extends Phaser.Scene {
 
     const { width, height } = this.cameras.main;
     const cx = width / 2;
-    const cy = height / 2;
     const gc = GRADE_COLORS[result.grade];
 
-    this.add.rectangle(0, 0, width, height, 0x000000, 0.78).setOrigin(0).setDepth(20).setInteractive();
-    this.add.text(cx, cy - 94, 'РЕЗУЛЬТАТ', { font: 'bold 20px Arial', color: '#fff' }).setOrigin(0.5).setDepth(21);
-    this.add.text(cx, cy - 30, result.grade, { font: 'bold 90px Arial', color: gc }).setOrigin(0.5).setDepth(21);
+    this.add.rectangle(0, 0, width, height, 0x000000, 0.72).setOrigin(0).setDepth(19).setInteractive();
+    const safeB  = Math.max(52, Math.round(height * 0.08));
+    const cardTop = Math.round(height * 0.12);
+    const cardBot = height - safeB;
+    const cardH   = cardBot - cardTop;
+    const cardW   = Math.min(width - 16, 440);
+    const gradeFs = Phaser.Math.Clamp(Math.round(Math.min(width * 0.24, cardH * 0.28)), 56, 96);
+    const statFs  = Phaser.Math.Clamp(Math.round(width * 0.034), 12, 15);
+    const btnFs   = Phaser.Math.Clamp(Math.round(width * 0.044), 15, 18);
 
+    this.add.rectangle(cx, cardTop + cardH / 2, cardW, cardH, 0x06060f, 0.97)
+      .setStrokeStyle(1.5, diff.accentColor, 0.85).setOrigin(0.5).setDepth(20);
+
+    this.add.text(cx, cardTop + 18, 'РЕЗУЛЬТАТ', {
+      font: `bold ${Phaser.Math.Clamp(Math.round(width * 0.048), 16, 20)}px Arial`, color: '#fff'
+    }).setOrigin(0.5).setDepth(21);
+    this.add.text(cx, cardTop + cardH * 0.30, result.grade, {
+      font: `bold ${gradeFs}px Arial`, color: gc
+    }).setOrigin(0.5).setDepth(21);
     const pct = Math.round(score * 100);
-    this.add.text(cx, cy + 46, `В зоне: ${pct}%  |  Серия: ${result.combo}с`, {
-      font: '14px Arial', color: '#ccc',
+    this.add.text(cx, cardTop + cardH * 0.56, `В зоне: ${pct}%  |  Серия: ${result.combo}с`, {
+      font: `${statFs}px Arial`, color: '#ccc',
     }).setOrigin(0.5).setDepth(21);
-    this.add.text(cx, cy + 66, `+${result.expGained} EXP  |  Бонус трека: +${result.qualityBonus}%`, {
-      font: '14px Arial', color: diff.accentHex,
+    this.add.text(cx, cardTop + cardH * 0.65, `+${result.expGained} EXP  |  Бонус трека: +${result.qualityBonus}%`, {
+      font: `${statFs}px Arial`, color: diff.accentHex,
     }).setOrigin(0.5).setDepth(21);
-    this.add.text(cx, cy + 84, `Уровень сложности: ${diff.label}`, {
-      font: '12px Arial', color: diff.accentHex,
+    this.add.text(cx, cardTop + cardH * 0.74, `Уровень сложности: ${diff.label}`, {
+      font: `${Math.round(statFs * 0.87)}px Arial`, color: diff.accentHex,
     }).setOrigin(0.5).setDepth(21);
 
-    const cont = this.add.text(cx, cy + 118, '[ Продолжить ]', {
-      font: '18px Arial', color: diff.accentHex,
-      backgroundColor: '#110022', padding: { x: 20, y: 10 },
-    }).setOrigin(0.5).setInteractive().setDepth(21);
+    const cont = this.add.text(cx, cardBot - 10, '[ Продолжить ]', {
+      font: `bold ${btnFs}px Arial`, color: diff.accentHex,
+      backgroundColor: '#110022', padding: { x: 24, y: 12 },
+    }).setOrigin(0.5, 1).setInteractive().setDepth(21);
 
     cont.on('pointerdown', () => {
       this.scene.stop();

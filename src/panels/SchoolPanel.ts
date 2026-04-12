@@ -1,3 +1,4 @@
+import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
 import BasePanel from './BasePanel';
 import { getDaysUntilNextStage1Control, getDaysUntilStage1Final } from '../data/SchoolTimeline';
@@ -5,15 +6,20 @@ import { getDaysUntilNextStage1Control, getDaysUntilStage1Final } from '../data/
 export default class SchoolPanel extends BasePanel {
   constructor() {
     super('SchoolPanel', 'ШКОЛА И ПОДГОТОВКА');
-    this.actionStartY = 160; // Move down below the info box
+    // actionStartY is set dynamically in create() after the info box
   }
 
   create() {
-    super.create(); // Does the standard UIFactory background, title, and actions!
-
     const width = this.cameras.main.width;
     const height = this.cameras.main.height;
     const state = GameStateManager.getInstance().getState();
+
+    // Compute info box geometry first so actions start below it
+    const boxY = Math.round(height * 0.085);
+    const boxH = Math.round(height * 0.11);
+    this.actionStartY = boxY + boxH + Math.round(height * 0.02);
+
+    super.create(); // Does the standard UIFactory background, title, and actions!
 
     // Check if player graduated or not
     if (state.stage > 1) {
@@ -32,14 +38,22 @@ export default class SchoolPanel extends BasePanel {
       const controlLabel = daysUntilControl === null ? 'больше не будет' : `через ${daysUntilControl} дн.`;
       const infoStr = `Контрольная: ${controlLabel} | Финал: через ${daysUntilFinals} дн.\nГолова варит на: ${state.studyReadiness}%.\n` + tension;
       
+      const boxW = Math.min(width - 36, 400);
+      const boxH = Math.round(height * 0.11);
+      const boxX = (width - boxW) / 2;
+      const boxY = Math.round(height * 0.085);
       const infoBox = this.add.graphics();
       infoBox.fillStyle(0x131122, 0.9);
-      infoBox.fillRoundedRect(width / 2 - 150, 70, 300, 80, 12);
+      infoBox.fillRoundedRect(boxX, boxY, boxW, boxH, 12);
       infoBox.lineStyle(1.5, (daysUntilControl !== null && daysUntilControl <= 3) ? 0xff4081 : 0x7b2cbf, 0.8);
-      infoBox.strokeRoundedRect(width / 2 - 150, 70, 300, 80, 12);
+      infoBox.strokeRoundedRect(boxX, boxY, boxW, boxH, 12);
 
-      this.add.text(width / 2, 110, infoStr, {
-        fontFamily: 'monospace', fontSize: '13px', color: (daysUntilControl !== null && daysUntilControl <= 3) ? '#ff80ab' : '#b2dfdb', align: 'center'
+      this.add.text(width / 2, boxY + boxH / 2, infoStr, {
+        fontFamily: 'monospace',
+        fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.03), 11, 14)}px`,
+        color: (daysUntilControl !== null && daysUntilControl <= 3) ? '#ff80ab' : '#b2dfdb',
+        align: 'center',
+        wordWrap: { width: boxW - 20 },
       }).setOrigin(0.5);
     }
   }

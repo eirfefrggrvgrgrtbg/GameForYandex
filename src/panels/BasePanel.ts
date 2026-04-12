@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
 import { ActionsConfig } from '../data/ActionsConfig';
 import { UIFactory } from '../ui/UIFactory';
+import { RS } from '../ui/ResponsiveScale';
 import type { PlayerState } from '../core/PlayerState';
 
 export default class BasePanel extends Phaser.Scene {
@@ -78,19 +79,19 @@ export default class BasePanel extends Phaser.Scene {
     const state = GameStateManager.getInstance().getState();
     const actionsForPanel = ActionsConfig.filter((action) => {
       if (action.panel !== panelKey) return false;
-      // Hide actions that are irrelevant for current phase/stage.
       const isRelevantPhase = action.allowedPhases.includes(state.phase);
       const isRelevantStage = state.stage >= action.minStage;
       return isRelevantPhase && isRelevantStage;
     });
 
     const startY = this.resolveActionStartY(height);
-    const cardHeight = Phaser.Math.Clamp(Math.round(height * 0.12), 92, 118);
-    const rowGap = Math.max(10, Math.round(height * 0.013));
+    const cardHeight = RS.cardH(width, height);
+    const rowGap = RS.cardGap(width, height);
 
     if (actionsForPanel.length === 0) {
       this.add.text(width / 2, startY + 50, 'Сейчас здесь нет релевантных действий.', {
-        fontFamily: 'Arial', fontSize: '13px', color: '#8a84a5', align: 'center'
+        fontFamily: 'Arial', fontSize: `${RS.captionFs(width)}px`, color: '#8a84a5', align: 'center',
+        wordWrap: { width: RS.contentW(width) },
       }).setOrigin(0.5);
       return;
     }
@@ -108,8 +109,8 @@ export default class BasePanel extends Phaser.Scene {
       if (action.effect.stress !== undefined) effectText += `😰 ${(action.effect.stress > 0 ? '+' : '')}${action.effect.stress} `;
       if (action.effect.mood !== undefined) effectText += `😊 ${(action.effect.mood > 0 ? '+' : '')}${action.effect.mood} `;
 
-      const cw = Math.min(width - 30, 600);
-      const cx = (width - cw) / 2;
+      const cw = RS.contentW(width);
+      const cx = RS.contentX(width);
       const card = UIFactory.createActionCard(
         this, cx, currentY, cw, cardHeight,
         '⚡', action.shortName || action.name, action.description, effectText,
@@ -124,8 +125,8 @@ export default class BasePanel extends Phaser.Scene {
       if (!canExecute) {
         const reason = blockers[0];
         
-        const rTxt = this.add.text(width / 2, currentY + cardHeight - 18, reason, {
-          fontFamily: 'Arial', fontSize: '10px', color: '#ff5555'
+        const rTxt = this.add.text(width / 2, currentY + cardHeight - 16, reason, {
+          fontFamily: 'Arial', fontSize: `${RS.tinyFs(width)}px`, color: '#ff5555'
         }).setOrigin(0.5);
         scrollContainer.add(rTxt);
       }
@@ -133,10 +134,11 @@ export default class BasePanel extends Phaser.Scene {
       currentY += cardHeight + rowGap;
     });
     
-    // Quick scrolling setup
+    // Scroll mask: room for close button
+    const bottomInset = height - RS.closeBtnY(height) + 20;
     const maskRect = this.make.graphics();
     maskRect.fillStyle(0xffffff);
-    maskRect.fillRect(0, startY, width, height - startY - 84);
+    maskRect.fillRect(0, startY, width, height - startY - bottomInset);
     scrollContainer.setMask(maskRect.createGeometryMask());
 
     const dragZone = this.add.zone(width / 2, height / 2, width, height).setInteractive();
@@ -154,7 +156,7 @@ export default class BasePanel extends Phaser.Scene {
       let newY = cardStartY + dy;
       
       if (newY > startY) newY = startY;
-      const minY = startY - Math.max(0, currentY - (height - startY - 84));
+      const minY = startY - Math.max(0, currentY - (height - startY - bottomInset));
       if (newY < minY) newY = minY; 
       
       scrollContainer.y = newY;
@@ -209,7 +211,7 @@ export default class BasePanel extends Phaser.Scene {
       UIFactory.createFeedbackToast(
         this,
         this.cameras.main.width / 2,
-        this.cameras.main.height - 100,
+        RS.closeBtnY(this.cameras.main.height) - 40,
         'Действие недоступно',
         blockers[0],
         true,
@@ -232,7 +234,7 @@ export default class BasePanel extends Phaser.Scene {
     let toastText = `Успешно: ${action.name}`;
     let subText = action.feedback || 'Действие выполнено.';
     
-    UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.cameras.main.height - 100, toastText, subText);
+    UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, RS.closeBtnY(this.cameras.main.height) - 40, toastText, subText);
 
     if (dayEnded) {
       this.scene.stop();

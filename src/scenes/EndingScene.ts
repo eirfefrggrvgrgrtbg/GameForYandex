@@ -101,12 +101,14 @@ export default class EndingScene extends Phaser.Scene {
     // ── TITLE ───────────────────────────────────────────────────────────────
     const title = this.add.text(W / 2, H * 0.17, this.ending.titleRu, {
       fontFamily: 'Georgia, serif',
-      fontSize: '34px',
+      fontSize: `${Phaser.Math.Clamp(Math.round(W * 0.08), 22, 38)}px`,
       fontStyle: 'bold',
       color: '#ffffff',
       stroke: '#000000',
       strokeThickness: 3,
       shadow: { offsetX: 0, offsetY: 0, color: badgeColor, blur: 18, fill: true },
+      wordWrap: { width: W * 0.85 },
+      align: 'center',
     }).setOrigin(0.5).setAlpha(0);
 
     this.tweens.add({ targets: title, alpha: 1, y: H * 0.17 - 6, duration: 800, delay: 500, ease: 'Back.easeOut' });
@@ -132,7 +134,7 @@ export default class EndingScene extends Phaser.Scene {
 
     // ── NARRATIVE LINES ──────────────────────────────────────────────────────
     const narrativeStartY = H * 0.31;
-    const lineSpacing = 52;
+    const lineSpacing = Phaser.Math.Clamp(Math.round(H * 0.062), 36, 56);
     const totalDelay = this.ending.narrative.length * 550 + 1800;
 
     this.ending.narrative.forEach((line, i) => {
@@ -145,7 +147,7 @@ export default class EndingScene extends Phaser.Scene {
 
       const lineText = this.add.text(W * 0.13, narrativeStartY + i * lineSpacing, line, {
         fontFamily: 'Arial',
-        fontSize: '14px',
+        fontSize: `${Phaser.Math.Clamp(Math.round(W * 0.034), 12, 16)}px`,
         color: i === this.ending.narrative.length - 1 ? '#e8e0d0' : '#c8d0dc',
         fontStyle: i === this.ending.narrative.length - 1 ? 'italic' : 'normal',
         wordWrap: { width: W * 0.78 },
@@ -225,9 +227,9 @@ export default class EndingScene extends Phaser.Scene {
     });
 
     // ── CONTINUE BUTTON ──────────────────────────────────────────────────────
-    const btnY = H - 52;
-    const btnW = 220;
-    const btnH = 44;
+    const btnY = H - Math.max(52, Math.round(H * 0.078));
+    const btnW = Phaser.Math.Clamp(Math.round(W * 0.56), 180, 260);
+    const btnH = Math.max(40, Math.round(H * 0.058));
 
     const btnBg = this.add.graphics();
     const btnX = W / 2 - btnW / 2;
