@@ -16,3 +16,4 @@ A management/life-sim game built for Yandex Games using Phaser 3 + Vite + TypeSc
 ## Build for Production
 1. Run `npm run build`
 2. Outputs into `dist/`. Suitable for uploading directly to Yandex Games.
+ыыыы
