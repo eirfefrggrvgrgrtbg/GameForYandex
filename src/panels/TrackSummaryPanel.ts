@@ -169,13 +169,42 @@ export default class TrackSummaryPanel extends Phaser.Scene {
 
     // Viral badge
     if (result.viralHit) {
-      this.add.text(width / 2, criticY + (isCompact ? 40 : 52), '🔥 ВИРУСНЫЙ ХИТ!', {
+      this.add.text(width / 2, criticY + (isCompact ? 36 : 48), '🔥 ВИРУСНЫЙ ХИТ!', {
         font: `bold ${isCompact ? 12 : 14}px Arial`, color: '#ff4488'
       }).setOrigin(0.5);
     }
 
+    // Rewarded Ad Button
+    const btnY = height - Math.max(46, Math.round(height * 0.075));
+    const adBtnY = btnY - Math.max(45, Math.round(height * 0.065));
+
+    if (!track.adBoostedSummary) {
+      const adBtn = this.add.text(width / 2, adBtnY, '🎥 Смотреть рекламу и продвинуть релиз', {
+        font: 'bold 15px Arial', color: '#ffffff', backgroundColor: '#8b5cf6',
+        padding: { x: 18, y: 10 }
+      }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+
+      adBtn.on('pointerover', () => adBtn.setBackgroundColor('#a78bfa'));
+      adBtn.on('pointerout', () => adBtn.setBackgroundColor('#8b5cf6'));
+      adBtn.on('pointerdown', () => {
+        import('../core/YandexAds').then(({ YandexAds }) => {
+          YandexAds.showRewarded(() => {
+            track.adBoostedSummary = true;
+            // 50% boost + flat bonus
+            track.accruedViews += Math.round(track.accruedViews * 0.5) || 5000;
+            track.accruedRevenue += Math.round(track.accruedRevenue * 0.5) || 150;
+            track.accruedFanGain += Math.round(track.accruedFanGain * 0.5) || 100;
+            
+            // Refresh visuals
+            this.scene.restart({ trackId: this.trackId });
+          }, () => {
+             // Handle closed/error silently or show toast. Let YandexAds handle internal states.
+          });
+        });
+      });
+    }
+
     // Payout button or notification
-    const btnY = height - Math.max(56, Math.round(height * 0.082));
     if (hasPayout) {
       const payoutBtn = this.add.text(width / 2, btnY, `💰 ПОЛУЧИТЬ $${track.accruedRevenue}`, {
         font: 'bold 18px Arial', color: '#0b0b0b', backgroundColor: '#00e676',

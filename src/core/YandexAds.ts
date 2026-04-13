@@ -115,6 +115,17 @@ export class YandexAds {
     this.pausedScenes = [];
   }
 
+  public static notifyGameReady() {
+    if (ysdk && ysdk.features && ysdk.features.LoadingAPI && ysdk.features.LoadingAPI.ready) {
+      try {
+        ysdk.features.LoadingAPI.ready();
+        console.log('[YandexAds] LoadingAPI.ready() successfully called');
+      } catch (e) {
+        console.error('[YandexAds] Error calling LoadingAPI.ready()', e);
+      }
+    }
+  }
+
   public static get ysdkInstance() {
     return ysdk;
   }

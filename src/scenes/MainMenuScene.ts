@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { SaveLoadService } from '../core/SaveLoadService';
 import { GameStateManager } from '../core/GameStateManager';
 import { CutsceneManager } from '../narrative/CutsceneManager';
+import { YandexAds } from '../core/YandexAds';
 
 export default class MainMenuScene extends Phaser.Scene {
   private resizeBound = false;
@@ -77,6 +78,8 @@ export default class MainMenuScene extends Phaser.Scene {
       color: '#555566',
       align: 'center'
     }).setOrigin(0.5);
+
+    YandexAds.notifyGameReady();
   }
 
   private showNameInputOverlay() {

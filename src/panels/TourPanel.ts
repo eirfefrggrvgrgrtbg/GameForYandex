@@ -11,6 +11,7 @@ type TourQuizResult = {
 
 export default class TourPanel extends BasePanel {
   private lastResult: TourQuizResult | null = null;
+  private lastResultAdClaimed = false;
   private scrollContainer!: Phaser.GameObjects.Container;
   private contentHeight: number = 0;
 
@@ -90,6 +91,42 @@ export default class TourPanel extends BasePanel {
       const sumText3 = this.add.text(sidePad + 16, currentY + r3, `Итог: ${this.lastResult.verdict.toUpperCase()}`, { font: `bold ${RS.captionFs(width)}px Arial`, color: '#facc15' }).setOrigin(0, 0.5);
       
       this.scrollContainer.add([summaryBg, sumText1, sumText2, sumText3]);
+      
+      if (!this.lastResultAdClaimed && this.lastResult.earnedMoney > 0) {
+        const adBtn = this.add.text(sidePad + availableWidth - 16, currentY + summaryH / 2, '🎥 УДВОИТЬ', {
+          font: 'bold 12px Arial', color: '#ffffff', backgroundColor: '#f59e0b',
+          padding: { x: 12, y: 8 }
+        }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
+        
+        const adBtnDesc = this.add.text(sidePad + availableWidth - 16, currentY + summaryH / 2 + 20, '(реклама)', {
+          font: '10px Arial', color: '#a0aec0',
+        }).setOrigin(1, 0.5);
+
+        let adLocked = false;
+        adBtn.on('pointerdown', () => {
+          if (adLocked) return;
+          adLocked = true;
+          import('../core/YandexAds').then(({ YandexAds }) => {
+            YandexAds.showRewarded(() => {
+              this.lastResultAdClaimed = true;
+              const gsm = GameStateManager.getInstance();
+              gsm.applyActionEffects(0, { money: this.lastResult!.earnedMoney }, { consumePhase: false });
+              
+              adBtn.setText('ПОЛУЧЕНО');
+              adBtn.setBackgroundColor('#10b981');
+              adBtn.disableInteractive();
+              adBtnDesc.destroy();
+              
+              // update sumText2 to reflect new earnings
+              sumText2.setText(`Заработано: +$${this.lastResult!.earnedMoney * 2} (x2)`);
+            }, () => {
+              adLocked = false;
+            });
+          });
+        });
+        this.scrollContainer.add([adBtn, adBtnDesc]);
+      }
+      
       currentY += summaryH + gap;
     }
 
@@ -227,6 +264,7 @@ export default class TourPanel extends BasePanel {
             gsm.incrementTours();
 
             this.lastResult = result;
+            this.lastResultAdClaimed = false;
             this.children.removeAll();
             super.create();
             this.buildUI();

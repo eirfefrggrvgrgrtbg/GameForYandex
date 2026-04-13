@@ -87,6 +87,7 @@ export interface ReleasedTrack {
   dailyGains: DailyGainEntry[];   // history of daily gains (for sparkline)
   pendingPayout: boolean;         // waiting for final payout?
   criticReaction?: string;        // critic reaction text
+  adBoostedSummary?: boolean;     // has the post-release ad bonus been claimed?
 
   // Feat context for release economy and UI
   featArtistName?: string;
@@ -193,6 +194,7 @@ export class TrackManager {
         currentViews,
         lifetimeRevenue: track.lifetimeRevenue ?? track.result?.revenue ?? 0,
         adBoosted: track.adBoosted ?? false,
+        adBoostedSummary: track.adBoostedSummary ?? false,
         reviewedDay: hasResult ? (track.reviewedDay ?? reviewDueDay) : track.reviewedDay,
         reviewPanelShown: track.reviewPanelShown ?? !!track.reviewedDay,
         // Backward compat: old tracks get completed post-release

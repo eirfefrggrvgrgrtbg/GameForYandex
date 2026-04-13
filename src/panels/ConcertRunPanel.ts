@@ -53,6 +53,7 @@ export default class ConcertRunPanel extends Phaser.Scene {
   private subtitleText?: Phaser.GameObjects.Text;
   private result?: ConcertSessionResult;
   private answeringLocked = false;
+  private adClaimed = false;
   private currentPalette: TierPalette = PALETTE_BY_TIER.niche;
 
   constructor() {
@@ -80,6 +81,7 @@ export default class ConcertRunPanel extends Phaser.Scene {
     this.notes = [];
     this.result = undefined;
     this.answeringLocked = false;
+    this.adClaimed = false;
   }
 
   create() {
@@ -523,6 +525,38 @@ export default class ConcertRunPanel extends Phaser.Scene {
       lineSpacing: 5,
       wordWrap: { width: panelW - 40, useAdvancedWrap: true },
     });
+
+    if (result.moneyDelta > 0 && !this.adClaimed) {
+      const adBtnY = RS.closeBtnY(height) - 48;
+      const adBtn = this.add.text(width / 2, adBtnY, '🎥 Смотреть рекламу и удвоить доход', {
+        fontFamily: 'Arial',
+        fontSize: '14px',
+        color: '#ffffff',
+        backgroundColor: '#f59e0b',
+        padding: { x: 16, y: 10 }
+      }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+
+      adBtn.on('pointerdown', () => {
+        if (this.answeringLocked) return;
+        this.answeringLocked = true;
+        
+        import('../core/YandexAds').then(({ YandexAds }) => {
+          YandexAds.showRewarded(() => {
+            this.adClaimed = true;
+            this.answeringLocked = false;
+            
+            const gsm = GameStateManager.getInstance();
+            gsm.applyActionEffects(0, { money: result.moneyDelta }, { consumePhase: false });
+            
+            adBtn.setText('Бонус получен');
+            adBtn.setBackgroundColor('#10b981');
+            adBtn.disableInteractive();
+          }, () => {
+             this.answeringLocked = false;
+          });
+        });
+      });
+    }
 
     UIFactory.createCloseButton(this, width, height, result.dayEnded ? 'ДАЛЕЕ' : 'В ХАБ', () => {
       this.closeToHub(result.dayEnded);

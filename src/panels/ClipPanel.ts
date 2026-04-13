@@ -776,6 +776,44 @@ export default class ClipPanel extends BasePanel {
       wordWrap: { width: width * 0.8 },
     }).setOrigin(0.5);
 
+    if (result.royaltyGained > 0 || result.fansGained > 0) {
+      const adBtnY = height - Math.max(120, Math.round(height * 0.17));
+      const adBtn = this.add.text(cx, adBtnY, '🎥 Смотреть рекламу и продвинуть клип', {
+        font: 'bold 14px Arial', color: '#ffffff', backgroundColor: '#8b5cf6',
+        padding: { x: 16, y: 10 }
+      }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+
+      let adClaimed = false;
+      let adLocked = false;
+      adBtn.on('pointerdown', () => {
+        if (adClaimed || adLocked) return;
+        adLocked = true;
+        import('../core/YandexAds').then(({ YandexAds }) => {
+          YandexAds.showRewarded(() => {
+             adClaimed = true;
+             adLocked = false;
+             
+             const bonusMoney = Math.round((result.royaltyGained ?? 0) * 0.5);
+             const bonusFans = Math.round((result.fansGained ?? 0) * 0.5) || 50;
+             const gsm = GameStateManager.getInstance();
+             
+             if (bonusMoney > 0) {
+                 gsm.applyActionEffects(0, { money: bonusMoney }, { consumePhase: false });
+             }
+             if (bonusFans > 0) {
+                 gsm.addFans(bonusFans);
+             }
+             
+             adBtn.setText('Бонус получен');
+             adBtn.setBackgroundColor('#10b981');
+             adBtn.disableInteractive();
+          }, () => {
+             adLocked = false;
+          });
+        });
+      });
+    }
+
     const btn = this.add.text(cx, height - Math.max(56, Math.round(height * 0.085)), '← НАЗАД', {
       font: `bold ${Phaser.Math.Clamp(Math.round(this.cameras.main.width * 0.038), 14, 17)}px Arial`, color: '#ffd166',
       backgroundColor: '#1a1200', padding: { x: 28, y: 12 },
