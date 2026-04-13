@@ -47,8 +47,12 @@ export default class PremiumShopPanel extends Phaser.Scene {
     super('PremiumShopPanel');
   }
 
-  create() {
-    const width = this.cameras.main.width;
+  create() {      if (!this.scale.listeners('resize').some((fn: any) => fn.context === this)) {
+        this.scale.on('resize', () => {
+          if (this.scene.isActive()) this.scene.restart();
+        }, this);
+      }
+          const width = this.cameras.main.width;
     const height = this.cameras.main.height;
     const gsm = GameStateManager.getInstance();
     const state = gsm.getState();
@@ -66,13 +70,15 @@ export default class PremiumShopPanel extends Phaser.Scene {
     const cardW = Math.min(width - 24, 700);
     const cardX = (width - cardW) / 2;
     const isMobile = RS.isMobile(width);
-    // On mobile, use more height to avoid wrapping overlap with button
-    const cardH = isMobile
+    
+    // Calculate base height but allow dynamic scaling
+    const minCardH = isMobile
       ? Phaser.Math.Clamp(Math.round(height * 0.185), 136, 164)
       : Phaser.Math.Clamp(Math.round(height * 0.18), 126, 164);
-    // text area for effect/price is the space to the left of the button
-    const btnW = isMobile ? 70 : 100;
-    const textAreaW = cardW - 74 - btnW - 24; // icon(74) + btn + padding
+      
+    // text area for effect/price is the space to the left of the button        
+    const btnW = isMobile ? 100 : 120;
+      const textAreaW = cardW - 74 - btnW - 14;       
     const gap = 12;
     const listTop = Math.round(height * 0.17);
     // Bottom inset must clear the close button (safe zone ~max(56,h*0.075) + button height)
@@ -86,21 +92,9 @@ export default class PremiumShopPanel extends Phaser.Scene {
       const owned = state.premiumUpgrades[item.key];
       const canBuy = !owned;
 
-      const bg = this.add.graphics();
-      bg.fillStyle(0x1a1525, 0.92);
-      bg.fillRoundedRect(cardX, y, cardW, cardH, 14);
-      bg.lineStyle(2, owned ? 0x22aa66 : 0x9d4edd, 0.7);
-      bg.strokeRoundedRect(cardX, y, cardW, cardH, 14);
-      list.add(bg);
-
-      const icon = this.add.text(cardX + 20, y + 18, item.icon, {
-        fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.28), 28, 44)}px`,
-      }).setOrigin(0, 0);
-      list.add(icon);
-
       const title = this.add.text(cardX + 74, y + 16, item.title, {
         fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
-        fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.14), 16, 24)}px`,
+        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.14), 16, 24)}px`,
         color: '#ffffff',
         fontStyle: 'bold',
         wordWrap: { width: Math.max(120, textAreaW) }
@@ -108,8 +102,8 @@ export default class PremiumShopPanel extends Phaser.Scene {
       list.add(title);
 
       const effectFontSize = isMobile
-        ? Phaser.Math.Clamp(Math.round(cardH * 0.082), 10, 12)
-        : Phaser.Math.Clamp(Math.round(cardH * 0.1), 11, 16);
+        ? Phaser.Math.Clamp(Math.round(minCardH * 0.082), 10, 12)
+        : Phaser.Math.Clamp(Math.round(minCardH * 0.1), 11, 16);
       
       const effectY = title.y + title.height + 6;
       const effect = this.add.text(cardX + 74, effectY, item.effect, {
@@ -121,21 +115,36 @@ export default class PremiumShopPanel extends Phaser.Scene {
       list.add(effect);
 
       const priceLabel = owned ? 'АКТИВНО (НАВСЕГДА)' : `${item.price.toLocaleString()} руб.`;
-      const price = this.add.text(cardX + 74, y + cardH - 26, priceLabel, {
+      const price = this.add.text(cardX + 74, effect.y + effect.height + 6, priceLabel, {
         fontFamily: 'monospace',
-        fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.09), 10, 14)}px`,
+        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.09), 10, 14)}px`,
         color: owned ? '#66ffb0' : '#ffde8a',
       });
       list.add(price);
 
+      const contentBottomY = price.y + price.height;
+      const dynamicCardH = Math.max(minCardH, contentBottomY - y + 16);
+
+      const bg = this.add.graphics();
+      bg.fillStyle(0x1a1525, 0.92);
+      bg.fillRoundedRect(cardX, y, cardW, dynamicCardH, 14);
+      bg.lineStyle(2, owned ? 0x22aa66 : 0x9d4edd, 0.7);
+      bg.strokeRoundedRect(cardX, y, cardW, dynamicCardH, 14);
+      list.sendToBack(bg);
+
+      const icon = this.add.text(cardX + 20, y + 18, item.icon, {
+        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.28), 28, 44)}px`,
+      }).setOrigin(0, 0);
+      list.add(icon);
+
       const btnLabel = owned ? 'КУПЛЕНО' : 'КУПИТЬ';
       const btnColor = owned ? '#2a7f4f' : '#3a0ca3';
       const btnFontSize = isMobile
-        ? Phaser.Math.Clamp(Math.round(cardH * 0.1), 11, 15)
-        : Phaser.Math.Clamp(Math.round(cardH * 0.12), 12, 18);
+        ? Phaser.Math.Clamp(Math.round(minCardH * 0.1), 11, 15)
+        : Phaser.Math.Clamp(Math.round(minCardH * 0.12), 12, 18);
       const btnPad = isMobile ? { x: 10, y: 8 } : { x: 16, y: 10 };
 
-      const btn = this.add.text(cardX + cardW - 14, y + cardH / 2, btnLabel, {
+      const btn = this.add.text(cardX + cardW - 14, y + dynamicCardH / 2, btnLabel, {
         fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
         fontSize: `${btnFontSize}px`,
         color: '#ffffff',
@@ -174,7 +183,7 @@ export default class PremiumShopPanel extends Phaser.Scene {
         });
       }
 
-      y += cardH + gap;
+      y += dynamicCardH + gap;
     });
 
     const maskRect = this.make.graphics();
@@ -184,29 +193,21 @@ export default class PremiumShopPanel extends Phaser.Scene {
 
     let dragStartY = 0;
     let listStartY = listTop;
-    let dragActive = false;
 
-    const inViewport = (py: number) => py >= listTop && py <= listTop + viewportHeight;
+    const listZone = this.add.zone(width / 2, listTop + viewportHeight / 2, width, viewportHeight)
+      .setRectangleDropZone(width, viewportHeight)
+      .setInteractive({ useHandCursor: true, draggable: true });
 
-    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (inViewport(pointer.y)) {
-        dragActive = true;
-        dragStartY = pointer.y;
-        listStartY = list.y;
-      }
+    listZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      dragStartY = pointer.y;
+      listStartY = list.y;
     });
 
-    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      if (!pointer.isDown || !dragActive) {
-        return;
-      }
+    listZone.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (!pointer.isDown) return;
       const dy = pointer.y - dragStartY;
       const minY = listTop - Math.max(0, y - viewportHeight);
       list.y = Phaser.Math.Clamp(listStartY + dy, minY, listTop);
-    });
-
-    this.input.on('pointerup', () => {
-      dragActive = false;
     });
 
     this.input.on('wheel', (_pointer: unknown, _go: unknown, _dx: number, dy: number) => {
@@ -222,3 +223,4 @@ export default class PremiumShopPanel extends Phaser.Scene {
     moneyText.setDepth(3);
   }
 }
+

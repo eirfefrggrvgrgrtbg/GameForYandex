@@ -199,6 +199,14 @@ export default class TrackBuilderPanel extends Phaser.Scene {
       this.events.off('resume', this.handleSceneResume, this);
     });
 
+    if (!this.scale.listeners('resize').some((fn: any) => fn.context === this)) {
+      this.scale.on('resize', () => {
+        if (this.scene.isActive()) {
+          this.renderCurrentStage();
+        }
+      }, this);
+    }
+
     this.renderCurrentStage();
   }
 
@@ -316,13 +324,13 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     const previewY = iconY + (isCompact ? 78 : 100);
     this.mainContainer.add(this.add.text(width / 2, previewY, `"${this.trackName}"`, {
       fontFamily: 'Trebuchet MS',
-      fontSize: `${RS.captionFs(width)}px`,
-      color: Phaser.Display.Color.IntegerToColor(stage.accentColor).rgba,
+      fontSize: `${Math.round(RS.captionFs(width) * 1.2)}px`,
+      color: '#ffd166',
       fontStyle: 'italic',
       align: 'center',
     }).setOrigin(0.5));
 
-    this.mainContainer.add(this.add.text(width / 2, previewY + (isCompact ? 16 : 20), this.getTrackVibe(), {
+    this.mainContainer.add(this.add.text(width / 2, previewY + (isCompact ? 20 : 24), this.getTrackVibe(), {
       fontFamily: 'Arial',
       fontSize: `${RS.tinyFs(width)}px`,
       color: '#a6aed8',
@@ -330,13 +338,14 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     }).setOrigin(0.5));
 
     // Options — responsive card heights with overflow protection
-    const optionsStartY = previewY + (isCompact ? 36 : 48);
+    const cardsTopY = previewY + (isCompact ? 40 : 50);
     const cardW = RS.contentW(width);
     const maxOptions = stage.options.length;
     const backBtnArea = Math.max(52, Math.round(height * 0.075)) + 20;
-    const availableH = height - optionsStartY - backBtnArea;
+    const availableH = height - cardsTopY - backBtnArea;
     const cardSpacing = RS.cardGap(width, height);
     const cardH = Math.max(RS.minTouch() + 14, Math.min(72, Math.floor((availableH - cardSpacing * (maxOptions - 1)) / maxOptions)));
+    const optionsStartY = cardsTopY + cardH / 2;
     const labelFs = RS.bodyFs(width);
     const descFs = RS.captionFs(width);
     const costFs = RS.captionFs(width);
@@ -365,12 +374,14 @@ export default class TrackBuilderPanel extends Phaser.Scene {
       this.mainContainer.add(cardBg);
 
       // Label text
-      const labelText = this.add.text(width / 2 - cardW / 2 + 20, cardY - Math.round(cardH * 0.2), opt.label, {
+      const maxLabelW = cardW * 0.6;
+      const labelText = this.add.text(width / 2 - cardW / 2 + 15, cardY - Math.round(cardH * 0.15), opt.label, {
         fontFamily: 'Arial',
         fontSize: `${labelFs}px`,
         color: isLocked ? '#6a6a7e' : '#ffffff',
         fontStyle: 'bold',
-      }).setDepth(10);
+        wordWrap: { width: maxLabelW }
+      }).setOrigin(0, 0.5).setDepth(10);
       this.mainContainer.add(labelText);
 
       // Description with skill level info
@@ -382,17 +393,18 @@ export default class TrackBuilderPanel extends Phaser.Scene {
         descText = `Качество ~${opt.baseQuality}`;
       }
 
-      const descTextObj = this.add.text(width / 2 - cardW / 2 + 20, cardY + Math.round(cardH * 0.06), descText, {
+      const descTextObj = this.add.text(width / 2 - cardW / 2 + 15, cardY + Math.round(cardH * 0.15), descText, {
         fontFamily: 'Arial',
         fontSize: `${descFs}px`,
         color: isLocked ? '#4a4a5e' : '#9a9aae',
         fontStyle: scaledCost === 0 && stage.skillKey ? 'bold' : 'normal',
-      }).setDepth(10);
+        wordWrap: { width: maxLabelW }
+      }).setOrigin(0, 0.5).setDepth(10);
       this.mainContainer.add(descTextObj);
 
       // Cost
       const costText = scaledCost > 0 ? `$${scaledCost}` : 'Бесплатно';
-      const costTextObj = this.add.text(width / 2 + cardW / 2 - 20, cardY - Math.round(cardH * 0.1), costText, {
+      const costTextObj = this.add.text(width / 2 + cardW / 2 - 15, cardY - Math.round(cardH * 0.15), costText, {
         fontFamily: 'monospace',
         fontSize: `${costFs}px`,
         color: isLocked ? '#5a5a6e' : (scaledCost > 0 ? '#ffd166' : '#66ff99'),
@@ -401,12 +413,14 @@ export default class TrackBuilderPanel extends Phaser.Scene {
       this.mainContainer.add(costTextObj);
 
       if (isLocked) {
-        const blockerText = this.add.text(width / 2 + cardW / 2 - 20, cardY + Math.round(cardH * 0.2), blocker, {
+        let blockerTextStr = blocker;
+        // make sure there's enough space for blocker text
+        const blockerText = this.add.text(width / 2 + cardW / 2 - 15, cardY + Math.round(cardH * 0.15), blockerTextStr, {
           fontFamily: 'Arial',
-          fontSize: `${blockerFs}px`,
+          fontSize: `${Math.round(blockerFs * 0.9)}px`,
           color: '#ff6b8a',
-          wordWrap: { width: cardW / 2 - 30 },
-          maxLines: 1,
+          wordWrap: { width: cardW * 0.4 },
+          align: 'right'
         }).setOrigin(1, 0.5).setDepth(10);
         this.mainContainer.add(blockerText);
       }

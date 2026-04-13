@@ -63,9 +63,15 @@ export default class ClipPanel extends BasePanel {
   private buildUI() {
     const width = this.cameras.main.width;
     const height = this.cameras.main.height;
-    const isMobile = RS.isMobile(width);
-    const viewportPad = Phaser.Math.Clamp(Math.round(width * 0.02), 8, 14);
-    const contentW = Math.min(width - viewportPad * 2, 430);
+    
+    // Safe areas
+    const titleMargin = Math.max(height * 0.06, 50);
+    const topSafeY = RS.panelHeaderY(height) + titleMargin;
+    const bottomSafeY = Math.max(topSafeY + 100, RS.closeBtnY(height) - Math.max(height * 0.02, 10));
+    const availableHeight = bottomSafeY - topSafeY;
+    
+    const viewportPad = RS.sidePad(width);
+    const contentW = Math.min(width - viewportPad * 2, 700);
     const contentX = (width - contentW) / 2;
     const rad = RS.radius(width);
 
@@ -74,29 +80,24 @@ export default class ClipPanel extends BasePanel {
       .filter((t) => !t.hasShotClip && !!t.result)
       .sort((a, b) => this.getTrackRoyaltyValue(b.id) - this.getTrackRoyaltyValue(a.id));
 
-    const titleY = RS.panelHeaderY(height) + Math.round(height * 0.05);
-    const panelScale = Phaser.Math.Clamp(contentW / 390, 0.86, 1.08);
-    const titleFs = Phaser.Math.Clamp(Math.round(28 * panelScale), 22, 32);
-    const subFs = RS.captionFs(width);
-
-    this.add.rectangle(width / 2, titleY - 16, contentW * 0.62, 1, 0x9d4edd, 0.35).setOrigin(0.5);
-    this.add.text(width / 2, titleY, 'КЛИПЫ', {
+    this.add.rectangle(width / 2, topSafeY - Math.max(height * 0.02, 16), contentW * 0.62, 1, 0x9d4edd, 0.35).setOrigin(0.5);
+    this.add.text(width / 2, topSafeY, 'КЛИПЫ', {
       fontFamily: 'Arial',
-      fontSize: `${titleFs}px`,
+      fontSize: `${RS.titleFs(width)}px`,
       color: '#ffffff',
       fontStyle: 'bold',
-      letterSpacing: Math.max(1, Math.round(width * 0.008)),
+      letterSpacing: 2,
     }).setOrigin(0.5);
-    this.add.text(width / 2, titleY + Math.max(24, Math.round(height * 0.032)), 'Выбери релиз и переходи к съёмке', {
+    this.add.text(width / 2, topSafeY + Math.max(height * 0.04, 24), 'Выбери релиз и переходи к съёмке', {
       fontFamily: 'Arial',
-      fontSize: `${subFs}px`,
+      fontSize: `${RS.captionFs(width)}px`,
       color: '#7a85ad',
     }).setOrigin(0.5);
 
     if (visibleTracks.length === 0) {
-      const emptyY = height * 0.5;
+      const emptyY = topSafeY + availableHeight * 0.4;
       const boxW = Math.min(contentW, width * 0.9);
-      const boxH = Math.max(112, Math.round(height * 0.17));
+      const boxH = Math.max(112, height * 0.17);
       const g = this.add.graphics();
       g.fillStyle(0x1a1f38, 0.7);
       g.fillRoundedRect(width / 2 - boxW / 2, emptyY - boxH / 2, boxW, boxH, rad);
@@ -122,65 +123,66 @@ export default class ClipPanel extends BasePanel {
     let selectedTrackId = visibleTracks[0].id;
     let selectedTrackName = visibleTracks[0].name;
 
-    const featureTop = titleY + Math.max(42, Math.round(height * 0.06));
-    const featureH = Phaser.Math.Clamp(Math.round(height * (isMobile ? 0.15 : 0.16)), 96, 144);
+    // Feature Block
+    const featureTop = topSafeY + Math.max(height * 0.08, 80);
+    const featureH = Math.max(height * 0.16, 130);
     const featureBottom = featureTop + featureH;
-    const sectionTop = featureBottom + Math.max(12, Math.round(height * 0.018));
-    const listTop = sectionTop + 26;
-    const listBottom = RS.closeBtnY(height) - Math.max(18, Math.round(height * 0.024));
-    const listH = Math.max(120, listBottom - listTop);
+    
+    // List Block
+    const sectionTop = featureBottom + Math.max(height * 0.02, 20);
+    const listTop = sectionTop + Math.max(height * 0.03, 30);
+    const listH = bottomSafeY - listTop;
 
-    const panelY = featureTop - 10;
-    const panelH = listBottom - panelY + 10;
     const panelG = this.add.graphics();
     panelG.fillStyle(0x0c1022, 0.86);
-    panelG.fillRoundedRect(contentX, panelY, contentW, panelH, rad + 2);
+    panelG.fillRoundedRect(contentX, featureTop - 10, contentW, (bottomSafeY - featureTop + 10), rad + 2);
     panelG.lineStyle(1.2, 0x24355f, 0.75);
-    panelG.strokeRoundedRect(contentX, panelY, contentW, panelH, rad + 2);
+    panelG.strokeRoundedRect(contentX, featureTop - 10, contentW, (bottomSafeY - featureTop + 10), rad + 2);
 
-    const featureX = contentX + Math.max(10, Math.round(width * 0.022));
+    const featureX = contentX + Math.max(10, width * 0.02);
     const featureW = contentW - (featureX - contentX) * 2;
     const featureBg = this.add.graphics();
     const metaChips = this.add.graphics();
+    
+    // Base padding inside the feature card
+    const barX = featureX + Math.max(16, width * 0.015);
+    const textStartX = barX + Math.max(24, width * 0.02);
 
-    const tagFs = RS.tinyFs(width);
-    const nameFs = Phaser.Math.Clamp(Math.round(width * 0.052), 16, 24);
-    const metaFs = RS.captionFs(width);
-    const btnFs = RS.buttonFs(width);
-
-    this.add.text(featureX + 14, featureTop + 12, 'ГОТОВ К СЪЁМКЕ', {
+    this.add.text(textStartX, featureTop + Math.max(16, height * 0.02), 'ГОТОВ К СЪЁМКЕ', {
       fontFamily: 'Arial',
-      fontSize: `${tagFs}px`,
+      fontSize: `${RS.tinyFs(width)}px`,
       color: '#6c7bb0',
       fontStyle: 'bold',
       letterSpacing: 1.4,
     });
 
-    const chipH = Math.max(20, Math.round(featureH * 0.18));
-    const btnH = Phaser.Math.Clamp(Math.round(featureH * 0.34), 36, 46);
-    const ctaW = Phaser.Math.Clamp(Math.round(featureW * 0.42), 140, 220);
-    const ctaCenterX = featureX + featureW - ctaW / 2 - 10;
-    const btnY = featureTop + featureH - chipH / 2 - 8;
-    const nameWrapW = Math.max(120, featureW - ctaW - 30);
-    const selName = this.add.text(featureX + 14, featureTop + 30, selectedTrackName, {
+    const chipH = Math.max(26, featureH * 0.22);
+    const btnH = Math.min(Math.max(featureH * 0.26, 30), 40);
+    const ctaW = Math.min(Math.max(featureW * 0.24, 100), 130);
+    const ctaCenterX = featureX + featureW - ctaW / 2 - Math.max(16, width * 0.02);
+    
+    const titleY = featureTop + Math.max(30, height * 0.04);
+    const selName = this.add.text(textStartX, titleY, selectedTrackName, {
       fontFamily: 'Arial',
-      fontSize: `${nameFs}px`,
+      fontSize: `${RS.headerFs(width)}px`,
       color: '#f4f6ff',
       fontStyle: 'bold',
-      wordWrap: { width: nameWrapW },
-      maxLines: 1,
+      wordWrap: { width: featureW - ctaW - 40 },
+      maxLines: 2,
     });
 
-    const metaY = featureTop + featureH - chipH - 8;
-    const selMetaA = this.add.text(featureX + 14, metaY, '', {
+    const metaY = featureTop + featureH - chipH - Math.max(12, height * 0.015);
+    const btnY = metaY + chipH / 2;
+    
+    const selMetaA = this.add.text(textStartX + 6, metaY + 4, '', {
       fontFamily: 'Arial',
-      fontSize: `${metaFs}px`,
+      fontSize: `${RS.captionFs(width)}px`,
       color: '#cfe0ff',
       fontStyle: 'bold',
     });
-    const selMetaB = this.add.text(featureX + Math.round(featureW * 0.36), metaY, '', {
+    const selMetaB = this.add.text(textStartX + 100, metaY + 4, '', {
       fontFamily: 'Arial',
-      fontSize: `${metaFs}px`,
+      fontSize: `${Math.min(RS.captionFs(width), 14)}px`,
       color: '#ffd166',
       fontStyle: 'bold',
     });
@@ -188,10 +190,11 @@ export default class ClipPanel extends BasePanel {
     const ctaBg = this.add.graphics();
     const ctaTxt = this.add.text(ctaCenterX, btnY, 'ФОРМАТ →', {
       fontFamily: 'Arial',
-      fontSize: `${btnFs}px`,
+      fontSize: `${Math.min(RS.buttonFs(width), 14)}px`,
       color: '#0a0a0f',
       fontStyle: 'bold',
     }).setOrigin(0.5).setDepth(30);
+    
     const ctaZone = this.add.zone(ctaCenterX, btnY, ctaW, btnH)
       .setRectangleDropZone(ctaW, btnH)
       .setInteractive({ useHandCursor: true });
@@ -223,24 +226,39 @@ export default class ClipPanel extends BasePanel {
       featureBg.fillRoundedRect(featureX, featureTop, featureW, featureH, rad + 1);
       featureBg.lineStyle(1.5, 0x3a4f84, 0.9);
       featureBg.strokeRoundedRect(featureX, featureTop, featureW, featureH, rad + 1);
+      
+      const barY = featureTop + 16;
+      const barH = featureH - 32;
       featureBg.fillStyle(0xffd166, 0.95);
-      featureBg.fillRoundedRect(featureX + 10, featureTop + 12, 5, featureH - 24, 3);
+      featureBg.fillRoundedRect(barX, barY, 4, barH, 2);
 
-      const leftAreaW = Math.max(170, featureW - ctaW - 26);
-      const chipGap = 8;
-      const chipW = Math.max(80, Math.floor((leftAreaW - chipGap) / 2));
+      const leftAreaW = Math.max(140, featureW - ctaW - 30);
+      const chipGap = width < 420 ? 6 : 12;
+      const chipW = Math.max(66, Math.floor((leftAreaW - chipGap) / 2));
+      
+      const chipsY = metaY + 2;
       metaChips.clear();
       metaChips.fillStyle(0x0b1026, 1);
-      metaChips.fillRoundedRect(featureX + 14, metaY - 4, chipW, chipH, 9);
-      metaChips.fillRoundedRect(featureX + 14 + chipW + chipGap, metaY - 4, chipW, chipH, 9);
+      metaChips.fillRoundedRect(textStartX, chipsY, chipW, chipH, 6);
+      metaChips.fillRoundedRect(textStartX + chipW + chipGap, chipsY, chipW, chipH, 6);
       metaChips.lineStyle(1, 0x263760, 0.6);
-      metaChips.strokeRoundedRect(featureX + 14, metaY - 4, chipW, chipH, 9);
-      metaChips.strokeRoundedRect(featureX + 14 + chipW + chipGap, metaY - 4, chipW, chipH, 9);
+      metaChips.strokeRoundedRect(textStartX, chipsY, chipW, chipH, 6);
+      metaChips.strokeRoundedRect(textStartX + chipW + chipGap, chipsY, chipW, chipH, 6);
 
-      selName.setText(selectedTrackName.length > 34 ? `${selectedTrackName.slice(0, 33)}…` : selectedTrackName);
-      selMetaA.setText(`Доход  $${royalty.toFixed(0)}`);
-      selMetaB.setText(`Бюджет  $${cost}`);
-      selMetaB.setX(featureX + 14 + chipW + chipGap + 10);
+      selName.setText(selectedTrackName.length > 50 ? `${selectedTrackName.slice(0, 49)}…` : selectedTrackName);
+      
+      const isMobile = width < 420;
+      const prefixA = isMobile ? '' : 'Доход ';
+      const prefixB = isMobile ? 'Б: ' : 'Бюджет ';
+      const padX = isMobile ? 6 : 12;
+
+      selMetaA.setText(`${prefixA}$${royalty.toFixed(0)}`);
+      selMetaA.setX(textStartX + padX);
+      selMetaA.setY(chipsY + chipH / 2 - selMetaA.height / 2);
+      
+      selMetaB.setText(`${prefixB}$${cost}`);
+      selMetaB.setX(textStartX + chipW + chipGap + padX);
+      selMetaB.setY(chipsY + chipH / 2 - selMetaB.height / 2);
     };
 
     this.add.graphics().lineStyle(1, 0x2e3a5e, 0.5)
@@ -249,7 +267,7 @@ export default class ClipPanel extends BasePanel {
       .lineTo(contentX + contentW - 12, sectionTop)
       .strokePath();
 
-    this.add.text(contentX + 14, sectionTop + 9, 'ДОСТУПНЫЕ ТРЕКИ', {
+    this.add.text(contentX + 14, sectionTop + height * 0.01, 'ДОСТУПНЫЕ ТРЕКИ', {
       fontFamily: 'Arial',
       fontSize: `${RS.tinyFs(width)}px`,
       color: '#6273ab',
@@ -257,18 +275,18 @@ export default class ClipPanel extends BasePanel {
       letterSpacing: 1.8,
     });
 
-    const rowH = Phaser.Math.Clamp(Math.round(height * 0.092), 62, 80);
-    const rowGap = Phaser.Math.Clamp(Math.round(rowH * 0.14), 6, 10);
-    const listX = contentX + 8;
-    const listW = contentW - 16;
-    const totalListH = visibleTracks.length * (rowH + rowGap) - rowGap;
+    const rowH = Math.max(height * 0.09, 60);
+    const rowGap = Math.max(rowH * 0.1, 6);
+    const listX = contentX + width * 0.02;
+    const listW = contentW - width * 0.04;
+    const totalListH = visibleTracks.length * (rowH + rowGap);
     const maxScrollY = Math.max(0, totalListH - listH);
 
     const scrollCont = this.add.container(0, listTop);
     const maskG = this.make.graphics();
     maskG.setVisible(false);
     maskG.fillStyle(0xffffff);
-    maskG.fillRect(listX, listTop, listW, listH);
+    maskG.fillRect(contentX, listTop, contentW, listH);
     scrollCont.setMask(maskG.createGeometryMask());
 
     const rowBgs: Phaser.GameObjects.Graphics[] = [];
@@ -276,8 +294,8 @@ export default class ClipPanel extends BasePanel {
     const rowSubs: Phaser.GameObjects.Text[] = [];
     const rowStats: Phaser.GameObjects.Text[] = [];
 
-    const statColW = Phaser.Math.Clamp(Math.round(listW * 0.32), 104, 156);
-    const leftWrap = Math.max(120, listW - statColW - 28);
+    const statColW = Math.max(listW * 0.3, 100);
+    const leftWrap = Math.max(120, listW - statColW - 20);
 
     visibleTracks.forEach((track, idx) => {
       const ly = idx * (rowH + rowGap);
@@ -288,18 +306,20 @@ export default class ClipPanel extends BasePanel {
       rowBgs.push(g);
       scrollCont.add(g);
 
-      const titleTxt = this.add.text(listX + 14, ly + Math.round(rowH * 0.2), track.name, {
+      const trackTextX = listX + Math.max(36, width * 0.04);
+
+      const titleTxt = this.add.text(trackTextX, ly + 14, track.name, {
         fontFamily: 'Arial',
         fontSize: `${RS.bodyFs(width)}px`,
         color: '#d8def7',
         fontStyle: 'bold',
-        wordWrap: { width: leftWrap },
+        wordWrap: { width: leftWrap - 16 },
         maxLines: 1,
       });
       rowTitles.push(titleTxt);
       scrollCont.add(titleTxt);
 
-      const subTxt = this.add.text(listX + 14, ly + Math.round(rowH * 0.56), 'Доступен для клипа', {
+      const subTxt = this.add.text(trackTextX, ly + rowH - 26, 'Доступен для клипа', {
         fontFamily: 'Arial',
         fontSize: `${RS.tinyFs(width)}px`,
         color: '#6a7393',
@@ -307,7 +327,7 @@ export default class ClipPanel extends BasePanel {
       rowSubs.push(subTxt);
       scrollCont.add(subTxt);
 
-      const statTxt = this.add.text(listX + listW - 12, ly + Math.round(rowH * 0.28), `$${royalty.toFixed(0)} · $${cost}`, {
+      const statTxt = this.add.text(listX + listW - 24, ly + 14, `$${royalty.toFixed(0)} · $${cost}`, {
         fontFamily: 'Arial',
         fontSize: `${RS.captionFs(width)}px`,
         color: '#9bb0d8',
@@ -316,7 +336,7 @@ export default class ClipPanel extends BasePanel {
       rowStats.push(statTxt);
       scrollCont.add(statTxt);
 
-      const statSub = this.add.text(listX + listW - 12, ly + Math.round(rowH * 0.56), 'доход · бюджет', {
+      const statSub = this.add.text(listX + listW - 24, ly + rowH - 26, 'доход · бюджет', {
         fontFamily: 'Arial',
         fontSize: `${RS.tinyFs(width)}px`,
         color: '#5f6887',
@@ -337,7 +357,7 @@ export default class ClipPanel extends BasePanel {
           g.lineStyle(1.4, 0xffd166, 0.9);
           g.strokeRoundedRect(listX, ly, listW, rowH, rad);
           g.fillStyle(0xffd166, 0.9);
-          g.fillRoundedRect(listX + 8, ly + 10, 4, rowH - 20, 2);
+          g.fillRoundedRect(listX + 24, ly + 20, 3, Math.max(rowH - 40, 10), 2);
         } else {
           g.fillStyle(0x12192f, 0.84);
           g.fillRoundedRect(listX, ly, listW, rowH, rad);
@@ -357,17 +377,15 @@ export default class ClipPanel extends BasePanel {
       scrollCont.y = listTop - scrollY;
     };
 
-    let pointerDownX = 0;
     let pointerDownY = 0;
     let pointerDownScroll = 0;
     let moved = false;
 
-    const listZone = this.add.zone(listX + listW / 2, listTop + listH / 2, listW, listH)
-      .setRectangleDropZone(listW, listH)
+    const listZone = this.add.zone(width / 2, listTop + listH / 2, width, listH)
+      .setRectangleDropZone(width, listH)
       .setInteractive({ useHandCursor: true });
 
     listZone.on('pointerdown', (ptr: Phaser.Input.Pointer) => {
-      pointerDownX = ptr.x;
       pointerDownY = ptr.y;
       pointerDownScroll = scrollY;
       moved = false;
@@ -382,9 +400,6 @@ export default class ClipPanel extends BasePanel {
 
     listZone.on('pointerup', (ptr: Phaser.Input.Pointer) => {
       if (moved) return;
-
-      const distance = Phaser.Math.Distance.Between(pointerDownX, pointerDownY, ptr.x, ptr.y);
-      if (distance > 8) return;
 
       const localY = ptr.y - listTop + scrollY;
       const idx = Math.floor(localY / (rowH + rowGap));
@@ -412,37 +427,36 @@ export default class ClipPanel extends BasePanel {
 
     const width = this.cameras.main.width;
     const height = this.cameras.main.height;
-    const isMobile = RS.isMobile(width);
-    const contentW = RS.contentW(width);
-    const contentX = RS.contentX(width);
+    const topSafeY = RS.panelHeaderY(height) + Math.round(height * 0.04);
+    const bottomSafeY = RS.closeBtnY(height) - Math.round(height * 0.02);
+
+    const contentW = Math.min(width - RS.sidePad(width) * 2, 600);
+    const contentX = (width - contentW) / 2;
     const rad = RS.radius(width);
 
     const royalty = this.getTrackRoyaltyValue(trackId);
     const state = GameStateManager.getInstance().getState();
 
-    const titleY = RS.panelHeaderY(height) + Math.round(height * 0.04);
-    this.add.text(width / 2, titleY, 'ФОРМАТ КЛИПА', {
+    this.add.text(width / 2, topSafeY, 'ФОРМАТ КЛИПА', {
       fontFamily: 'Arial',
-      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.055), 18, 28)}px`,
+      fontSize: `${RS.titleFs(width)}px`,
       color: '#fff',
       fontStyle: 'bold',
       letterSpacing: 2,
     }).setOrigin(0.5);
 
     const shortName = trackName.length > 28 ? trackName.slice(0, 27) + '…' : trackName;
-    this.add.text(width / 2, titleY + Math.max(22, Math.round(height * 0.03)), `"${shortName}"`, {
+    this.add.text(width / 2, topSafeY + height * 0.035, `"${shortName}"`, {
       fontFamily: 'Arial',
       fontSize: `${RS.captionFs(width)}px`,
       color: '#7a85ad',
     }).setOrigin(0.5);
 
-    const statsTop = titleY + Math.max(38, Math.round(height * 0.052));
-    const statGap = Math.max(8, Math.round(width * 0.02));
-    const statW = isMobile
-      ? Math.floor((contentW - statGap) / 2)
-      : Math.min(190, Math.floor((contentW - statGap) / 2));
-    const statH = Phaser.Math.Clamp(Math.round(height * 0.07), 42, 56);
-    const leftX = contentX + (contentW - (statW * 2 + statGap)) / 2;
+    const statsTop = topSafeY + height * 0.07;
+    const statGap = width * 0.02;
+    const statW = (contentW - statGap) / 2;
+    const statH = Math.max(height * 0.08, 50);
+    const leftX = contentX;
     const rightX = leftX + statW + statGap;
 
     const topStats = this.add.graphics();
@@ -453,24 +467,24 @@ export default class ClipPanel extends BasePanel {
     topStats.strokeRoundedRect(leftX, statsTop, statW, statH, rad);
     topStats.strokeRoundedRect(rightX, statsTop, statW, statH, rad);
 
-    this.add.text(leftX + statW / 2, statsTop + Math.round(statH * 0.32), 'Доход трека', {
+    this.add.text(leftX + statW / 2, statsTop + statH * 0.3, 'Доход трека', {
       fontFamily: 'Arial',
       fontSize: `${RS.tinyFs(width)}px`,
       color: '#7683ab',
     }).setOrigin(0.5);
-    this.add.text(leftX + statW / 2, statsTop + Math.round(statH * 0.72), `$${royalty.toFixed(0)}`, {
+    this.add.text(leftX + statW / 2, statsTop + statH * 0.7, `$${royalty.toFixed(0)}`, {
       fontFamily: 'Arial',
       fontSize: `${RS.bodyFs(width)}px`,
       color: '#dbe4ff',
       fontStyle: 'bold',
     }).setOrigin(0.5);
 
-    this.add.text(rightX + statW / 2, statsTop + Math.round(statH * 0.32), 'Стоимость', {
+    this.add.text(rightX + statW / 2, statsTop + statH * 0.3, 'Стоимость', {
       fontFamily: 'Arial',
       fontSize: `${RS.tinyFs(width)}px`,
       color: '#7683ab',
     }).setOrigin(0.5);
-    this.add.text(rightX + statW / 2, statsTop + Math.round(statH * 0.72), `$${this.getClipCost(royalty, 'home')}–$${this.getClipCost(royalty, 'pro')}`, {
+    this.add.text(rightX + statW / 2, statsTop + statH * 0.7, `$${this.getClipCost(royalty, 'home')}–$${this.getClipCost(royalty, 'pro')}`, {
       fontFamily: 'Arial',
       fontSize: `${RS.captionFs(width)}px`,
       color: '#ffd166',
@@ -508,95 +522,86 @@ export default class ClipPanel extends BasePanel {
       },
     ];
 
-    const optionsTop = statsTop + statH + Math.max(12, Math.round(height * 0.018));
-    const bottomLimit = RS.closeBtnY(height) - Math.max(18, Math.round(height * 0.026));
-    const optionGapBase = Phaser.Math.Clamp(Math.round(height * 0.012), 6, 12);
-    let optionGap = optionGapBase;
-    let cardH = Math.floor((bottomLimit - optionsTop - optionGap * (opts.length - 1)) / opts.length);
-    if (cardH < 88) {
-      optionGap = Math.max(4, Math.round(optionGapBase * 0.65));
-      cardH = Math.floor((bottomLimit - optionsTop - optionGap * (opts.length - 1)) / opts.length);
-    }
-    cardH = Phaser.Math.Clamp(cardH, 82, 120);
+    const optionsTop = statsTop + statH + height * 0.02;
+    const optionListH = bottomSafeY - optionsTop;
+    const optionGap = Math.max(height * 0.015, 8);
+    const cardH = (optionListH - optionGap * (opts.length - 1)) / opts.length;
 
     opts.forEach((opt, idx) => {
       const cardY = optionsTop + idx * (cardH + optionGap);
       const cardW = contentW;
       const cx = width / 2;
-      const uiScale = Phaser.Math.Clamp(cardH / 96, 0.82, 1.2);
 
       const canAfford = state.money >= opt.cost;
       const hasEnergy = state.energy >= CLIP_ENERGY[opt.type];
       const enabled   = canAfford && hasEnergy;
 
-      // Card bg
       const card = this.add.graphics();
       card.fillStyle(enabled ? 0x0d1224 : 0x0a0d18, 0.9);
       card.fillRoundedRect(cx - cardW / 2, cardY, cardW, cardH, rad);
       card.lineStyle(1.5, opt.accentColor, enabled ? 0.7 : 0.25);
       card.strokeRoundedRect(cx - cardW / 2, cardY, cardW, cardH, rad);
 
-      // Left accent bar
       const barG = this.add.graphics();
       barG.fillStyle(opt.accentColor, enabled ? 0.85 : 0.2);
       barG.fillRect(cx - cardW / 2 + 1, cardY + 1, 4, cardH - 2);
 
       const labelAlpha = enabled ? 1 : 0.35;
 
-      this.add.text(cx - cardW / 2 + 18, cardY + Math.round(12 * uiScale), opt.label, {
+      this.add.text(cx - cardW / 2 + width * 0.04, cardY + cardH * 0.15, opt.label, {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(16 * uiScale), 13, 20)}px`,
+        fontSize: `${RS.buttonFs(width)}px`,
         color: opt.accentHex,
         fontStyle: 'bold',
       }).setAlpha(labelAlpha);
 
-      this.add.text(cx - cardW / 2 + 18, cardY + Math.round(34 * uiScale), opt.sub, {
+      this.add.text(cx - cardW / 2 + width * 0.04, cardY + cardH * 0.4, opt.sub, {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(12 * uiScale), 10, 14)}px`,
+        fontSize: `${RS.tinyFs(width)}px`,
         color: '#8890b8',
         wordWrap: { width: cardW * 0.52 },
         maxLines: 1,
       }).setAlpha(labelAlpha);
 
-      this.add.text(cx - cardW / 2 + 18, cardY + Math.round(58 * uiScale), opt.note, {
+      this.add.text(cx - cardW / 2 + width * 0.04, cardY + cardH * 0.65, opt.note, {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(11 * uiScale), 9, 13)}px`,
+        fontSize: `${RS.tinyFs(width) - 1}px`,
         color: '#66769d',
       }).setAlpha(labelAlpha);
 
-      this.add.text(cx + Math.round(cardW * 0.14), cardY + Math.round(20 * uiScale), `+$${opt.reward}`, {
+      const rwFs = Math.min(RS.titleFs(width), cardH * 0.25);
+      this.add.text(cx + cardW * 0.14, cardY + cardH * 0.2, `+$${opt.reward}`, {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(26 * uiScale), 18, 30)}px`,
+        fontSize: `${rwFs}px`,
         color: '#f7fbff',
         fontStyle: 'bold',
       }).setOrigin(0.5, 0).setAlpha(labelAlpha);
 
-      this.add.text(cx + Math.round(cardW * 0.14), cardY + Math.round(48 * uiScale), 'доход с клипа', {
+      this.add.text(cx + cardW * 0.14, cardY + cardH * 0.55, 'доход с клипа', {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(11 * uiScale), 9, 13)}px`,
+        fontSize: `${RS.tinyFs(width)}px`,
         color: '#7f8aaf',
       }).setOrigin(0.5, 0).setAlpha(labelAlpha);
 
-      // Energy cost
-      this.add.text(cx + cardW / 2 - 12, cardY + Math.round(14 * uiScale), 'ЭНЕРГИЯ', {
+      this.add.text(cx + cardW / 2 - 12, cardY + cardH * 0.15, 'ЭНЕРГИЯ', {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(10 * uiScale), 9, 12)}px`,
+        fontSize: `${Math.max(10, RS.tinyFs(width) - 1)}px`,
         color: '#65739d',
       }).setOrigin(1, 0).setAlpha(labelAlpha);
-      this.add.text(cx + cardW / 2 - 12, cardY + Math.round(28 * uiScale), `⚡ ${CLIP_ENERGY[opt.type]}`, {
+      this.add.text(cx + cardW / 2 - 12, cardY + cardH * 0.35, `⚡ ${CLIP_ENERGY[opt.type]}`, {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(12 * uiScale), 10, 14)}px`,
+        fontSize: `${RS.captionFs(width)}px`,
         color: hasEnergy ? '#aabbee' : '#aa4444',
       }).setOrigin(1, 0).setAlpha(labelAlpha);
 
-      this.add.text(cx + cardW / 2 - 12, cardY + Math.round(52 * uiScale), 'БЮДЖЕТ', {
+      this.add.text(cx + cardW / 2 - 12, cardY + cardH * 0.65, 'БЮДЖЕТ', {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(10 * uiScale), 9, 12)}px`,
+        fontSize: `${Math.max(10, RS.tinyFs(width) - 1)}px`,
         color: '#65739d',
       }).setOrigin(1, 0).setAlpha(labelAlpha);
-      this.add.text(cx + cardW / 2 - 12, cardY + Math.round(66 * uiScale), `$${opt.cost}`, {
+      this.add.text(cx + cardW / 2 - 12, cardY + cardH * 0.8, `$${opt.cost}`, {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(14 * uiScale), 11, 16)}px`,
+        fontSize: `${Math.max(12, RS.bodyFs(width))}px`,
         color: canAfford ? '#ffd166' : '#aa4444',
         fontStyle: 'bold',
       }).setOrigin(1, 0).setAlpha(labelAlpha);
@@ -604,14 +609,13 @@ export default class ClipPanel extends BasePanel {
       if (!enabled) {
         this.add.text(cx, cardY + cardH / 2, canAfford ? 'Мало энергии' : 'Мало денег', {
           fontFamily: 'Arial',
-          fontSize: `${Phaser.Math.Clamp(Math.round(13 * uiScale), 11, 15)}px`,
+          fontSize: `${RS.buttonFs(width)}px`,
           color: '#cc3344',
           fontStyle: 'bold',
         }).setOrigin(0.5);
         return;
       }
 
-      // Hover / click
       const hitZone = this.add.rectangle(cx, cardY + cardH / 2, cardW, cardH, 0x000000, 0)
         .setInteractive({ useHandCursor: true });
 

@@ -53,7 +53,6 @@ export default class HubScene extends Phaser.Scene {
 
   // Scroll state for cards area (mobile-safe drag)
   private cardsBaseY = 0;
-  private cardsViewportBottomY = 0;
   private cardsScrollEnabled = false;
   private cardsScrollMinY = 0;
   private cardsScrollMaxY = 0;
@@ -485,8 +484,6 @@ export default class HubScene extends Phaser.Scene {
     const maskTopY = this.cardsBaseY;
     const maskH = Math.max(0, height - maskTopY - this.navHeight);
       let finalContentBottom = contentBottomLocal + Math.round(height * 0.15);
-
-    this.cardsViewportBottomY = maskTopY + maskH;
 
     if (this.cardsMaskGfx) {
       this.cardsMaskGfx.destroy();

@@ -28,34 +28,75 @@ export default class EventHistoryPanel extends Phaser.Scene {
         color: '#888888'
       }).setOrigin(0.5);
     } else {
-      // Create scrollable event history
-      const startY = 80;
-      const lineHeight = 35;
-      const maxVisible = 13;
+      const topSafe = 80;
+      const bottomSafe = Math.max(90, Math.round(height * 0.12));
+      const maxAreaH = height - topSafe - bottomSafe;
 
-      const displayHistory = history.slice(0, maxVisible);
+      const scrollCont = this.add.container(0, topSafe);
+      let contentTotalHeight = 0;
+      const padX = 20;
+      const textW = width - padX * 2;
 
-      displayHistory.forEach((entry, index) => {
-        const y = startY + index * lineHeight;
-        
-        this.add.text(15, y, entry, {
-          font: '13px Arial',
+      history.forEach((entry, index) => {
+        const bg = this.add.graphics();
+        scrollCont.add(bg);
+
+        const txt = this.add.text(padX, contentTotalHeight + 10, entry, {
+          font: '14px Arial',
           color: '#cccccc',
-          wordWrap: { width: width - 30 }
+          wordWrap: { width: textW }
         });
+        scrollCont.add(txt);
+
+        const rowH = txt.height + 20;
+        bg.fillStyle(index % 2 === 0 ? 0x111111 : 0x1a1a1a, 0.9);
+        bg.fillRect(padX - 10, contentTotalHeight, textW + 20, rowH);
+        bg.lineStyle(1, 0x333333, 0.5);
+        bg.strokeRect(padX - 10, contentTotalHeight, textW + 20, rowH);
+
+        contentTotalHeight += rowH;
       });
 
-      if (history.length > maxVisible) {
-        this.add.text(width / 2, startY + maxVisible * lineHeight + 10, `...и еще ${history.length - maxVisible} событий`, {
-          font: '12px Arial',
-          color: '#888888'
-        }).setOrigin(0.5);
+      if (contentTotalHeight > maxAreaH) {
+        const maskG = this.make.graphics();
+        maskG.setVisible(false);
+        maskG.fillStyle(0xffffff);
+        maskG.fillRect(0, topSafe, width, maxAreaH);
+        scrollCont.setMask(maskG.createGeometryMask());
+
+        let scrollY = 0;
+        const maxScroll = contentTotalHeight - maxAreaH;
+
+        const setScroll = (val: number) => {
+          scrollY = Phaser.Math.Clamp(val, 0, maxScroll);
+          scrollCont.y = topSafe - scrollY;
+        };
+
+        const listZone = this.add.zone(width / 2, topSafe + maxAreaH / 2, width, maxAreaH)
+          .setRectangleDropZone(width, maxAreaH)
+          .setInteractive({ useHandCursor: true, draggable: true });
+
+        let dragStartY = 0;
+        let dragStartScroll = 0;
+
+        listZone.on('pointerdown', (ptr: Phaser.Input.Pointer) => {
+          dragStartY = ptr.y;
+          dragStartScroll = scrollY;
+        });
+
+        listZone.on('pointermove', (ptr: Phaser.Input.Pointer) => {
+          if (!ptr.isDown) return;
+          setScroll(dragStartScroll - (ptr.y - dragStartY));
+        });
+
+        this.input.on('wheel', (_p: unknown, _g: unknown, _dx: number, dy: number) => {
+          setScroll(scrollY + dy * 0.7);
+        });
       }
     }
 
-    // Close button
-    const closeBtn = this.add.text(width / 2, height - Math.max(56, Math.round(height * 0.075)), 'ЗАКРЫТЬ', {
-      font: 'bold 18px Arial',
+    const closeBtn = this.add.text(width / 2, height - 40, 'Закрыть', {
+      font: '16px Arial',
       color: '#ffffff',
       backgroundColor: '#333333',
       padding: { x: 30, y: 12 }

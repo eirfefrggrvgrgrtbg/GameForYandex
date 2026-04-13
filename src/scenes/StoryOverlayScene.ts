@@ -53,46 +53,66 @@ export default class StoryOverlayScene extends Phaser.Scene {
     this.scene.bringToTop();
     const { width, height } = this.cameras.main;
 
-    this.add.rectangle(0, 0, width, height, 0x000000, 0.97).setOrigin(0).setInteractive();
+    // Фон 100% width/height
+    const bg = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.98)
+      .setOrigin(0.5)
+      .setInteractive();
+    bg.on('pointerdown', this.onAdvance, this);
 
-    const titleY = Math.round(height * 0.1);
+    // Безопасные зоны (в процентах)
+    const topSafe = height * 0.06;
+    const bottomSafe = height * 0.1;
+    const usableHeight = height - topSafe - bottomSafe;
+
+    // Вычисляем размеры шрифтов через clamp для читаемости, но на базе процентов
+    const titleFontSize = Phaser.Math.Clamp(Math.round(width * 0.05), 18, 42);
+    const bodyFontSize = Phaser.Math.Clamp(Math.round(width * 0.04), 14, 28);
+    const hintFontSize = Phaser.Math.Clamp(Math.round(width * 0.03), 12, 22);
+
+    const titleY = topSafe + usableHeight * 0.1;
     this.add.text(width / 2, titleY, this.title, {
       fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.052), 18, 34)}px`,
+      fontSize: `${titleFontSize}px`,
       color: '#e0aaff',
       fontStyle: 'bold',
       align: 'center',
       wordWrap: { width: width * 0.9 },
     }).setOrigin(0.5);
 
-    this.bodyText = this.add.text(width / 2, Math.round(height * 0.22), '', {
+    const bodyY = titleY + usableHeight * 0.15;
+    this.bodyText = this.add.text(width / 2, bodyY, '', {
       fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.038), 14, 26)}px`,
+      fontSize: `${bodyFontSize}px`,
       color: '#d7d7ea',
-      align: 'left',
-      lineSpacing: 8,
-      wordWrap: { width: Math.min(width * 0.88, 920) },
+      align: 'center',
+      lineSpacing: Math.round(usableHeight * 0.02),
+      wordWrap: { width: width * 0.9 },
     }).setOrigin(0.5, 0);
 
-    const safeBottom = Math.max(56, Math.round(height * 0.08));
     const hintText = this.completeButtonText
       ? 'Нажми в любом месте, чтобы листать реплики'
       : 'Нажми в любом месте, чтобы продолжить';
 
-    this.add.text(width / 2, height - safeBottom, hintText, {
+    const hintY = height - bottomSafe;
+    this.add.text(width / 2, hintY, hintText, {
       fontFamily: 'Arial',
-      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.028), 12, 18)}px`,
+      fontSize: `${hintFontSize}px`,
       color: '#8a84a5',
       align: 'center',
-    }).setOrigin(0.5);
+      lineSpacing: 4,
+      wordWrap: { width: width * 0.9 },
+    }).setOrigin(0.5, 1);
 
     if (this.completeButtonText) {
-      this.completeButton = this.add.text(width / 2, height - safeBottom - 56, this.completeButtonText, {
+      const btnY = hintY - usableHeight * 0.15;
+      const btnFontSize = Phaser.Math.Clamp(Math.round(width * 0.035), 14, 24);
+      
+      this.completeButton = this.add.text(width / 2, btnY, this.completeButtonText, {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.028), 14, 20)}px`,
+        fontSize: `${btnFontSize}px`,
         color: '#0b0b0b',
         backgroundColor: '#ff8844',
-        padding: { x: 18, y: 10 },
+        padding: { x: Math.round(width * 0.04), y: Math.round(height * 0.02) },
       }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setVisible(false);
 
       this.completeButton.on('pointerdown', () => {

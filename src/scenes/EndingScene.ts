@@ -23,27 +23,28 @@ export default class EndingScene extends Phaser.Scene {
 
     // ── BACKGROUND ─────────────────────────────────────────────────────────
     const bg = this.add.image(W / 2, H / 2, 'air_bg');
-    const scaleX = W / bg.width;
-    const scaleY = H / bg.height;
-    bg.setScale(Math.max(scaleX, scaleY));
+    // Гарантируем покрытие всего экрана (contain/cover logic)
+    const scale = Math.max(W / bg.width, H / bg.height);
+    bg.setScale(scale).setOrigin(0.5);
 
     // slow Ken Burns pan
     this.tweens.add({
       targets: bg,
-      scaleX: bg.scaleX * 1.08,
-      scaleY: bg.scaleY * 1.08,
+      scaleX: scale * 1.08,
+      scaleY: scale * 1.08,
       duration: 18000,
       ease: 'Linear',
     });
 
     // ── OVERLAYS ────────────────────────────────────────────────────────────
-    // full dim
+    // full dim (100% WxH)
     this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.52).setOrigin(0.5);
 
-    // bottom gradient vignette (3 layers)
+    // bottom gradient vignette (3 layers) - adaptive heights
     const gfx = this.add.graphics();
     gfx.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0, 0, 0.98, 0.98);
     gfx.fillRect(0, H * 0.45, W, H * 0.55);
+    
     // top vignette
     const gfxT = this.add.graphics();
     gfxT.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0.7, 0.7, 0, 0);
@@ -53,6 +54,7 @@ export default class EndingScene extends Phaser.Scene {
     const gfxL = this.add.graphics();
     gfxL.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0.55, 0, 0, 0.55);
     gfxL.fillRect(0, 0, W * 0.18, H);
+    
     const gfxR = this.add.graphics();
     gfxR.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0, 0.55, 0.55, 0);
     gfxR.fillRect(W * 0.82, 0, W * 0.18, H);
@@ -62,8 +64,8 @@ export default class EndingScene extends Phaser.Scene {
     const lineGfx = this.add.graphics();
     lineGfx.lineStyle(2, accentColor, 0);
     lineGfx.beginPath();
-    lineGfx.moveTo(W * 0.1, H * 0.19);
-    lineGfx.lineTo(W * 0.9, H * 0.19);
+    lineGfx.moveTo(W * 0.1, H * 0.20);
+    lineGfx.lineTo(W * 0.9, H * 0.20);
     lineGfx.strokePath();
     this.tweens.add({
       targets: lineGfx,
@@ -76,21 +78,26 @@ export default class EndingScene extends Phaser.Scene {
     // ── CATEGORY BADGE ──────────────────────────────────────────────────────
     const badgeLabel = this.getCategoryLabel(this.ending.category);
     const badgeColor = this.getAccentCss(this.ending.category);
+    
+    const badgeFs = Phaser.Math.Clamp(Math.round(W * 0.025), 10, 16);
+    const badgePadX = Math.round(W * 0.03);
+    const badgePadY = Math.round(H * 0.015);
+    const badgeYOffset = H * 0.06;
 
-    const badge = this.add.text(W / 2, 44, badgeLabel, {
+    const badge = this.add.text(W / 2, badgeYOffset, badgeLabel, {
       fontFamily: 'Arial',
-      fontSize: '11px',
+      fontSize: `${badgeFs}px`,
       fontStyle: 'bold',
       color: badgeColor,
       letterSpacing: 4,
-      padding: { x: 16, y: 6 },
+      padding: { x: badgePadX, y: badgePadY },
     }).setOrigin(0.5).setAlpha(0);
 
     // badge border box
-    const bw = badge.width + 32;
-    const bh = badge.height + 12;
+    const bw = badge.width + badgePadX * 2;
+    const bh = badge.height + badgePadY * 2;
     const bx = W / 2 - bw / 2;
-    const by = 44 - bh / 2;
+    const by = badgeYOffset - bh / 2;
     const badgeBorder = this.add.graphics();
     badgeBorder.lineStyle(1, accentColor, 0.6);
     badgeBorder.strokeRect(bx, by, bw, bh);
@@ -99,69 +106,77 @@ export default class EndingScene extends Phaser.Scene {
     this.tweens.add({ targets: [badge, badgeBorder], alpha: 1, duration: 700, delay: 200 });
 
     // ── TITLE ───────────────────────────────────────────────────────────────
-    const title = this.add.text(W / 2, H * 0.17, this.ending.titleRu, {
+    const titleFs = Phaser.Math.Clamp(Math.round(W * 0.075), 22, 50);
+    const titleY = H * 0.16;
+    
+    const title = this.add.text(W / 2, titleY, this.ending.titleRu, {
       fontFamily: 'Georgia, serif',
-      fontSize: `${Phaser.Math.Clamp(Math.round(W * 0.08), 22, 38)}px`,
+      fontSize: `${titleFs}px`,
       fontStyle: 'bold',
       color: '#ffffff',
       stroke: '#000000',
-      strokeThickness: 3,
-      shadow: { offsetX: 0, offsetY: 0, color: badgeColor, blur: 18, fill: true },
+      strokeThickness: Math.round(titleFs * 0.1),
+      shadow: { offsetX: 0, offsetY: 0, color: badgeColor, blur: Math.round(titleFs * 0.5), fill: true },
       wordWrap: { width: W * 0.85 },
       align: 'center',
     }).setOrigin(0.5).setAlpha(0);
 
-    this.tweens.add({ targets: title, alpha: 1, y: H * 0.17 - 6, duration: 800, delay: 500, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: title, alpha: 1, y: titleY - H * 0.01, duration: 800, delay: 500, ease: 'Back.easeOut' });
 
     // ── SUMMARY ─────────────────────────────────────────────────────────────
-    const summary = this.add.text(W / 2, H * 0.245, this.ending.summary, {
+    const sumFs = Phaser.Math.Clamp(Math.round(W * 0.035), 12, 22);
+    const summaryY = titleY + H * 0.08;
+    
+    const summary = this.add.text(W / 2, summaryY, this.ending.summary, {
       fontFamily: 'Arial',
-      fontSize: '13px',
+      fontSize: `${sumFs}px`,
       color: '#b0b8cc',
       align: 'center',
-      wordWrap: { width: W * 0.8 },
+      wordWrap: { width: W * 0.85 },
       letterSpacing: 1,
     }).setOrigin(0.5).setAlpha(0);
 
     this.tweens.add({ targets: summary, alpha: 1, duration: 700, delay: 900, ease: 'Power2' });
 
     // ── DIVIDER ─────────────────────────────────────────────────────────────
+    const divY = summaryY + H * 0.05;
     const divider = this.add.graphics();
     divider.lineStyle(1, 0xffffff, 0.12);
-    divider.lineBetween(W * 0.15, H * 0.285, W * 0.85, H * 0.285);
+    divider.lineBetween(W * 0.15, divY, W * 0.85, divY);
     divider.setAlpha(0);
     this.tweens.add({ targets: divider, alpha: 1, duration: 600, delay: 1100 });
 
     // ── NARRATIVE LINES ──────────────────────────────────────────────────────
-    const narrativeStartY = H * 0.31;
-    const lineSpacing = Phaser.Math.Clamp(Math.round(H * 0.062), 36, 56);
+    const narrativeStartY = divY + H * 0.03;
+    const lineSpacing = Phaser.Math.Clamp(Math.round(H * 0.06), 30, 60);
     const totalDelay = this.ending.narrative.length * 550 + 1800;
 
     this.ending.narrative.forEach((line, i) => {
+      const lineY = narrativeStartY + i * lineSpacing;
       // small left accent dash
       const dash = this.add.graphics();
       dash.fillStyle(accentColor, 0.7);
-      dash.fillRect(W * 0.08, narrativeStartY + i * lineSpacing + 6, 18, 2);
+      dash.fillRect(W * 0.08, lineY + lineSpacing * 0.15, W * 0.03, Math.max(2, H * 0.003));
       dash.setAlpha(0);
       this.tweens.add({ targets: dash, alpha: 1, duration: 400, delay: 1300 + i * 550 });
 
-      const lineText = this.add.text(W * 0.13, narrativeStartY + i * lineSpacing, line, {
+      const lineText = this.add.text(W * 0.13, lineY, line, {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(W * 0.034), 12, 16)}px`,
+        fontSize: `${Phaser.Math.Clamp(Math.round(W * 0.035), 12, 22)}px`,
         color: i === this.ending.narrative.length - 1 ? '#e8e0d0' : '#c8d0dc',
         fontStyle: i === this.ending.narrative.length - 1 ? 'italic' : 'normal',
         wordWrap: { width: W * 0.78 },
-        lineSpacing: 4,
+        lineSpacing: Math.round(H * 0.005),
       }).setOrigin(0, 0).setAlpha(0);
 
       this.tweens.add({
         targets: lineText,
         alpha: 1,
-        x: W * 0.13 + 8,
+        x: W * 0.13 + W * 0.02,
         duration: 500,
         delay: 1300 + i * 550,
         ease: 'Power2',
-        onStart: () => { lineText.setPosition(W * 0.13 - 6, narrativeStartY + i * lineSpacing); },
+        onStart: () => { lineText.setPosition(W * 0.13 - W * 0.01, lineY); },
       });
 
       this.tweens.add({
@@ -174,36 +189,40 @@ export default class EndingScene extends Phaser.Scene {
     });
 
     // ── SCORE BLOCK ──────────────────────────────────────────────────────────
-    const scoreY = narrativeStartY + this.ending.narrative.length * lineSpacing + 28;
+    const scoreY = narrativeStartY + this.ending.narrative.length * lineSpacing + H * 0.05;
+    const scoreH = H * 0.1;
 
     // score background pill
     const scorePill = this.add.graphics();
     scorePill.fillStyle(0x000000, 0.55);
-    scorePill.fillRoundedRect(W * 0.12, scoreY - 8, W * 0.76, 66, 12);
+    scorePill.fillRoundedRect(W * 0.12, scoreY - scoreH / 2, W * 0.76, scoreH, Math.max(8, W * 0.02));
     scorePill.lineStyle(1, accentColor, 0.4);
-    scorePill.strokeRoundedRect(W * 0.12, scoreY - 8, W * 0.76, 66, 12);
+    scorePill.strokeRoundedRect(W * 0.12, scoreY - scoreH / 2, W * 0.76, scoreH, Math.max(8, W * 0.02));
     scorePill.setAlpha(0);
     this.tweens.add({ targets: scorePill, alpha: 1, duration: 600, delay: totalDelay - 300 });
 
-    const scoreLabel = this.add.text(W * 0.2, scoreY + 8, 'ФИНАЛЬНЫЙ СЧЁТ', {
+    const slFs = Phaser.Math.Clamp(Math.round(W * 0.02), 10, 16);
+    const scoreLabel = this.add.text(W * 0.2, scoreY - scoreH * 0.15, 'ФИНАЛЬНЫЙ СЧЁТ', {
       fontFamily: 'Arial',
-      fontSize: '10px',
+      fontSize: `${slFs}px`,
       fontStyle: 'bold',
       color: '#778899',
       letterSpacing: 3,
     }).setOrigin(0, 0.5).setAlpha(0);
 
-    const scoreValue = this.add.text(W * 0.8, scoreY + 8, '0', {
+    const svFs = Phaser.Math.Clamp(Math.round(W * 0.06), 20, 42);
+    const scoreValue = this.add.text(W * 0.8, scoreY, '0', {
       fontFamily: 'Arial',
-      fontSize: '26px',
+      fontSize: `${svFs}px`,
       fontStyle: 'bold',
       color: '#f5c842',
-      shadow: { offsetX: 0, offsetY: 0, color: '#ffaa00', blur: 12, fill: true },
+      shadow: { offsetX: 0, offsetY: 0, color: '#ffaa00', blur: Math.round(svFs * 0.4), fill: true },
     }).setOrigin(1, 0.5).setAlpha(0);
 
-    const rankText = this.add.text(W * 0.2, scoreY + 44, this.score.rank, {
+    const rankFs = Phaser.Math.Clamp(Math.round(W * 0.03), 12, 20);
+    const rankText = this.add.text(W * 0.2, scoreY + scoreH * 0.25, this.score.rank, {
       fontFamily: 'Arial',
-      fontSize: '13px',
+      fontSize: `${rankFs}px`,
       color: '#aabbcc',
       letterSpacing: 1,
     }).setOrigin(0, 0.5).setAlpha(0);
@@ -227,24 +246,25 @@ export default class EndingScene extends Phaser.Scene {
     });
 
     // ── CONTINUE BUTTON ──────────────────────────────────────────────────────
-    const btnY = H - Math.max(52, Math.round(H * 0.078));
-    const btnW = Phaser.Math.Clamp(Math.round(W * 0.56), 180, 260);
-    const btnH = Math.max(40, Math.round(H * 0.058));
+    const btnY = H - H * 0.08;
+    const btnW = Phaser.Math.Clamp(W * 0.6, 180, 400);
+    const btnH = Math.max(H * 0.06, 40);
 
     const btnBg = this.add.graphics();
     const btnX = W / 2 - btnW / 2;
     btnBg.fillStyle(0x000000, 0.7);
-    btnBg.fillRoundedRect(btnX, btnY - btnH / 2, btnW, btnH, 8);
+    btnBg.fillRoundedRect(btnX, btnY - btnH / 2, btnW, btnH, Math.max(4, W * 0.015));
     btnBg.lineStyle(1.5, accentColor, 0.9);
-    btnBg.strokeRoundedRect(btnX, btnY - btnH / 2, btnW, btnH, 8);
+    btnBg.strokeRoundedRect(btnX, btnY - btnH / 2, btnW, btnH, Math.max(4, W * 0.015));
     btnBg.setAlpha(0).setInteractive(
       new Phaser.Geom.Rectangle(btnX, btnY - btnH / 2, btnW, btnH),
       Phaser.Geom.Rectangle.Contains
     );
 
+    const btnLabelFs = Phaser.Math.Clamp(Math.round(W * 0.035), 12, 22);
     const btnLabel = this.add.text(W / 2, btnY, 'ПОДРОБНАЯ СТАТИСТИКА', {
       fontFamily: 'Arial',
-      fontSize: '12px',
+      fontSize: `${btnLabelFs}px`,
       fontStyle: 'bold',
       color: '#ffffff',
       letterSpacing: 2,

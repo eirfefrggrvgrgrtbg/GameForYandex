@@ -105,22 +105,26 @@ export default class ConcertRunPanel extends Phaser.Scene {
     this.drawBackground(width, height);
 
     this.titleText = UIFactory.createHeader(this, cfg.title, width);
+    const titleY = RS.panelHeaderY(height);
     const isMobile = RS.isMobile(width);
-    this.subtitleText = this.add.text(width / 2, Math.round(height * 0.092), `${cfg.venue} • Риск: ${cfg.riskLabel}`, {
+    
+    const subtitleY = titleY + (isMobile ? 26 : 34);
+    this.subtitleText = this.add.text(width / 2, subtitleY, `${cfg.venue} • Риск: ${cfg.riskLabel}`, {
       fontFamily: 'Arial',
       fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.032), 11, 14)}px`,
       color: '#f1d4ff',
       align: 'center',
     }).setOrigin(0.5);
 
-    this.progressText = this.add.text(width / 2, Math.round(height * 0.12), '', {
+    const progressY = subtitleY + (isMobile ? 20 : 26);
+    this.progressText = this.add.text(width / 2, progressY, '', {
       fontFamily: 'monospace',
       fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.032), 11, 14)}px`,
       color: '#b9ffe6',
       fontStyle: 'bold',
     }).setOrigin(0.5);
 
-    this.backButton = this.add.text(16, Math.round(height * 0.04), '← Назад', {
+    this.backButton = this.add.text(16, RS.panelHeaderY(height) - 10, '← Назад', {
       fontFamily: 'Arial',
       fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.034), 12, 15)}px`,
       color: '#ffd5ef',
@@ -194,12 +198,16 @@ export default class ConcertRunPanel extends Phaser.Scene {
     }
 
     const answersCount = scenario.answers.length;
-    const questionCardY = Math.round(height * 0.155);
+    const isMobile = RS.isMobile(width);
+    
+    // Привязываем карточку к уже вычисленному `progressText`
+    const progressY = this.progressText ? this.progressText.y : height * 0.12;
+    const questionCardY = progressY + (isMobile ? 38 : 46);
     const questionCardH = Phaser.Math.Clamp(Math.round(height * 0.205), 92, Math.round(height * 0.27));
     const questionCardW = Math.min(width - 24, 720);
     const questionCardX = (width - questionCardW) / 2;
 
-    const sceneTag = this.add.text(width / 2, questionCardY - Math.round(height * 0.024), 'СИТУАЦИЯ НА СЦЕНЕ', {
+    const sceneTag = this.add.text(width / 2, questionCardY - (isMobile ? 16 : 22), 'СИТУАЦИЯ НА СЦЕНЕ', {
       fontFamily: 'monospace',
       fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.026), 10, 12)}px`,
       color: '#f4d8ff',

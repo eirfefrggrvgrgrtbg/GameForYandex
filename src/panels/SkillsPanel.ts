@@ -349,35 +349,26 @@ export default class SkillsPanel extends Phaser.Scene {
 
     let dragStartY = 0;
     let scrollStartY = startY;
-    let dragActive = false;
 
-    const inViewport = (y: number) => y >= startY && y <= startY + viewportHeight;
+    const listZone = this.add.zone(width / 2, startY + viewportHeight / 2, width, viewportHeight)
+      .setRectangleDropZone(width, viewportHeight)
+      .setInteractive({ useHandCursor: true, draggable: true });
+
     const onPointerDown = (pointer: Phaser.Input.Pointer) => {
-      dragActive = inViewport(pointer.y);
       dragStartY = pointer.y;
       scrollStartY = this.cardsContainer?.y ?? startY;
     };
 
     const onPointerMove = (pointer: Phaser.Input.Pointer) => {
-      if (!dragActive || !pointer.isDown || !this.cardsContainer) {
-        return;
-      }
-
+      if (!pointer.isDown || !this.cardsContainer) return;
       const dy = pointer.y - dragStartY;
-      if (Math.abs(dy) < 4) {
-        return;
-      }
+      if (Math.abs(dy) < 4) return;
       const minY = startY - Math.max(0, contentHeight - viewportHeight);
       this.cardsContainer.y = Phaser.Math.Clamp(scrollStartY + dy, minY, startY);
     };
 
-    const onPointerUp = () => {
-      dragActive = false;
-    };
-
-    this.input.on('pointerdown', onPointerDown);
-    this.input.on('pointermove', onPointerMove);
-    this.input.on('pointerup', onPointerUp);
+    listZone.on('pointerdown', onPointerDown);
+    listZone.on('pointermove', onPointerMove);
 
     this.input.on('wheel', (_pointer: unknown, _gameObjects: unknown, _dx: number, dy: number) => {
       if (!this.cardsContainer) {
@@ -388,9 +379,6 @@ export default class SkillsPanel extends Phaser.Scene {
     });
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.input.off('pointerdown', onPointerDown);
-      this.input.off('pointermove', onPointerMove);
-      this.input.off('pointerup', onPointerUp);
     });
   }
 

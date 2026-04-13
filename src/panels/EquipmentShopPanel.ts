@@ -97,33 +97,35 @@ const stageTextStr = `Этап ${this.viewStage}${state.stage < this.viewStage ?
       const owned = ownedIds.has(item.id);
       const isLocked = state.stage < item.minStage;
       const canBuy = !owned && !isLocked && state.money >= item.price;
+      const isMobile = width < 600;
 
-const textAreaWidth = cardW - 220; // 70px слева, и оставляем 150px справа под кнопку "НЕДОСТУПНО"
+      const btnReservedW = isMobile ? 120 : 155; 
+      const textAreaWidth = cardW - 70 - btnReservedW - 10;
 
       const title = this.add.text(cardX + 70, y + 14, item.title, {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.13), 15, 22)}px`,
+        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.13), 13, 20)}px`,
         color: '#ffffff',
         fontStyle: 'bold',
-        wordWrap: { width: Math.max(100, textAreaWidth) },
+        wordWrap: { width: Math.max(90, textAreaWidth) },
       });
       list.add(title);
 
       const effectY = title.y + title.height + 4;
       const effect = this.add.text(cardX + 70, effectY, this.getBonusLine(item), {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.1), 11, 15)}px`,
+        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.1), 11, 14)}px`, 
         color: '#9fffc0',
-        wordWrap: { width: Math.max(100, textAreaWidth) },
+        wordWrap: { width: Math.max(90, textAreaWidth) },
       });
       list.add(effect);
 
       const descY = effect.y + effect.height + 4;
-      const description = this.add.text(cardX + 70, descY, item.description, {
+      const description = this.add.text(cardX + 70, descY, item.description, {  
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.095), 11, 14)}px`,
+        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.095), 10, 13)}px`,
         color: '#b9b6cf',
-        wordWrap: { width: Math.max(100, textAreaWidth) },
+        wordWrap: { width: Math.max(90, textAreaWidth) },
       });
       list.add(description);
 
@@ -156,15 +158,16 @@ const textAreaWidth = cardW - 220; // 70px слева, и оставляем 150
       });
       list.add(price);
 
-      const btnLabel = owned ? 'КУПЛЕНО' : canBuy ? 'КУПИТЬ' : 'НЕДОСТУПНО';
-      const btnColor = owned ? '#2a7f4f' : canBuy ? '#3a0ca3' : '#4a4a4a';
-      const btn = this.add.text(cardX + cardW - 18, y + dynamicCardH / 2, btnLabel, {
+      const btnLabel = owned ? 'КУПЛЕНО' : canBuy ? 'КУПИТЬ' : isLocked ? 'БЛОК' : 'ДОРОГО';    
+      const btnColor = owned ? '#2a7f4f' : canBuy ? '#3a0ca3' : '#4a4a4a';      
+      const btnPad = isMobile ? { x: 10, y: 8 } : { x: 15, y: 9 };
+      const btn = this.add.text(cardX + cardW - 14, y + dynamicCardH / 2, btnLabel, {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.12), 12, 18)}px`,
+        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.12), 11, 16)}px`,
         color: '#ffffff',
         backgroundColor: btnColor,
         fontStyle: 'bold',
-        padding: { x: 15, y: 9 },
+        padding: btnPad,
       }).setOrigin(1, 0.5);
       list.add(btn);
 
@@ -207,29 +210,21 @@ const textAreaWidth = cardW - 220; // 70px слева, и оставляем 150
 
     let dragStartY = 0;
     let listStartY = listTop;
-    let dragActive = false;
 
-    const inViewport = (py: number) => py >= listTop && py <= listTop + viewportHeight;
+    const listZone = this.add.zone(width / 2, listTop + viewportHeight / 2, width, viewportHeight)
+      .setRectangleDropZone(width, viewportHeight)
+      .setInteractive({ useHandCursor: true, draggable: true });
 
-    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (inViewport(pointer.y)) {
-        dragActive = true;
-        dragStartY = pointer.y;
-        listStartY = list.y;
-      }
+    listZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      dragStartY = pointer.y;
+      listStartY = list.y;
     });
 
-    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      if (!pointer.isDown || !dragActive) {
-        return;
-      }
+    listZone.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (!pointer.isDown) return;
       const dy = pointer.y - dragStartY;
       const minY = listTop - Math.max(0, y - viewportHeight);
       list.y = Phaser.Math.Clamp(listStartY + dy, minY, listTop);
-    });
-
-    this.input.on('pointerup', () => {
-      dragActive = false;
     });
 
     this.input.on('wheel', (_pointer: unknown, _go: unknown, _dx: number, dy: number) => {

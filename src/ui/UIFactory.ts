@@ -88,22 +88,22 @@ export class UIFactory {
     const iconTx = scene.add.text(iconX, height / 2, icon, { fontSize: `${Phaser.Math.Clamp(Math.round(height * 0.3), 22, 34)}px` }).setOrigin(0.5);
     
     // Title
-    const titleTx = scene.add.text(titleX, pad, title, {
+    const titleTx = scene.add.text(titleX, height * 0.22, title, {
       fontFamily: '"Helvetica Neue", Helvetica, sans-serif', fontSize: `${titleFont}px`, color: isLocked ? '#777' : '#fff', fontStyle: 'bold',
       wordWrap: { width: wrapW }, maxLines: 1,
-    });
+    }).setOrigin(0, 0.5);
 
     // Description
-    const descTx = scene.add.text(titleX, Math.round(height * 0.40), desc, {
+    const descTx = scene.add.text(titleX, height * 0.5, desc, {
       fontFamily: 'Arial', fontSize: `${descFont}px`, color: '#a39bc5',
-      wordWrap: { width: wrapW }, maxLines: 2,
-    });
+      wordWrap: { width: wrapW }, maxLines: 1,
+    }).setOrigin(0, 0.5);
 
     // Stats
-    const statsTx = scene.add.text(titleX, height - Math.round(height * 0.28), stats, {
+    const statsTx = scene.add.text(titleX, height * 0.78, stats, {
       fontFamily: 'monospace', fontSize: `${statsFont}px`, color: isLocked ? '#555566' : '#88ffaa',
       wordWrap: { width: wrapW }, maxLines: 1,
-    });
+    }).setOrigin(0, 0.5);
 
     container.add([cardBg, iconTx, titleTx, descTx, statsTx]);
 

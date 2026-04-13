@@ -24,7 +24,7 @@ export class RS {
 
   /* ──────── spacing (proportional to dimension avoiding cutoffs) ──────── */
   static sidePad(w: number): number { return Math.max(8, Math.round(w * 0.03)); }
-  static cardGap(w: number, h: number): number { return Math.max(4, Math.round(h * 0.012)); }
+  static cardGap(_w: number, h: number): number { return Math.max(4, Math.round(h * 0.012)); }
   static cardPad(w: number): number { return Math.max(6, Math.round(w * 0.025)); }
   static radius(w: number): number { return Math.max(6, Math.round(w * 0.025)); }
 
@@ -34,7 +34,7 @@ export class RS {
   
   // This was the main bug: Card height was clamped to 84px min, making 5 cards overflow iPhone SE screen.
   // Now it strictly scales by height of the screen (approx 12-14%).
-  static cardH(w: number, h: number): number { 
+static cardH(_w: number, h: number): number {
       return clamp(Math.round(h * 0.125), 60, 110); 
   }
 

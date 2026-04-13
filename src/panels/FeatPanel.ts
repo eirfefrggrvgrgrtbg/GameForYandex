@@ -74,6 +74,13 @@ export default class FeatPanel extends Phaser.Scene {
   }
 
   create() {
+    if (!this.scale.listeners('resize').some(fn => (fn as any).context === this)) {
+      this.scale.on('resize', () => {
+        if (this.scene.isActive()) {
+          this.render();
+        }
+      }, this);
+    }
     this.render();
     this.addSwipeGesture();
   }
@@ -266,7 +273,7 @@ export default class FeatPanel extends Phaser.Scene {
     const safePad     = Math.round(height * 0.025);
 
     // ── Step 2: bottom summary bar
-    const bottomH     = Math.max(isMobile ? 64 : 76, Math.round(height * 0.10));
+    const bottomH     = Math.max(isMobile ? 86 : 76, Math.round(height * 0.12));
     const bottomY     = height - safePad - Math.round(bottomH / 2);
 
     // ── Step 3: deal-modifier options block (above bottom bar)
@@ -276,19 +283,25 @@ export default class FeatPanel extends Phaser.Scene {
     const optBlockTop = bottomY - Math.round(bottomH / 2) - (isMobile ? 6 : 10) - optBlockH;
     const optionsY    = optBlockTop + Math.round(optBlockH / 2);
 
-    // ── Step 4: pagination row (above options)
-    const pagH        = Math.max(isMobile ? 22 : 28, Math.round(height * 0.038));
-    const pagY        = optBlockTop - (isMobile ? 4 : 8) - Math.round(pagH / 2);
+// ── Step 4: pagination & cards layout
+      const pagH        = Math.max(isMobile ? 22 : 28, Math.round(height * 0.038));
+      const startY      = switchY + (isMobile ? 32 : 50);
 
-    // ── Step 5: cards area (from header to pagination)
-    const startY      = switchY + (isMobile ? 28 : 50);
-    const availableForCards = pagY - Math.round(pagH / 2) - (isMobile ? 6 : 10) - startY;
-    const cardH       = Math.max(
-      isMobile ? 54 : 64,
-      Math.min(Math.round(height * 0.095), isMobile ? 76 : 92),
-    );
-    const cardSpacing = Math.max(isMobile ? 6 : 8, Math.round(height * 0.008));
-    const pageSize = Math.max(2, Math.floor(availableForCards / (cardH + cardSpacing)));
+      const cardH       = Math.max(
+        isMobile ? 54 : 64,
+        Math.min(Math.round(height * 0.095), isMobile ? 76 : 92),
+      );
+      const cardSpacing = Math.max(isMobile ? 6 : 8, Math.round(height * 0.008));
+      
+      // Strict layout bounds to prevent any overlap
+      const pagBottomEdge = optBlockTop - (isMobile ? 6 : 10);
+      const pagTopEdge    = pagBottomEdge - pagH;
+      const pagY          = pagTopEdge + Math.round(pagH / 2);
+      
+      const cardsBottomBlock = pagTopEdge - (isMobile ? 6 : 10);
+      const availableForCards = Math.max(10, cardsBottomBlock - startY);
+      
+      const pageSize = Math.max(2, Math.floor((availableForCards + cardSpacing) / (cardH + cardSpacing)));
     
     const pageCount = Math.max(1, Math.ceil(source.length / pageSize));
     this.totalPages = pageCount;
@@ -332,9 +345,9 @@ export default class FeatPanel extends Phaser.Scene {
         const checked = this.dealChecks[option.id];
         const optW = Math.min(width - 20, 340);
         const x = width / 2;
-        const oy = optionsY + index * 26;
+        const oy = optBlockTop + Math.round(optRowH / 2) + index * (optRowH + optGap);
         
-        const box = this.add.rectangle(x, oy, optW, 22, checked ? 0x1f3460 : 0x101423)
+        const box = this.add.rectangle(x, oy, optW, optRowH, checked ? 0x1f3460 : 0x101423)
           .setStrokeStyle(1, checked ? 0x4f6bd4 : 0x2a3556)
           .setInteractive({ useHandCursor: true });
           
@@ -477,7 +490,7 @@ export default class FeatPanel extends Phaser.Scene {
     const state = gsm.getState();
     const isSelected = selectedId === artist.id;
     const tier = this.getTierMeta(artist);
-    const isMobile = w < 400;
+    const isMobile = w < 600;
     const cFs = RS.captionFs(w);
     const tFs = RS.tinyFs(w);
     const synergy = calcFeatSynergyPercent(artist, {
