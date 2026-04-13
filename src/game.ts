@@ -36,6 +36,7 @@ import EquipmentShopPanel from './panels/EquipmentShopPanel';
 import FeatPanel from './panels/FeatPanel';
 import TrackSummaryPanel from './panels/TrackSummaryPanel';
 import DebugPanel from './panels/DebugPanel';
+import HowToPlayPanel from './panels/HowToPlayPanel';
 
 // Scenes
 import EndingScene from './scenes/EndingScene';
@@ -103,6 +104,7 @@ export const GameConfig: Phaser.Types.Core.GameConfig = {
     ClipShootingGame,
     TourRussiaQuizGame,
     DebugPanel,
+    HowToPlayPanel,
   ],
 };
 

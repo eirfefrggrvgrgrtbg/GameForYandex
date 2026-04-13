@@ -114,4 +114,8 @@ export class YandexAds {
     });
     this.pausedScenes = [];
   }
+
+  public static get ysdkInstance() {
+    return ysdk;
+  }
 }

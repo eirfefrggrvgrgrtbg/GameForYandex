@@ -39,27 +39,34 @@ export default class MainMenuScene extends Phaser.Scene {
     const hasSave = !!SaveLoadService.load('player_save');
 
     // 4. Buttons
-    const startY = height * 0.56;
+    const startY = height * 0.52;
     const spacing = buttonHeight + Math.round(height * 0.024);
 
+    let currentY = startY;
+
+    this.createGlassButton(width / 2, currentY, buttonWidth, buttonHeight, 'НОВАЯ ИГРА', 0x9d4edd, !hasSave, () => {
+      if (hasSave) {
+        if (!window.confirm("Начать новую игру? Ваш текущий прогресс будет навсегда утерян.")) {
+          return;
+        }
+      }
+      localStorage.removeItem('musicloud_player_save');
+      GameStateManager.getInstance().resetForNewGame();
+      this.showNameInputOverlay();
+    });
+    currentY += spacing;
+
     if (hasSave) {
-      this.createGlassButton(width / 2, startY, buttonWidth, buttonHeight, 'ПРОДОЛЖИТЬ', 0x9d4edd, true, () => {
+      this.createGlassButton(width / 2, currentY, buttonWidth, buttonHeight, 'ПРОДОЛЖИТЬ', 0x9d4edd, true, () => {
         this.scene.start('HubScene');
       });
-      this.createGlassButton(width / 2, startY + spacing, buttonWidth, buttonHeight, 'НАЧАТЬ ЗАНОВО', 0xffffff, false, () => {
-        localStorage.removeItem('musicloud_player_save');
-        GameStateManager.getInstance().resetForNewGame();
-        this.showNameInputOverlay();
-      });
-    } else {
-      this.createGlassButton(width / 2, startY, buttonWidth, buttonHeight, 'НАЧАТЬ КАРЬЕРУ', 0x9d4edd, true, () => {
-        GameStateManager.getInstance().resetForNewGame();
-        this.showNameInputOverlay();
-      });
-      this.createGlassButton(width / 2, startY + spacing, buttonWidth, buttonHeight, 'КАК ИГРАТЬ', 0xffffff, false, () => {
-        console.log('How to play clicked');
-      });
+      currentY += spacing;
     }
+
+    this.createGlassButton(width / 2, currentY, buttonWidth, buttonHeight, 'КАК ИГРАТЬ', 0xffffff, false, () => {
+      this.scene.pause();
+      this.scene.launch('HowToPlayPanel');
+    });
 
     // Version Footer
     this.add.text(width / 2, height - Math.max(18, Math.round(height * 0.03)), 'v1.0.0 сборка', {
@@ -75,104 +82,95 @@ export default class MainMenuScene extends Phaser.Scene {
     const gsm = GameStateManager.getInstance();
     
     // Overlay
-    this.add.rectangle(0, 0, width, height, 0x000000, 0.85).setOrigin(0).setInteractive();
+    const darkBg = this.add.rectangle(0, 0, width, height, 0x000000, 0.85).setOrigin(0).setInteractive();
     
     const panelW = Math.min(width - 40, 400);
     const panelH = Math.min(220, Math.round(height * 0.3));
-    this.add.rectangle(width / 2, height / 2, panelW, panelH, 0x1f1f33).setStrokeStyle(2, 0x4a4a6a);
+    const panelBox = this.add.rectangle(width / 2, height / 2, panelW, panelH, 0x1f1f33).setStrokeStyle(2, 0x4a4a6a);
     
-    this.add.text(width / 2, height / 2 - 70, 'ВВЕДИ СВОЙ НИК:', {
+    const promptText = this.add.text(width / 2, height / 2 - 70, 'ВВЕДИ СВОЙ НИК:', {
       font: 'bold 20px Arial', color: '#ffffff'
     }).setOrigin(0.5);
 
     let currentName = gsm.getPlayerName();
     if (currentName === 'Игрок') currentName = '';
 
-    const nameDisplayW = panelW - 60;
-    const nameBg = this.add.rectangle(width / 2, height / 2 - 20, nameDisplayW, 50, 0x0a0a1a).setStrokeStyle(1, 0x9d4edd).setInteractive({ useHandCursor: true });
+    // Create full DOM Overlay for input and confirm button
+    // This correctly bypasses iOS/Android mobile keyboard bugs where invisible inputs ignore focuses
+    const domOverlay = document.createElement('div');
+    domOverlay.style.position = 'absolute';
+    domOverlay.style.top = '0';
+    domOverlay.style.left = '0';
+    domOverlay.style.width = '100%';
+    domOverlay.style.height = '100%';
+    domOverlay.style.display = 'flex';
+    domOverlay.style.flexDirection = 'column';
+    domOverlay.style.justifyContent = 'center';
+    domOverlay.style.alignItems = 'center';
+    domOverlay.style.zIndex = '1000'; // Make sure it's above Phaser canvas
+    domOverlay.style.pointerEvents = 'auto'; 
     
-    const nameText = this.add.text(width / 2, height / 2 - 20, currentName || 'ввести имя...', {
-      font: '22px Arial', color: currentName ? '#ffffff' : '#555566'
-    }).setOrigin(0.5);
-
-    // Blinking cursor
-    const cursor = this.add.text(nameText.x + nameText.width / 2 + 2, height / 2 - 20, '_', {
-      font: '22px Arial', color: '#9d4edd'
-    }).setOrigin(0, 0.5).setAlpha(1);
-
-    this.tweens.add({
-      targets: cursor,
-      alpha: 0,
-      duration: 500,
-      yoyo: true,
-      repeat: -1
-    });
-
-    const updateCursor = () => {
-      cursor.x = nameText.x + nameText.width / 2 + 2;
-      if (!currentName) {
-        cursor.x = width / 2;
-      }
-    };
-    updateCursor();
-
-    const inputStyle = 'position: absolute; opacity: 0; pointer-events: none; z-index: -1;';
+    const inputStyle = `
+      width: ${panelW - 60}px;
+      height: 50px;
+      margin-top: -20px;
+      background: #0a0a1a;
+      border: 1px solid #9d4edd;
+      color: #ffffff;
+      font-size: 22px;
+      text-align: center;
+      outline: none;
+      font-family: Arial;
+    `;
     const htmlInput = document.createElement('input');
     htmlInput.type = 'text';
     htmlInput.maxLength = 15;
     htmlInput.value = currentName;
+    htmlInput.placeholder = 'ввести имя...';
     htmlInput.setAttribute('style', inputStyle);
-    document.body.appendChild(htmlInput);
+    domOverlay.appendChild(htmlInput);
 
-    const checkFocus = () => {
-      if (document.activeElement === htmlInput) return;
-      htmlInput.focus();
-    };
-
-    nameBg.on('pointerdown', () => checkFocus());
-
-    const updateTextFromInput = () => {
-      currentName = htmlInput.value;
-      if (currentName) {
-        nameText.setText(currentName).setColor('#ffffff');
-      } else {
-        nameText.setText('ввести имя...').setColor('#555566');
-      }
-      updateCursor();
-    };
-
-    htmlInput.addEventListener('input', updateTextFromInput);
+    const btnStyle = `
+      width: ${Math.min(panelW - 40, 240)}px;
+      height: ${Math.max(44, Math.round(height * 0.058))}px;
+      margin-top: ${Math.round(panelH * 0.28) + 10}px;
+      background: rgba(26, 21, 37, 0.8);
+      border: 2px solid rgba(157, 78, 221, 0.8);
+      border-radius: 12px;
+      color: #ffffff;
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    `;
+    const submitBtn = document.createElement('button');
+    submitBtn.innerText = 'ПОДТВЕРДИТЬ';
+    submitBtn.setAttribute('style', btnStyle);
     
-    const keyEvent = (e: KeyboardEvent) => {
-      if (document.activeElement !== htmlInput) {
-         if (e.key === 'Backspace') {
-           currentName = currentName.slice(0, -1);
-           htmlInput.value = currentName;
-           updateTextFromInput();
-         } else if (e.key.length === 1) {
-           if (currentName.length < 15) {
-             currentName += e.key;
-             htmlInput.value = currentName;
-             updateTextFromInput();
-           }
-         }
-      }
-    };
-    this.input.keyboard?.on('keydown', keyEvent);
-
-    const confirmBtnW = Math.min(panelW - 40, 240);
-    const confirmBtnH = Math.max(44, Math.round(height * 0.058));
-    this.createGlassButton(width / 2, height / 2 + Math.round(panelH * 0.28), confirmBtnW, confirmBtnH, 'ПОДТВЕРДИТЬ', 0x9d4edd, true, () => {
-      const finalName = currentName.trim() || 'Игрок';
-      gsm.setPlayerName(finalName);
-      
-      this.input.keyboard?.off('keydown', keyEvent);
-      htmlInput.remove();
-      
-      CutsceneManager.playFromMenu(this, CutsceneManager.intro('HubScene', finalName));
-    });
+    // Quick hover effect
+    submitBtn.onpointerover = () => submitBtn.style.background = 'rgba(40, 21, 57, 0.9)';
+    submitBtn.onpointerout = () => submitBtn.style.background = 'rgba(26, 21, 37, 0.8)';
     
+    domOverlay.appendChild(submitBtn);
+
+    const container = document.getElementById('game-container') || document.body;
+    container.appendChild(domOverlay);
+
     setTimeout(() => htmlInput.focus(), 100);
+
+    const cleanup = () => {
+      domOverlay.remove();
+      promptText.destroy();
+      panelBox.destroy();
+      darkBg.destroy();
+    };
+
+    submitBtn.onclick = () => {
+      const finalName = htmlInput.value.trim() || 'Игрок';
+      gsm.setPlayerName(finalName);
+      cleanup();
+      CutsceneManager.playFromMenu(this, CutsceneManager.intro('HubScene', finalName));
+    };
   }
 
   private handleResize() {
