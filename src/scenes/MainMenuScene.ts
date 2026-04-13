@@ -5,6 +5,7 @@ import { CutsceneManager } from '../narrative/CutsceneManager';
 
 export default class MainMenuScene extends Phaser.Scene {
   private resizeBound = false;
+  private isOverlayActive = false;
 
   constructor() {
     super('MainMenuScene');
@@ -12,6 +13,7 @@ export default class MainMenuScene extends Phaser.Scene {
 
   init() {
     this.resizeBound = false;
+    this.isOverlayActive = false;
   }
 
   create() {
@@ -78,6 +80,7 @@ export default class MainMenuScene extends Phaser.Scene {
   }
 
   private showNameInputOverlay() {
+    this.isOverlayActive = true;
     const { width, height } = this.cameras.main;
     const gsm = GameStateManager.getInstance();
     
@@ -159,22 +162,30 @@ export default class MainMenuScene extends Phaser.Scene {
     setTimeout(() => htmlInput.focus(), 100);
 
     const cleanup = () => {
-      domOverlay.remove();
-      promptText.destroy();
-      panelBox.destroy();
-      darkBg.destroy();
+      if (domOverlay && domOverlay.parentNode) {
+        domOverlay.remove();
+      }
+      if (promptText && promptText.scene) promptText.destroy();
+      if (panelBox && panelBox.scene) panelBox.destroy();
+      if (darkBg && darkBg.scene) darkBg.destroy();
+      this.isOverlayActive = false;
     };
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanup);
 
     submitBtn.onclick = () => {
       const finalName = htmlInput.value.trim() || 'Игрок';
       gsm.setPlayerName(finalName);
+      this.events.off(Phaser.Scenes.Events.SHUTDOWN, cleanup);
       cleanup();
       CutsceneManager.playFromMenu(this, CutsceneManager.intro('HubScene', finalName));
     };
   }
 
   private handleResize() {
-    this.scene.restart();
+    if (!this.isOverlayActive) {
+      this.scene.restart();
+    }
   }
 
   private createAtmosphericBackground(width: number, height: number) {
