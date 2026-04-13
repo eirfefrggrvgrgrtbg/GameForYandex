@@ -103,17 +103,20 @@ export default class PremiumShopPanel extends Phaser.Scene {
         fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.14), 16, 24)}px`,
         color: '#ffffff',
         fontStyle: 'bold',
+        wordWrap: { width: Math.max(120, textAreaW) }
       });
       list.add(title);
 
       const effectFontSize = isMobile
         ? Phaser.Math.Clamp(Math.round(cardH * 0.082), 10, 12)
         : Phaser.Math.Clamp(Math.round(cardH * 0.1), 11, 16);
-      const effect = this.add.text(cardX + 74, y + 46, item.effect, {
+      
+      const effectY = title.y + title.height + 6;
+      const effect = this.add.text(cardX + 74, effectY, item.effect, {
         fontFamily: 'Arial',
         fontSize: `${effectFontSize}px`,
         color: '#b9b6cf',
-        wordWrap: { width: Math.max(140, textAreaW) },
+        wordWrap: { width: Math.max(120, textAreaW) },
       });
       list.add(effect);
 

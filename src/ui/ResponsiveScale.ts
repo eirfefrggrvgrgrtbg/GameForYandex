@@ -1,15 +1,7 @@
-/**
- * Centralized responsive helper for Phaser canvas UI.
- *
- * All scaling is purely functional — call methods each render
- * with the current camera w/h, then use the returned values.
- */
-
 export type Breakpoint = 'xs' | 'sm' | 'md' | 'lg';
 
 export class RS {
   /* ──────── breakpoint helpers ──────── */
-
   static bp(w: number): Breakpoint {
     if (w < 420) return 'xs';
     if (w < 600) return 'sm';
@@ -22,126 +14,51 @@ export class RS {
   static isMD(w: number) { return w >= 600 && w < 900; }
   static isMobile(w: number) { return w < 600; }
 
-  /* ──────── font sizes ──────── */
+  /* ──────── font sizes (clamped for readability) ──────── */
+  static titleFs(w: number): number { return clamp(Math.round(w * 0.05), 16, 28); }
+  static headerFs(w: number): number { return clamp(Math.round(w * 0.042), 14, 22); }
+  static bodyFs(w: number): number { return clamp(Math.round(w * 0.038), 12, 17); }
+  static captionFs(w: number): number { return clamp(Math.round(w * 0.032), 10, 14); }
+  static tinyFs(w: number): number { return clamp(Math.round(w * 0.028), 9, 12); }
+  static buttonFs(w: number): number { return clamp(Math.round(w * 0.04), 13, 18); }
 
-  /** Page / panel title (e.g. "STUDIO", "TRACK BUILDER") */
-  static titleFs(w: number): number {
-    return clamp(Math.round(w * 0.048), 18, 36);
+  /* ──────── spacing (proportional to dimension avoiding cutoffs) ──────── */
+  static sidePad(w: number): number { return Math.max(8, Math.round(w * 0.03)); }
+  static cardGap(w: number, h: number): number { return Math.max(4, Math.round(h * 0.012)); }
+  static cardPad(w: number): number { return Math.max(6, Math.round(w * 0.025)); }
+  static radius(w: number): number { return Math.max(6, Math.round(w * 0.025)); }
+
+  /* ──────── layout dimensions (DYNAMIC HEIGHTS vs CLAMPED!) ──────── */
+  static contentW(w: number): number { return Math.min(w - RS.sidePad(w) * 2, 700); }
+  static contentX(w: number): number { return (w - RS.contentW(w)) / 2; }
+  
+  // This was the main bug: Card height was clamped to 84px min, making 5 cards overflow iPhone SE screen.
+  // Now it strictly scales by height of the screen (approx 12-14%).
+  static cardH(w: number, h: number): number { 
+      return clamp(Math.round(h * 0.125), 60, 110); 
   }
 
-  /** Section or card header */
-  static headerFs(w: number): number {
-    return clamp(Math.round(w * 0.04), 15, 28);
-  }
+  // Navigation height stretches perfectly to not look bad on desktop and not cut off on mobile.
+  static navH(h: number): number { return clamp(Math.round(h * 0.09), 56, 85); }
+  static bottomSafe(h: number): number { return RS.navH(h) + Math.round(h * 0.02); }
 
-  /** Normal body text */
-  static bodyFs(w: number): number {
-    return clamp(Math.round(w * 0.034), 13, 18);
-  }
-
-  /** Secondary / stats / muted text */
-  static captionFs(w: number): number {
-    return clamp(Math.round(w * 0.03), 11, 15);
-  }
-
-  /** Tiny labels, badges */
-  static tinyFs(w: number): number {
-    return clamp(Math.round(w * 0.026), 10, 13);
-  }
-
-  /** Button label font size */
-  static buttonFs(w: number): number {
-    return clamp(Math.round(w * 0.038), 14, 20);
-  }
-
-  /* ──────── spacing ──────── */
-
-  /** Main content horizontal padding (both sides combined) */
-  static sidePad(w: number): number {
-    return clamp(Math.round(w * 0.03), 10, 32);
-  }
-
-  /** Gap between card rows */
-  static cardGap(w: number, h: number): number {
-    return clamp(Math.round(Math.min(w, h) * 0.016), 8, 18);
-  }
-
-  /** Internal card padding */
-  static cardPad(w: number): number {
-    return clamp(Math.round(w * 0.025), 8, 20);
-  }
-
-  /** Border-radius for cards/panels */
-  static radius(w: number): number {
-    return clamp(Math.round(w * 0.025), 8, 16);
-  }
-
-  /* ──────── layout dimensions ──────── */
-
-  /** Content width — the max usable card/content width */
-  static contentW(w: number): number {
-    return Math.min(w - RS.sidePad(w) * 2, 620);
-  }
-
-  /** Content start X (centered) */
-  static contentX(w: number): number {
-    return (w - RS.contentW(w)) / 2;
-  }
-
-  /** Standard action card height */
-  static cardH(_w: number, h: number): number {
-    return clamp(Math.round(h * 0.115), 84, 120);
-  }
-
-  /** Bottom nav bar height */
-  static navH(h: number): number {
-    return clamp(Math.round(h * 0.095), 64, 100);
-  }
-
-  /** Safe zone for bottom (system nav bars + game bottom nav) */
-  static bottomSafe(h: number): number {
-    return RS.navH(h) + clamp(Math.round(h * 0.018), 8, 20);
-  }
-
-  /** Header / HUD total height area (from top) */
+  // Header / HUD
   static hudH(w: number, h: number): number {
     const isMobile = RS.isMobile(w);
-    return clamp(
-      Math.round(h * (isMobile ? 0.175 : 0.19)),
-      isMobile ? 130 : 120,
-      isMobile ? 162 : 190,
-    );
+    return clamp(Math.round(h * (isMobile ? 0.18 : 0.2)), 110, 200);
   }
 
-  /** Top of cards area (below HUD + gap) */
-  static cardsTopY(w: number, h: number): number {
-    return RS.hudH(w, h) + Math.round(h * 0.015) + clamp(Math.round(h * 0.01), 4, 12);
-  }
-
-  /** Panel header Y position */
-  static panelHeaderY(h: number): number {
-    return clamp(Math.round(h * 0.05), 28, 52);
-  }
-
-  /** Close/back button Y position (from top; places btn near bottom) */
-  static closeBtnY(h: number): number {
-    return h - clamp(Math.round(h * 0.075), 52, 80);
-  }
-
-  /** Available content height between header and close button */
+  static cardsTopY(w: number, h: number): number { return RS.hudH(w, h) + Math.round(h * 0.015); }
+  static panelHeaderY(h: number): number { return clamp(Math.round(h * 0.06), 20, 50); }
+  static closeBtnY(h: number): number { return h - clamp(Math.round(h * 0.08), 45, 80); }
+  
   static panelContentH(h: number): number {
     const top = RS.panelHeaderY(h) + 34;
     const bottom = RS.closeBtnY(h) - 14;
     return Math.max(100, bottom - top);
   }
-
-  /** Min touch target for interactive elements */
-  static minTouch(): number {
-    return 44;
-  }
+  static minTouch(): number { return 44; }
 }
-
-/* ──────── util ──────── */
 
 function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));

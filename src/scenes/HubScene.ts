@@ -347,7 +347,7 @@ export default class HubScene extends Phaser.Scene {
     this.energyText = this.add.text(leftX, row2Y, '', style);
 
     if (isMobile) {
-      this.moodText  = this.add.text(leftX, row3Y, '', style);
+        this.moodText  = this.add.text(leftX, row3Y, '', style);
       this.studyText = this.add.text(leftX, row4Y, '', style);
       this.fansText  = this.add.text(rightX, row1Y, '', rightStyle);
       this.popText   = this.add.text(rightX, row2Y, '', rightStyle);
@@ -402,7 +402,7 @@ export default class HubScene extends Phaser.Scene {
     const iconRadius = Phaser.Math.Clamp(Math.round(width * 0.018), isXS ? 10 : 12, 17);
     const journalX = panelX + panelW - iconRadius - 10;
     const journalY = panelY + iconRadius + (isXS ? 4 : 8);
-    const shopX = journalX - iconRadius * 2 - 10;
+    const shopX = journalX - iconRadius * 2 - (isMobile ? 12 : RS.tinyFs(width) * 4);
     const shopY = journalY;
 
     const journalBg = this.add.circle(journalX, journalY, iconRadius, 0x22314f, 0.95)
@@ -459,7 +459,7 @@ export default class HubScene extends Phaser.Scene {
 
   private onCardsPointerDown(pointer: Phaser.Input.Pointer) {
     if (!this.cardsScrollEnabled) return;
-    if (pointer.y < this.cardsBaseY || pointer.y > this.cardsViewportBottomY) return;
+    
 
     this.cardsScrollDragging = true;
     this.cardsScrollStartPointerY = pointer.y;
@@ -483,7 +483,8 @@ export default class HubScene extends Phaser.Scene {
 
   private applyCardsViewport(width: number, height: number, contentBottomLocal: number) {
     const maskTopY = this.cardsBaseY;
-    const maskH = Math.max(0, height - maskTopY - this.navHeight - 2);
+    const maskH = Math.max(0, height - maskTopY - this.navHeight);
+      let finalContentBottom = contentBottomLocal + Math.round(height * 0.15);
 
     this.cardsViewportBottomY = maskTopY + maskH;
 
@@ -501,7 +502,7 @@ export default class HubScene extends Phaser.Scene {
     }
 
     const viewportH = Math.max(0, maskH);
-    const overflow = Math.max(0, contentBottomLocal - viewportH);
+    const overflow = Math.max(0, finalContentBottom - viewportH);
 
     this.cardsScrollMinY = this.cardsBaseY - overflow;
     this.cardsScrollMaxY = this.cardsBaseY;
@@ -873,7 +874,7 @@ export default class HubScene extends Phaser.Scene {
     const cardH = RS.cardH(width, height);
     const cardGap = RS.cardGap(width, height);
 
-    // ── QUESTS SECTION (before action cards on mobile tabs) ─────────────────
+    // ── QUESTS SECTION ─────────────────
     if (isMobile) {
       const questsData = QuestManager.getInstance().getActiveQuests();
       if (questsData.length > 0) {
@@ -2002,7 +2003,7 @@ export default class HubScene extends Phaser.Scene {
     }
 
     const width = this.cameras.main.width;
-    if (width < 900) return; // Desktop-only widget; mobile quests shown inline in all tabs
+    if (width < 1000) return; // Desktop-only widget; mobile quests shown inline in all tabs
 
     const state = GameStateManager.getInstance().getState();
     if (state.devOverrides?.taskPanelEnabled === false) {

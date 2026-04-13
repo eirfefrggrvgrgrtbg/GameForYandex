@@ -85,7 +85,7 @@ const stageTextStr = `Этап ${this.viewStage}${state.stage < this.viewStage ?
 
     const cardW = RS.contentW(width);
     const cardX = (width - cardW) / 2;
-    const cardH = Phaser.Math.Clamp(Math.round(height * 0.165), 120, 150);
+    const minCardH = Phaser.Math.Clamp(Math.round(height * 0.165), 120, 150);
     const gap = 10;
     const listTop = Math.round(height * 0.2);
     const viewportHeight = height - listTop - 92;
@@ -98,56 +98,69 @@ const stageTextStr = `Этап ${this.viewStage}${state.stage < this.viewStage ?
       const isLocked = state.stage < item.minStage;
       const canBuy = !owned && !isLocked && state.money >= item.price;
 
-      const bg = this.add.graphics();
-      bg.fillStyle(isLocked ? 0x0f0b12 : 0x1a1525, 0.92);
-      bg.fillRoundedRect(cardX, y, cardW, cardH, 14);
-      bg.lineStyle(2, owned ? 0x22aa66 : 0x9d4edd, 0.7);
-      bg.strokeRoundedRect(cardX, y, cardW, cardH, 14);
-      list.add(bg);
-
-      const icon = this.add.text(cardX + 18, y + 14, item.icon, {
-        fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.26), 26, 40)}px`,
-      }).setOrigin(0, 0);
-      list.add(icon);
+const textAreaWidth = cardW - 220; // 70px слева, и оставляем 150px справа под кнопку "НЕДОСТУПНО"
 
       const title = this.add.text(cardX + 70, y + 14, item.title, {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.13), 15, 22)}px`,
+        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.13), 15, 22)}px`,
         color: '#ffffff',
         fontStyle: 'bold',
+        wordWrap: { width: Math.max(100, textAreaWidth) },
       });
       list.add(title);
 
-      const effect = this.add.text(cardX + 70, y + 42, this.getBonusLine(item), {
+      const effectY = title.y + title.height + 4;
+      const effect = this.add.text(cardX + 70, effectY, this.getBonusLine(item), {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.1), 11, 15)}px`,
+        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.1), 11, 15)}px`,
         color: '#9fffc0',
+        wordWrap: { width: Math.max(100, textAreaWidth) },
       });
       list.add(effect);
 
-      const description = this.add.text(cardX + 70, y + 62, item.description, {
+      const descY = effect.y + effect.height + 4;
+      const description = this.add.text(cardX + 70, descY, item.description, {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.095), 11, 14)}px`,
+        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.095), 11, 14)}px`,
         color: '#b9b6cf',
-        wordWrap: { width: Math.max(160, cardW - 230) },
+        wordWrap: { width: Math.max(100, textAreaWidth) },
       });
       list.add(description);
+
+      const descBottomY = description.y + description.height;
+
+      // Динамический расчет высоты карточки: отступ сверху + текст + отступ до цены + цена + отступ снизу
+      // И гарантируем, что она не меньше базовой (minCardH)
+      let dynamicCardH = Math.max(minCardH, descBottomY - y + 36);
+
+      const bg = this.add.graphics();
+      bg.fillStyle(isLocked ? 0x0f0b12 : 0x1a1525, 0.92);
+      bg.fillRoundedRect(cardX, y, cardW, dynamicCardH, 14);
+      bg.lineStyle(2, owned ? 0x22aa66 : 0x9d4edd, 0.7);
+      bg.strokeRoundedRect(cardX, y, cardW, dynamicCardH, 14);
+      // Смещаем бэкстейдж в самый низ стека элементов контейнера для этой карточки, чтобы он был позади текста
+      list.addAt(bg, list.length - 3);
+
+      const icon = this.add.text(cardX + 18, y + 14, item.icon, {
+        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.26), 26, 40)}px`,
+      }).setOrigin(0, 0);
+      list.add(icon);
 
       const priceLabel = owned
         ? 'Уже в сетапе'
         : `Цена: $${item.price.toLocaleString()}`;
-      const price = this.add.text(cardX + 70, y + cardH - 22, priceLabel, {
+      const price = this.add.text(cardX + 70, y + dynamicCardH - 22, priceLabel, {
         fontFamily: 'monospace',
-        fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.09), 11, 14)}px`,
+        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.09), 11, 14)}px`,
         color: owned ? '#66ffb0' : '#ffde8a',
       });
       list.add(price);
 
       const btnLabel = owned ? 'КУПЛЕНО' : canBuy ? 'КУПИТЬ' : 'НЕДОСТУПНО';
       const btnColor = owned ? '#2a7f4f' : canBuy ? '#3a0ca3' : '#4a4a4a';
-      const btn = this.add.text(cardX + cardW - 18, y + cardH / 2, btnLabel, {
+      const btn = this.add.text(cardX + cardW - 18, y + dynamicCardH / 2, btnLabel, {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(cardH * 0.12), 12, 18)}px`,
+        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.12), 12, 18)}px`,
         color: '#ffffff',
         backgroundColor: btnColor,
         fontStyle: 'bold',
@@ -159,7 +172,7 @@ const stageTextStr = `Этап ${this.viewStage}${state.stage < this.viewStage ?
         btn.setInteractive({ useHandCursor: true });
         btn.on('pointerover', () => btn.setBackgroundColor('#5a189a'));
         btn.on('pointerout', () => btn.setBackgroundColor('#3a0ca3'));
-        
+
         let pointerDownY = 0;
         btn.on('pointerdown', (p: Phaser.Input.Pointer) => {
           pointerDownY = p.y;
@@ -184,7 +197,7 @@ const stageTextStr = `Этап ${this.viewStage}${state.stage < this.viewStage ?
         });
       }
 
-      y += cardH + gap;
+      y += dynamicCardH + gap;
     });
 
     const maskRect = this.make.graphics();

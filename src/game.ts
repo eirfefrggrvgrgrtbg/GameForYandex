@@ -58,14 +58,7 @@ export const GameConfig: Phaser.Types.Core.GameConfig = {
     mode: Phaser.Scale.RESIZE,
     autoCenter: Phaser.Scale.CENTER_BOTH,
     expandParent: true,
-    min: {
-      width: 320,
-      height: 560,
-    },
-    max: {
-      width: 1920,
-      height: 1280,
-    },
+    autoRound: true
   },
   scene: [
     BootScene,
