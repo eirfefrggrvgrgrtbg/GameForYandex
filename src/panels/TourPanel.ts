@@ -207,28 +207,32 @@ export default class TourPanel extends BasePanel {
     const state = gsm.getState();
     const startReward = Math.max(60, Math.round(state.stage * 40 + state.popularity * 5));
 
-    this.scene.pause();
-    this.scene.launch('TourRussiaQuizGame', {
-      config: {
-        minOperand: 1,
-        maxOperand: 10,
-        minQuestions: 10,
-        maxQuestions: 15,
-        startReward,
-      },
-      onComplete: (result: TourQuizResult) => {
-        this.scene.resume();
+    import('../core/YandexAds').then(({ YandexAds }) => {
+      YandexAds.showInterstitial(() => {
+        this.scene.pause();
+        this.scene.launch('TourRussiaQuizGame', {
+          config: {
+            minOperand: 1,
+            maxOperand: 10,
+            minQuestions: 10,
+            maxQuestions: 15,
+            startReward,
+          },
+          onComplete: (result: TourQuizResult) => {
+            this.scene.resume();
 
-        if (result.earnedMoney > 0) {
-          gsm.applyActionEffects(0, { money: result.earnedMoney }, { consumePhase: false });
-        }
-        gsm.incrementTours();
+            if (result.earnedMoney > 0) {
+              gsm.applyActionEffects(0, { money: result.earnedMoney }, { consumePhase: false });
+            }
+            gsm.incrementTours();
 
-        this.lastResult = result;
-        this.children.removeAll();
-        super.create();
-        this.buildUI();
-      },
+            this.lastResult = result;
+            this.children.removeAll();
+            super.create();
+            this.buildUI();
+          },
+        });
+      });
     });
   }
 }

@@ -316,8 +316,10 @@ export class TrackManager {
       track.currentViews = after;
       if (track.result) {
         track.result.views = after;
+        track.result.revenue = Math.round((track.result.revenue ?? 0) * 1.95);
         track.result.status = getTrackStatus(track.result.grade, track.result.views, track.result.criticScore);
       }
+      track.lifetimeRevenue = Math.round((track.lifetimeRevenue ?? 0) * 1.95);
 
       boostedTracks += 1;
       totalAddedViews += added;
@@ -373,7 +375,7 @@ export class TrackManager {
     }
 
     const totalRevenue = bestTrack.lifetimeRevenue ?? bestTrack.result?.revenue ?? 0;
-    const amount = Math.max(0, Math.floor(totalRevenue * 0.1));
+    const amount = Math.max(0, Math.floor(totalRevenue * 0.2));
     return { amount, trackName: bestTrack.name };
   }
 

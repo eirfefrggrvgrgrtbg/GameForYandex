@@ -1562,17 +1562,26 @@ export default class HubScene extends Phaser.Scene {
         const gradePass = result.grade === 'S' || result.grade === 'A' || result.grade === 'B';
         const gradeIsGood = result.levelUpQualified ?? gradePass;
         if (gradeIsGood) {
-          gsm.addSkillLevel(skillKey, 1);
-          // Store quality bonus for next track release
-          if (result.qualityBonus > 0) gsm.addTrackQualityBonus(result.qualityBonus);
-          UIFactory.createFeedbackToast(
-            this,
-            this.cameras.main.width / 2,
-            this.getHubToastY(),
-            'ТРЕНИРОВКА',
-            `${label}: +1 уровень${result.qualityBonus > 0 ? `  |  Бонус трека: +${result.qualityBonus}%` : ''}`,
-            false,
-          );
+          import('../core/YandexAds').then(({ YandexAds }) => {
+            YandexAds.checkSkillUpgradeAd(() => {
+              gsm.addSkillLevel(skillKey, 1);
+              // Store quality bonus for next track release
+              if (result.qualityBonus > 0) gsm.addTrackQualityBonus(result.qualityBonus);
+              UIFactory.createFeedbackToast(
+                this,
+                this.cameras.main.width / 2,
+                this.getHubToastY(),
+                'ТРЕНИРОВКА',
+                `${label}: +1 уровень${result.qualityBonus > 0 ? `  |  Бонус трека: +${result.qualityBonus}%` : ''}`,
+                false,
+              );
+              
+              const dayEnded = gsm.applyActionEffects(15, {});
+              if (!dayEnded) {
+                this.updateAll();
+              }
+            });
+          });
         } else {
           UIFactory.createFeedbackToast(
             this,
@@ -1582,14 +1591,11 @@ export default class HubScene extends Phaser.Scene {
             'Оценка C/F: уровень не повышен.',
             true,
           );
+          const dayEnded = gsm.applyActionEffects(15, {});
+          if (!dayEnded) {
+            this.updateAll();
+          }
         }
-
-        const dayEnded = gsm.applyActionEffects(15, {});
-        if (dayEnded) {
-          return;
-        }
-
-        this.updateAll();
       },
     });
   }

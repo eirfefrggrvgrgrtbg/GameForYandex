@@ -878,11 +878,16 @@ export class GameStateManager {
     return Math.round(base * multiplier);
   }
 
-  public purchasePremiumUpgrade(key: PremiumUpgradeKey): { ok: boolean; message: string } {
+  public purchasePremiumUpgrade(key: PremiumUpgradeKey, price: number): { ok: boolean; message: string } {
     if (this.state.premiumUpgrades[key]) {
       return { ok: false, message: 'Улучшение уже куплено.' };
     }
+    
+    if (this.state.money < price) {
+      return { ok: false, message: `Нужно $${price.toLocaleString()}.` };
+    }
 
+    this.state.money -= price;
     this.state.premiumUpgrades[key] = true;
 
     if (key === 'unlimitedCard') {

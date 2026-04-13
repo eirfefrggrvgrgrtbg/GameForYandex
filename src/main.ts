@@ -1,12 +1,18 @@
 import Phaser from 'phaser';
 import { GameConfig } from './game';
 import { GameStateManager } from './core/GameStateManager';
+import { YandexAds } from './core/YandexAds';
 
 // Initialize the game
-window.addEventListener('load', () => {
+export let game: Phaser.Game;
+
+window.addEventListener('load', async () => {
+  // Init Ads before the game starts (non-blocking for game logic though)
+  await YandexAds.initAds();
+  
   // Initialize state singleton
   GameStateManager.getInstance().init();
   
   // Start Phaser game
-  new Phaser.Game(GameConfig);
+  game = new Phaser.Game(GameConfig);
 });

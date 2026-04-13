@@ -16,28 +16,28 @@ const SHOP_ITEMS: ShopItem[] = [
     key: 'royaltyManager',
     icon: '👑',
     title: 'Менеджер Роялти',
-    price: 199,
-    effect: 'Ежедневный пассивный доход: +10% от суммарного дохода твоего лучшего трека.',
+    price: 49,
+    effect: 'Ежедневный пассивный доход: +20% от суммарного дохода твоего лучшего трека.',
   },
   {
     key: 'autoHustle',
     icon: '⚙️',
     title: 'Автокач',
-    price: 199,
+    price: 99,
     effect: 'Каждое утро: 3 случайных навыка автоматически получают +1 уровень.',
   },
   {
     key: 'musicloudPro',
     icon: '💎',
     title: 'Подписка Musicloud Pro',
-    price: 399,
+    price: 199,
     effect: 'Постоянный глобальный буст: +50% просмотров и +30% дохода за просмотр для всех треков.',
   },
   {
     key: 'unlimitedCard',
     icon: '🌌',
     title: 'Безлимитная карта',
-    price: 2999,
+    price: 499,
     effect: 'Условные читы: макс. уровень всех навыков, бесконечная энергия и 5,000,000 денег. Оставляет в игре только творчество!',
   },
 ];
@@ -130,6 +130,7 @@ export default class PremiumShopPanel extends Phaser.Scene {
       bg.fillRoundedRect(cardX, y, cardW, dynamicCardH, 14);
       bg.lineStyle(2, owned ? 0x22aa66 : 0x9d4edd, 0.7);
       bg.strokeRoundedRect(cardX, y, cardW, dynamicCardH, 14);
+      list.add(bg);
       list.sendToBack(bg);
 
       const icon = this.add.text(cardX + 20, y + 18, item.icon, {
@@ -167,7 +168,7 @@ export default class PremiumShopPanel extends Phaser.Scene {
         btn.on('pointerup', (p: Phaser.Input.Pointer) => {
           if (Math.abs(p.y - pointerDownY) > 8) return; // it was a drag
 
-          const result = gsm.purchasePremiumUpgrade(item.key);
+          const result = gsm.purchasePremiumUpgrade(item.key, item.price);
           UIFactory.createFeedbackToast(
             this,
             width / 2,
@@ -196,7 +197,10 @@ export default class PremiumShopPanel extends Phaser.Scene {
 
     const listZone = this.add.zone(width / 2, listTop + viewportHeight / 2, width, viewportHeight)
       .setRectangleDropZone(width, viewportHeight)
-      .setInteractive({ useHandCursor: true, draggable: true });
+      .setInteractive({ useHandCursor: true, draggable: true })
+      .setDepth(10);
+      
+    list.setDepth(20);
 
     listZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       dragStartY = pointer.y;

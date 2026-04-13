@@ -499,7 +499,11 @@ export default class ConcertPanel extends BasePanel {
   }
 
   private launchConcertMode(tier: ConcertTier) {
-    this.scene.pause();
-    this.scene.launch('ConcertRunPanel', { tier });
+    import('../core/YandexAds').then(({ YandexAds }) => {
+      YandexAds.showInterstitial(() => {
+        this.scene.pause();
+        this.scene.launch('ConcertRunPanel', { tier });
+      });
+    });
   }
 }

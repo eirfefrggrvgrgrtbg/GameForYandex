@@ -458,19 +458,31 @@ export default class SkillsPanel extends Phaser.Scene {
       onComplete: (_exp: number, grade: string) => {
         const gradeIsGood = grade === 'S' || grade === 'A' || grade === 'B';
         if (gradeIsGood) {
-          const levelsGained = Math.max(1, Math.floor(expMultiplier));
-          gsm.addSkillLevel(skillKey, levelsGained);
+          import('../core/YandexAds').then(({ YandexAds }) => {
+            YandexAds.checkSkillUpgradeAd(() => {
+              const levelsGained = Math.max(1, Math.floor(expMultiplier));
+              gsm.addSkillLevel(skillKey, levelsGained);
 
-          if (levelsGained > 1) {
-            UIFactory.createFeedbackToast(
-              this,
-              this.cameras.main.width / 2,
-              this.cameras.main.height - 92,
-              'РЕКЛАМНЫЙ БУСТ',
-              `x3 обучение: +${levelsGained} уровня за тренировку`,
-              false,
-            );
-          }
+              if (levelsGained > 1) {
+                UIFactory.createFeedbackToast(
+                  this,
+                  this.cameras.main.width / 2,
+                  this.cameras.main.height - 92,
+                  'РЕКЛАМНЫЙ БУСТ',
+                  `x3 обучение: +${levelsGained} уровня за тренировку`,
+                  false,
+                );
+              }
+
+              const dayEnded = gsm.applyActionEffects(15, {});
+              if (dayEnded) {
+                this.scene.stop();
+                return;
+              }
+
+              this.scene.restart();
+            });
+          });
         } else {
           UIFactory.createFeedbackToast(
             this,
@@ -480,17 +492,17 @@ export default class SkillsPanel extends Phaser.Scene {
             'За оценку C/F уровень не повышен, но энергия потрачена.',
             true,
           );
-        }
 
-        // Energy still goes down even on weak score.
-        const dayEnded = gsm.applyActionEffects(15, {});
-        if (dayEnded) {
-          this.scene.stop();
-          return;
-        }
+          // Energy still goes down even on weak score.
+          const dayEnded = gsm.applyActionEffects(15, {});
+          if (dayEnded) {
+            this.scene.stop();
+            return;
+          }
 
-        // Refresh this panel
-        this.scene.restart();
+          // Refresh this panel
+          this.scene.restart();
+        }
       }
     });
   }

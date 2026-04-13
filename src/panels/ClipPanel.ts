@@ -67,7 +67,7 @@ export default class ClipPanel extends BasePanel {
     // Safe areas
     const titleMargin = Math.max(height * 0.06, 50);
     const topSafeY = RS.panelHeaderY(height) + titleMargin;
-    const bottomSafeY = Math.max(topSafeY + 100, RS.closeBtnY(height) - Math.max(height * 0.02, 10));
+    const bottomSafeY = Math.max(topSafeY + 100, RS.closeBtnY(height) - Math.max(height * 0.08, 40));
     const availableHeight = bottomSafeY - topSafeY;
     
     const viewportPad = RS.sidePad(width);
@@ -186,36 +186,27 @@ export default class ClipPanel extends BasePanel {
       color: '#ffd166',
       fontStyle: 'bold',
     });
-
-    const ctaBg = this.add.graphics();
-    const ctaTxt = this.add.text(ctaCenterX, btnY, 'ФОРМАТ →', {
-      fontFamily: 'Arial',
-      fontSize: `${Math.min(RS.buttonFs(width), 14)}px`,
-      color: '#0a0a0f',
-      fontStyle: 'bold',
-    }).setOrigin(0.5).setDepth(30);
     
-    const ctaZone = this.add.zone(ctaCenterX, btnY, ctaW, btnH)
-      .setRectangleDropZone(ctaW, btnH)
-      .setInteractive({ useHandCursor: true });
+    // hint to double tap
+    const dblTapHint = this.add.text(featureX + featureW / 2, featureTop + featureH + 12, 'Дабл-тап по карточке чтобы выбрать формат', {
+      fontFamily: 'Arial',
+      fontSize: `${RS.tinyFs(width)}px`,
+      color: '#6273ab',
+    }).setOrigin(0.5);
 
+    let lastTapTime = 0;
     const featureTapZone = this.add.zone(featureX + featureW / 2, featureTop + featureH / 2, featureW, featureH)
       .setRectangleDropZone(featureW, featureH)
       .setInteractive({ useHandCursor: true });
 
-    const drawCta = (hover: boolean) => {
-      ctaBg.clear();
-      ctaBg.fillStyle(hover ? 0xffe7a8 : 0xffd166);
-      ctaBg.fillRoundedRect(ctaCenterX - ctaW / 2, btnY - btnH / 2, ctaW, btnH, 10);
-      ctaBg.lineStyle(1, hover ? 0xfff2c9 : 0xffd166, 0.55);
-      ctaBg.strokeRoundedRect(ctaCenterX - ctaW / 2, btnY - btnH / 2, ctaW, btnH, 10);
-      ctaTxt.setDepth(31);
-    };
-    drawCta(false);
-    ctaZone.on('pointerover', () => drawCta(true));
-    ctaZone.on('pointerout', () => drawCta(false));
-    ctaZone.on('pointerdown', () => this.showClipOptions(selectedTrackId, selectedTrackName));
-    featureTapZone.on('pointerdown', () => this.showClipOptions(selectedTrackId, selectedTrackName));
+    featureTapZone.on('pointerdown', () => {
+      const now = this.time.now;
+      if (now - lastTapTime < 300) {
+        // Double tap
+        this.showClipOptions(selectedTrackId, selectedTrackName);
+      }
+      lastTapTime = now;
+    });
 
     const redrawFeature = () => {
       const royalty = this.getTrackRoyaltyValue(selectedTrackId);
@@ -654,11 +645,16 @@ export default class ClipPanel extends BasePanel {
     const track     = TrackManager.getInstance().getTrackById(trackId);
     const trackName = track?.name ?? 'Неизвестный трек';
 
-    this.scene.launch('ClipShootingGame', {
-      config: { trackName, type, trackRoyalty },
-      onComplete: (miniResult: ClipMinigameResult) => {
-        this._finishShootClip(trackId, type, miniResult, trackRoyalty);
-      },
+    import('../core/YandexAds').then(({ YandexAds }) => {
+      YandexAds.showInterstitial(() => {
+        this.scene.pause();
+        this.scene.launch('ClipShootingGame', {
+          config: { trackName, type, trackRoyalty },
+          onComplete: (miniResult: ClipMinigameResult) => {
+            this._finishShootClip(trackId, type, miniResult, trackRoyalty);
+          },
+        });
+      });
     });
   }
 
