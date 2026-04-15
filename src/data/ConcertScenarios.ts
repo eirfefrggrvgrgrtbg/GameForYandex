@@ -121,7 +121,7 @@ export const CONCERT_SCENARIOS: ConcertScenario[] = [
     answers: [
       { id: 'a', text: 'Делаешь коротко и по делу', effects: { money: 35, fans: 24, listens: 130, popularity: 1, stress: 4, mood: 2 } },
       { id: 'b', text: 'Отказываешься и бережешь концентрацию', effects: { money: 52, fans: 16, listens: 65, popularity: 0, stress: -2, mood: 1 } },
-      { id: 'c', text: 'Грубишь на камеру', effects: { money: -18, fans: -10, listens: 0, popularity: -1, stress: 8, mood: -6 } },
+      { id: 'c', text: 'Резко отвечаешь на камеру', effects: { money: -18, fans: -10, listens: 0, popularity: -1, stress: 8, mood: -6 } },
     ],
   },
   {
@@ -161,7 +161,7 @@ export const CONCERT_SCENARIOS: ConcertScenario[] = [
     tier: 'high',
     text: 'Выход в прямой эфир: один дубль, второй попытки не будет.',
     answers: [
-      { id: 'a', text: 'Держишь фокус и работаешь хладнокровно', effects: { money: 360, fans: 95, listens: 360, popularity: 2, stress: 12, mood: 7 } },
+      { id: 'a', text: 'Держишь фокус и работаешь спокойно', effects: { money: 360, fans: 95, listens: 360, popularity: 2, stress: 12, mood: 7 } },
       { id: 'b', text: 'Ставишь на агрессию и импровизацию', effects: { money: 220, fans: 54, listens: 240, popularity: 1, stress: 16, mood: 1 } },
       { id: 'c', text: 'Паникуешь и срываешь вступление', effects: { money: -50, fans: -18, listens: 0, popularity: -1, stress: 18, mood: -10 } },
     ],
@@ -183,7 +183,7 @@ export const CONCERT_SCENARIOS: ConcertScenario[] = [
     answers: [
       { id: 'a', text: 'Дипломатично переводишь фокус на музыку', effects: { money: 240, fans: 68, listens: 280, popularity: 2, stress: 9, mood: 4 } },
       { id: 'b', text: 'Игнорируешь вопрос и уходишь', effects: { money: 140, fans: 35, listens: 150, popularity: 0, stress: 7, mood: 0 } },
-      { id: 'c', text: 'Отвечаешь резко и провоцируешь скандал', effects: { money: -40, fans: -14, listens: 40, popularity: -1, stress: 15, mood: -8 } },
+      { id: 'c', text: 'Отвечаешь резко и усложняешь разговор', effects: { money: -40, fans: -14, listens: 40, popularity: -1, stress: 15, mood: -8 } },
     ],
   },
   {

@@ -9,6 +9,16 @@ export class YandexAds {
   private static wasMuted = false;
 
   static async initAds() {
+    const isStandaloneLocal =
+      typeof window !== 'undefined' &&
+      window.self === window.top &&
+      ['localhost', '127.0.0.1'].includes(window.location.hostname);
+
+    if (isStandaloneLocal) {
+      console.warn('[YandexAds] Local standalone mode: Yandex SDK calls are disabled.');
+      return;
+    }
+
     if (typeof (window as any).YaGames !== 'undefined') {
       try {
         ysdk = await (window as any).YaGames.init();
@@ -59,13 +69,16 @@ export class YandexAds {
     }
   }
 
-  static showRewarded(onRewarded: () => void, onClosed: () => void) {
+  static showRewarded(onRewarded: () => void, onClosed: () => void, onError?: (error: any) => void) {
     if (!ysdk || !globalGame) {
-      // If SDK not available, act as a fallback logic
-      onRewarded();
+      const error = new Error('Yandex Games SDK is not available for rewarded video.');
+      console.warn('[YandexAds] Rewarded unavailable:', error.message);
+      onError?.(error);
       onClosed();
       return;
     }
+
+    let rewarded = false;
 
     ysdk.adv.showRewardedVideo({
       callbacks: {
@@ -75,16 +88,20 @@ export class YandexAds {
         },
         onRewarded: () => {
           console.log('[YandexAds] Rewarded Granted');
-          onRewarded();
+          if (!rewarded) {
+            rewarded = true;
+            onRewarded();
+          }
         },
         onClose: () => {
-          console.log('[YandexAds] Rewarded Closed');
+          console.log('[YandexAds] Rewarded Closed, rewarded:', rewarded);
           this.resumeGameAfterAd(globalGame);
           onClosed();
         },
         onError: (e: any) => {
           console.error('[YandexAds] Rewarded Error:', e);
           this.resumeGameAfterAd(globalGame);
+          onError?.(e);
           onClosed();
         }
       }

@@ -1,4 +1,4 @@
-import BasePanel from './BasePanel';
+﻿import BasePanel from './BasePanel';
 import { GameStateManager } from '../core/GameStateManager';
 import { RS } from '../ui/ResponsiveScale';
 
@@ -91,41 +91,6 @@ export default class TourPanel extends BasePanel {
       const sumText3 = this.add.text(sidePad + 16, currentY + r3, `Итог: ${this.lastResult.verdict.toUpperCase()}`, { font: `bold ${RS.captionFs(width)}px Arial`, color: '#facc15' }).setOrigin(0, 0.5);
       
       this.scrollContainer.add([summaryBg, sumText1, sumText2, sumText3]);
-      
-      if (!this.lastResultAdClaimed && this.lastResult.earnedMoney > 0) {
-        const adBtn = this.add.text(sidePad + availableWidth - 16, currentY + summaryH / 2, '🎥 УДВОИТЬ', {
-          font: 'bold 12px Arial', color: '#ffffff', backgroundColor: '#f59e0b',
-          padding: { x: 12, y: 8 }
-        }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
-        
-        const adBtnDesc = this.add.text(sidePad + availableWidth - 16, currentY + summaryH / 2 + 20, '(реклама)', {
-          font: '10px Arial', color: '#a0aec0',
-        }).setOrigin(1, 0.5);
-
-        let adLocked = false;
-        adBtn.on('pointerdown', () => {
-          if (adLocked) return;
-          adLocked = true;
-          import('../core/YandexAds').then(({ YandexAds }) => {
-            YandexAds.showRewarded(() => {
-              this.lastResultAdClaimed = true;
-              const gsm = GameStateManager.getInstance();
-              gsm.applyActionEffects(0, { money: this.lastResult!.earnedMoney }, { consumePhase: false });
-              
-              adBtn.setText('ПОЛУЧЕНО');
-              adBtn.setBackgroundColor('#10b981');
-              adBtn.disableInteractive();
-              adBtnDesc.destroy();
-              
-              // update sumText2 to reflect new earnings
-              sumText2.setText(`Заработано: +$${this.lastResult!.earnedMoney * 2} (x2)`);
-            }, () => {
-              adLocked = false;
-            });
-          });
-        });
-        this.scrollContainer.add([adBtn, adBtnDesc]);
-      }
       
       currentY += summaryH + gap;
     }
@@ -244,33 +209,64 @@ export default class TourPanel extends BasePanel {
     const state = gsm.getState();
     const startReward = Math.max(60, Math.round(state.stage * 40 + state.popularity * 5));
 
-    import('../core/YandexAds').then(({ YandexAds }) => {
-      YandexAds.showInterstitial(() => {
-        this.scene.pause();
-        this.scene.launch('TourRussiaQuizGame', {
-          config: {
-            minOperand: 1,
-            maxOperand: 10,
-            minQuestions: 10,
-            maxQuestions: 15,
-            startReward,
-          },
-          onComplete: (result: TourQuizResult) => {
-            this.scene.resume();
+    this.scene.pause();
+    this.scene.launch('TourRussiaQuizGame', {
+      config: {
+        minOperand: 1,
+        maxOperand: 10,
+        minQuestions: 10,
+        maxQuestions: 15,
+        startReward,
+      },
+      onComplete: (result: TourQuizResult) => {
+        this.scene.resume();
 
-            if (result.earnedMoney > 0) {
-              gsm.applyActionEffects(0, { money: result.earnedMoney }, { consumePhase: false });
-            }
-            gsm.incrementTours();
+        if (result.earnedMoney > 0) {
+          gsm.applyActionEffects(0, { money: result.earnedMoney }, { consumePhase: false });
+        }
+        gsm.incrementTours();
 
-            this.lastResult = result;
-            this.lastResultAdClaimed = false;
-            this.children.removeAll();
-            super.create();
-            this.buildUI();
-          },
-        });
+        this.lastResult = result;
+        this.lastResultAdClaimed = false;
+        this.children.removeAll();
+        super.create();
+        this.buildUI();
+        this.offerRewardedTourBonus(result);
+      },
+    });
+  }
+
+  private offerRewardedTourBonus(result: TourQuizResult) {
+    if (result.earnedMoney <= 0 || this.lastResultAdClaimed) {
+      return;
+    }
+
+    this.time.delayedCall(160, () => {
+      if (!this.scene.isActive('TourPanel') || this.scene.isActive('ResultRewardModal')) {
+        return;
+      }
+
+      this.scene.launch('ResultRewardModal', {
+        title: 'Итоги тура',
+        baseRewardLines: [
+          `Основной доход уже получен: +$${result.earnedMoney}`,
+          `Верные ответы: ${result.correctAnswers}/${result.totalQuestions}`,
+        ],
+        adDescription: 'Это необязательная реклама после результата тура.',
+        adButtonText: `Смотреть рекламу: удвоить доход тура +$${result.earnedMoney}`,
+        continueText: 'Продолжить без рекламы',
+        onReward: () => {
+          if (this.lastResultAdClaimed) {
+            return;
+          }
+          this.lastResultAdClaimed = true;
+          GameStateManager.getInstance().applyActionEffects(0, { money: result.earnedMoney }, { consumePhase: false });
+          this.children.removeAll();
+          super.create();
+          this.buildUI();
+        },
       });
+      this.scene.bringToTop('ResultRewardModal');
     });
   }
 }

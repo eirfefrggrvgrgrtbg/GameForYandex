@@ -38,7 +38,7 @@ const CONCERT_CARD_DEFS: ConcertCardDef[] = [
     imageKey: 'concert_bg_3',
     shortLabel: 'CONCERT3',
     title: 'Дорогой',
-    subtitle: 'Высокие ставки',
+    subtitle: 'Большая сцена',
     accent: 0xff8f66,
   },
 ];
@@ -499,11 +499,7 @@ export default class ConcertPanel extends BasePanel {
   }
 
   private launchConcertMode(tier: ConcertTier) {
-    import('../core/YandexAds').then(({ YandexAds }) => {
-      YandexAds.showInterstitial(() => {
-        this.scene.pause();
-        this.scene.launch('ConcertRunPanel', { tier });
-      });
-    });
+    this.scene.pause();
+    this.scene.launch('ConcertRunPanel', { tier });
   }
 }

@@ -1,4 +1,4 @@
-import Phaser from 'phaser';
+﻿import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
 import { ActionsConfig } from '../data/ActionsConfig';
 import { UIFactory } from '../ui/UIFactory';
@@ -104,16 +104,16 @@ export default class BasePanel extends Phaser.Scene {
       const canExecute = blockers.length === 0;
       
       let effectText = ``;
-      if (action.energyCost) effectText += `⚡ -${action.energyCost} `;
-      if (action.effect.money !== undefined) effectText += `💰 ${(action.effect.money > 0 ? '+' : '')}${action.effect.money} `;
-      if (action.effect.stress !== undefined) effectText += `😰 ${(action.effect.stress > 0 ? '+' : '')}${action.effect.stress} `;
-      if (action.effect.mood !== undefined) effectText += `😊 ${(action.effect.mood > 0 ? '+' : '')}${action.effect.mood} `;
+      if (action.energyCost) effectText += `ЭН -${action.energyCost} `;
+      if (action.effect.money !== undefined) effectText += `$ ${(action.effect.money > 0 ? '+' : '')}${action.effect.money} `;
+      if (action.effect.stress !== undefined) effectText += `Стресс ${(action.effect.stress > 0 ? '+' : '')}${action.effect.stress} `;
+      if (action.effect.mood !== undefined) effectText += `Настр ${(action.effect.mood > 0 ? '+' : '')}${action.effect.mood} `;
 
       const cw = RS.contentW(width);
       const cx = RS.contentX(width);
       const card = UIFactory.createActionCard(
         this, cx, currentY, cw, cardHeight,
-        '⚡', action.shortName || action.name, action.description, effectText,
+        '•', action.shortName || action.name, action.description, effectText,
         !canExecute,
         () => {
           this.executeAction(action.id);
@@ -167,12 +167,12 @@ export default class BasePanel extends Phaser.Scene {
     const blockers: string[] = [];
 
     if (state.energy < action.energyCost) {
-      blockers.push(`Нужно энергии ${action.energyCost}`);
+      blockers.push(`РќСѓР¶РЅРѕ СЌРЅРµСЂРіРёРё ${action.energyCost}`);
     }
 
     const requiredMoney = action.minMoney ?? Math.max(0, -(action.effect.money ?? 0));
     if (requiredMoney > 0 && state.money < requiredMoney) {
-      blockers.push(`Нужно $${requiredMoney}`);
+      blockers.push(`РќСѓР¶РЅРѕ $${requiredMoney}`);
     }
 
     if (action.minSkills) {
@@ -180,7 +180,7 @@ export default class BasePanel extends Phaser.Scene {
         if (!neededLevel || neededLevel <= 0) return;
         const level = state.skills[skillKey as keyof PlayerState['skills']]?.level ?? 0;
         if (level < neededLevel) {
-          blockers.push(`Нужен ${this.getSkillName(skillKey as keyof PlayerState['skills'])} ур. ${neededLevel}`);
+          blockers.push(`РќСѓР¶РµРЅ ${this.getSkillName(skillKey as keyof PlayerState['skills'])} СѓСЂ. ${neededLevel}`);
         }
       });
     }
@@ -231,7 +231,7 @@ export default class BasePanel extends Phaser.Scene {
       }
     }
 
-    let toastText = `Успешно: ${action.name}`;
+    let toastText = `РЈСЃРїРµС€РЅРѕ: ${action.name}`;
     let subText = action.feedback || 'Действие выполнено.';
     
     UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, RS.closeBtnY(this.cameras.main.height) - 40, toastText, subText);

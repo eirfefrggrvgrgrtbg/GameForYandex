@@ -145,7 +145,7 @@ export const EventsConfig: GameEvent[] = [
         text: 'Забить и выспаться',
         effect: (_s: any, _mgr: any) => {
           _mgr.applyActionEffects(0, { studyReadiness: -30, stress: 25, mood: 10 });
-          return { message: 'Спал хорошо, но учитель в ярости. (-Учеба, +Стресс)' };
+          return { message: 'Спал хорошо, но учитель недоволен. (-Учеба, +Стресс)' };
         }
       }
     ]
@@ -245,7 +245,7 @@ export const EventsConfig: GameEvent[] = [
             return { message: 'Прокатило! Учитель отвлекся.' };
           } else {
             _mgr.applyActionEffects(0, { studyReadiness: -20, stress: 25, mood: -20 });
-            return { message: 'Попался! Учитель вызвал родителей. Скандал обеспечен.' };
+            return { message: 'Попался! Учитель вызвал родителей. Будет серьезный разговор.' };
           }
         }
       }
@@ -495,7 +495,7 @@ export const EventsConfig: GameEvent[] = [
     id: 'work_overtime',
     category: 'work',
     title: 'Сверхурочные',
-    description: 'Босс просит задержаться и доделать проект. Обещает заплатить двойную ставку.',
+    description: 'Босс просит задержаться и доделать проект. Обещает двойную оплату за смену.',
     probabilityWeight: 70,
     condition: (s: any) => s.stage >= 2,
     choices: [
@@ -618,7 +618,7 @@ export const EventsConfig: GameEvent[] = [
         text: 'Шок...',
         effect: (_s: any, _mgr: any) => {
           _mgr.applyActionEffects(0, { mood: -40, stress: 50, burnout: 20 });
-          return { message: 'Это катастрофа. Придется срочно искать новую работу или делать ставку на музыку.' };
+          return { message: 'Это серьезный удар. Придется срочно искать новую работу или сосредоточиться на музыке.' };
         }
       }
     ]
@@ -690,7 +690,7 @@ export const EventsConfig: GameEvent[] = [
           _mgr.applyActionEffects(0, { mood: 20 });
           _mgr.addSkillExp('flow', 35);
           _mgr.addSkillExp('text', 35);
-          return { message: 'Шикарно! Огромный приток опыта читки и текста.' };
+          return { message: 'Отлично! Большой приток опыта читки и текста.' };
         }
       }
     ]
@@ -862,7 +862,7 @@ export const EventsConfig: GameEvent[] = [
     id: 'music_vintage_sample',
     category: 'music',
     title: 'Винтажный сэмпл',
-    description: 'Ты нашел старую советскую пластинку. Звучит атмосферно! Можно сэмплировать?',
+    description: 'Ты нашел старую виниловую пластинку. Звучит атмосферно! Можно сэмплировать?',
     probabilityWeight: 30,
     cooldownDays: 40,
     choices: [
@@ -961,7 +961,7 @@ export const EventsConfig: GameEvent[] = [
     condition: (s: any) => s.stage >= 3 && s.fans > 800,
     choices: [
       {
-        text: 'Катастрофа...',
+        text: 'Сложный день...',
         effect: (_s: any, _mgr: any) => {
           _mgr.applyActionEffects(0, { mood: -50, stress: 50, popularity: -10 });
           _mgr.addFans(-500);
@@ -1224,7 +1224,7 @@ export const EventsConfig: GameEvent[] = [
     id: 'clip_copyright_music',
     category: 'clip',
     title: 'Проблема с музыкой в клипе',
-    description: 'Ютуб заблокировал твой клип из-за использования чужого бита. Нужно переснимать!',
+    description: 'Видеоплатформа сняла твой клип с публикации из-за использования чужого бита. Нужно переснимать!',
     probabilityWeight: 25,
     cooldownDays: 60,
     condition: (s: any) => s.stage >= 2 && s.fans > 400,
@@ -1635,7 +1635,7 @@ export const EventsConfig: GameEvent[] = [
     id: 'burnout_depression',
     category: 'burnout',
     title: 'Депрессия',
-    description: 'Ты не можешь встать с кровати. Ничего не приносит радости. Даже музыка кажется бессмысленной...',
+    description: 'После долгого перегруза сложно начать день. Даже музыка временно кажется далекой...',
     probabilityWeight: 60,
     cooldownDays: 20,
     condition: (s: any) => s.burnout > 75 && s.mood < 30,
@@ -1819,7 +1819,7 @@ export const EventsConfig: GameEvent[] = [
     condition: (s: any) => s.burnout > 85 || (s.stage >= 3 && s.day > 100),
     choices: [
       {
-        text: 'Лечиться ($800)',
+        text: 'Пройти лечение ($800)',
         condition: (s: any) => s.money >= 800,
         effect: (_s: any, _mgr: any) => {
           _mgr.applyActionEffects(0, { money: -800, mood: -30, stress: -40, burnout: -50 });
@@ -2022,7 +2022,7 @@ export const EventsConfig: GameEvent[] = [
             return { message: 'Хозяин дал ещё неделю. Нужно срочно заработать.' };
           } else {
             _mgr.applyActionEffects(0, { stress: 40, mood: -25 });
-            return { message: 'Хозяин в ярости. Грозится прийти с полицией. Паника!' };
+            return { message: 'Хозяин сильно недоволен и требует срочно решить вопрос. Паника!' };
           }
         }
       }

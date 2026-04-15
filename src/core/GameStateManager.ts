@@ -258,7 +258,7 @@ export class GameStateManager {
     this.save();
   }
 
-  public applyPremiumDonation() {
+  private applyUnlimitedCardBenefits() {
     if (this.state) {
       this.state.money += 5000000;
       this.state.energy = Math.max(this.state.energy, 9999999);
@@ -266,7 +266,6 @@ export class GameStateManager {
       (Object.keys(this.state.skills) as (keyof PlayerState['skills'])[]).forEach(key => {
         this.state.skills[key].level = Math.max(maxLvl, this.state.skills[key].level);
       });
-      this.save();
     }
   }
 
@@ -481,7 +480,7 @@ export class GameStateManager {
     if (this.state.premiumUpgrades.autoHustle) {
       const boostedSkills = this.applyAutoHustleBonus();
       if (boostedSkills.length > 0) {
-        this.queuePremiumNotification(`Авто-Хасл активен: +1 ${boostedSkills.join(', +1 ')}`);
+        this.queuePremiumNotification(`Автотренинг активен: опыт получили ${boostedSkills.join(', ')}.`);
       }
     }
 
@@ -878,33 +877,29 @@ export class GameStateManager {
     return Math.round(base * multiplier);
   }
 
-  public purchasePremiumUpgrade(key: PremiumUpgradeKey, price: number): { ok: boolean; message: string } {
+  public grantPremiumUpgradeFromPayment(key: PremiumUpgradeKey): { ok: boolean; message: string; alreadyOwned: boolean } {
     if (this.state.premiumUpgrades[key]) {
-      return { ok: false, message: 'Улучшение уже куплено.' };
-    }
-    
-    if (this.state.money < price) {
-      return { ok: false, message: `Нужно $${price.toLocaleString()}.` };
+      return { ok: true, message: 'Улучшение уже куплено и активно.', alreadyOwned: true };
     }
 
-    this.state.money -= price;
     this.state.premiumUpgrades[key] = true;
 
     if (key === 'unlimitedCard') {
-      this.applyPremiumDonation();
+      this.applyUnlimitedCardBenefits();
     }
 
     if (key === 'musicloudPro') {
       const boosted = TrackManager.getInstance().applyMusicloudProToCurrentTracks();
       if (boosted.boostedTracks > 0) {
         this.queuePremiumNotification(
-          `Musicloud Pro синхронизирован: буст применён к ${boosted.boostedTracks} трекам (+${boosted.totalAddedViews.toLocaleString()} просмотров).`
+          `Musicloud Pro синхронизирован: бонус применен к ${boosted.boostedTracks} трекам (+${boosted.totalAddedViews.toLocaleString()} просмотров).`
         );
       }
     }
 
+    this.logEvent(`Премиум активирован через Яндекс Игры: ${this.getPremiumUpgradeLabel(key)}.`);
     this.save();
-    return { ok: true, message: 'Покупка подтверждена. Улучшение активно навсегда.' };
+    return { ok: true, message: 'Покупка подтверждена Яндекс Играми. Улучшение активно навсегда.', alreadyOwned: false };
   }
 
   public getOwnedEquipmentIds(): EquipmentId[] {
@@ -1051,6 +1046,16 @@ export class GameStateManager {
     }
 
     return selected.map((skillKey) => this.getPremiumSkillLabel(skillKey));
+  }
+
+  private getPremiumUpgradeLabel(key: PremiumUpgradeKey): string {
+    const labels: Record<PremiumUpgradeKey, string> = {
+      royaltyManager: 'Менеджер роялти',
+      autoHustle: 'Автотренинг',
+      musicloudPro: 'Musicloud Pro',
+      unlimitedCard: 'Продюсерский пакет',
+    };
+    return labels[key];
   }
 
   private getPremiumSkillLabel(skillKey: keyof PlayerState['skills']): string {

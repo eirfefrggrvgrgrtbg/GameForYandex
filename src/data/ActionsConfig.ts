@@ -47,7 +47,7 @@ export const ActionsConfig: ActionDef[] = [
     id: 'write_lyrics',
     name: 'Писать текст',
     shortName: 'Текст',
-    description: 'Выплеснуть накопившуюся злость и хандру в рифмы. Качает "Текст".',
+    description: 'Перевести накопившиеся эмоции в рифмы. Качает "Текст".',
     energyCost: 15,
     allowedPhases: ['Day', 'Evening'],
     minStage: 1,

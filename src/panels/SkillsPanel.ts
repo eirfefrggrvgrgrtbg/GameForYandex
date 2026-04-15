@@ -429,19 +429,6 @@ export default class SkillsPanel extends Phaser.Scene {
       return;
     }
 
-    const shouldOfferSkillAd = gsm.canUseSkillAd() && Math.random() < 0.45;
-    if (shouldOfferSkillAd) {
-      this.showSkillAdPopup((accepted) => {
-        if (accepted) {
-          gsm.markSkillAdUsed();
-          this.startMinigame(skillKey, gameName, level, 3);
-          return;
-        }
-        this.startMinigame(skillKey, gameName, level, 1);
-      });
-      return;
-    }
-
     this.startMinigame(skillKey, gameName, level, 1);
   }
 
@@ -458,9 +445,8 @@ export default class SkillsPanel extends Phaser.Scene {
       onComplete: (_exp: number, grade: string) => {
         const gradeIsGood = grade === 'S' || grade === 'A' || grade === 'B';
         if (gradeIsGood) {
-          import('../core/YandexAds').then(({ YandexAds }) => {
-            YandexAds.checkSkillUpgradeAd(() => {
-              const levelsGained = Math.max(1, Math.floor(expMultiplier));
+          {
+              const levelsGained = 1;
               gsm.addSkillLevel(skillKey, levelsGained);
 
               if (levelsGained > 1) {
@@ -480,9 +466,8 @@ export default class SkillsPanel extends Phaser.Scene {
                 return;
               }
 
-              this.scene.restart();
-            });
-          });
+              this.offerRewardedSkillTrainingBonus(skillKey, SKILL_INFO[skillKey].title);
+          }
         } else {
           UIFactory.createFeedbackToast(
             this,
@@ -504,6 +489,36 @@ export default class SkillsPanel extends Phaser.Scene {
           this.scene.restart();
         }
       }
+    });
+  }
+
+  private offerRewardedSkillTrainingBonus(skillKey: keyof PlayerState['skills'], label: string) {
+    let adClaimed = false;
+
+    this.time.delayedCall(160, () => {
+      if (!this.scene.isActive('SkillsPanel') || this.scene.isActive('ResultRewardModal')) {
+        return;
+      }
+
+      this.scene.launch('ResultRewardModal', {
+        title: 'Итоги тренировки',
+        baseRewardLines: [
+          `Основная награда уже получена: +1 уровень ${label}`,
+          'Доходы в тренировке не удваиваются.',
+        ],
+        adDescription: 'Это необязательная реклама после результата тренировки.',
+        adButtonText: `Смотреть рекламу: получить дополнительный тренировочный бонус +1 уровень ${label}`,
+        continueText: 'Продолжить без рекламы',
+        onReward: () => {
+          if (adClaimed) {
+            return;
+          }
+          adClaimed = true;
+          GameStateManager.getInstance().addSkillLevel(skillKey, 1);
+        },
+        onContinue: () => this.scene.restart(),
+      });
+      this.scene.bringToTop('ResultRewardModal');
     });
   }
 

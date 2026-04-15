@@ -1,4 +1,4 @@
-import Phaser from 'phaser';
+﻿import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
 import { UIFactory } from '../ui/UIFactory';
 import { CareerManager } from '../logic/CareerManager';
@@ -526,40 +526,40 @@ export default class ConcertRunPanel extends Phaser.Scene {
       wordWrap: { width: panelW - 40, useAdvancedWrap: true },
     });
 
-    if (result.moneyDelta > 0 && !this.adClaimed) {
-      const adBtnY = RS.closeBtnY(height) - 48;
-      const adBtn = this.add.text(width / 2, adBtnY, '🎥 Смотреть рекламу и удвоить доход', {
-        fontFamily: 'Arial',
-        fontSize: '14px',
-        color: '#ffffff',
-        backgroundColor: '#f59e0b',
-        padding: { x: 16, y: 10 }
-      }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-      adBtn.on('pointerdown', () => {
-        if (this.answeringLocked) return;
-        this.answeringLocked = true;
-        
-        import('../core/YandexAds').then(({ YandexAds }) => {
-          YandexAds.showRewarded(() => {
-            this.adClaimed = true;
-            this.answeringLocked = false;
-            
-            const gsm = GameStateManager.getInstance();
-            gsm.applyActionEffects(0, { money: result.moneyDelta }, { consumePhase: false });
-            
-            adBtn.setText('Бонус получен');
-            adBtn.setBackgroundColor('#10b981');
-            adBtn.disableInteractive();
-          }, () => {
-             this.answeringLocked = false;
-          });
-        });
-      });
-    }
-
     UIFactory.createCloseButton(this, width, height, result.dayEnded ? 'ДАЛЕЕ' : 'В ХАБ', () => {
       this.closeToHub(result.dayEnded);
+    });
+    this.offerRewardedConcertBonus(result);
+  }
+
+  private offerRewardedConcertBonus(result: ConcertSessionResult) {
+    if (result.moneyDelta <= 0 || this.adClaimed) {
+      return;
+    }
+
+    this.time.delayedCall(160, () => {
+      if (!this.scene.isActive('ConcertRunPanel') || this.scene.isActive('ResultRewardModal')) {
+        return;
+      }
+
+      this.scene.launch('ResultRewardModal', {
+        title: 'Итоги концерта',
+        baseRewardLines: [
+          `Основной доход уже получен: +$${result.moneyDelta}`,
+          `Фанаты: ${this.formatSigned(result.fansDelta)} | Прослушивания: ${this.formatSigned(result.listensDelta)}`,
+        ],
+        adDescription: 'Это необязательная реклама. Продолжить можно без просмотра.',
+        adButtonText: `Смотреть рекламу: удвоить доход концерта +$${result.moneyDelta}`,
+        continueText: result.dayEnded ? 'Продолжить без рекламы' : 'В хаб без рекламы',
+        onReward: () => {
+          if (this.adClaimed) {
+            return;
+          }
+          this.adClaimed = true;
+          GameStateManager.getInstance().applyActionEffects(0, { money: result.moneyDelta }, { consumePhase: false });
+        },
+      });
+      this.scene.bringToTop('ResultRewardModal');
     });
   }
 

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GameStateManager, type PremiumUpgradeKey } from '../core/GameStateManager';
+import { YandexPayments } from '../core/YandexPayments';
 import { UIFactory } from '../ui/UIFactory';
 import { RS } from '../ui/ResponsiveScale';
 
@@ -7,143 +8,195 @@ type ShopItem = {
   key: PremiumUpgradeKey;
   icon: string;
   title: string;
-  price: number;
   effect: string;
 };
 
 const SHOP_ITEMS: ShopItem[] = [
   {
     key: 'royaltyManager',
-    icon: '👑',
-    title: 'Менеджер Роялти',
-    price: 49,
+    icon: 'RM',
+    title: 'Менеджер роялти',
     effect: 'Ежедневный пассивный доход: +20% от суммарного дохода твоего лучшего трека.',
   },
   {
     key: 'autoHustle',
-    icon: '⚙️',
-    title: 'Автокач',
-    price: 99,
-    effect: 'Каждое утро: 3 случайных навыка автоматически получают +1 уровень.',
+    icon: 'AT',
+    title: 'Автотренинг',
+    effect: 'Каждое утро три случайных навыка автоматически получают дополнительный опыт.',
   },
   {
     key: 'musicloudPro',
-    icon: '💎',
-    title: 'Подписка Musicloud Pro',
-    price: 199,
-    effect: 'Постоянный глобальный буст: +50% просмотров и +30% дохода за просмотр для всех треков.',
+    icon: 'PRO',
+    title: 'Musicloud Pro',
+    effect: 'Постоянный глобальный бонус: +50% просмотров и +30% дохода за просмотр для всех треков.',
   },
   {
     key: 'unlimitedCard',
-    icon: '🌌',
-    title: 'Безлимитная карта',
-    price: 499,
-    effect: 'Условные читы: макс. уровень всех навыков, бесконечная энергия и 5,000,000 денег. Оставляет в игре только творчество!',
+    icon: 'MAX',
+    title: 'Продюсерский пакет',
+    effect: 'Максимальный уровень всех навыков, высокий запас энергии и 5,000,000 игровых долларов.',
   },
 ];
 
 export default class PremiumShopPanel extends Phaser.Scene {
+  private purchaseInProgress = false;
+
   constructor() {
     super('PremiumShopPanel');
   }
 
-  create() {      if (!this.scale.listeners('resize').some((fn: any) => fn.context === this)) {
-        this.scale.on('resize', () => {
-          if (this.scene.isActive()) this.scene.restart();
-        }, this);
-      }
-          const width = this.cameras.main.width;
+  create() {
+    if (!this.scale.listeners('resize').some((fn: any) => fn.context === this)) {
+      this.scale.on('resize', () => {
+        if (this.scene.isActive()) this.scene.restart();
+      }, this);
+    }
+
+    const width = this.cameras.main.width;
     const height = this.cameras.main.height;
     const gsm = GameStateManager.getInstance();
     const state = gsm.getState();
+    const paymentsReady = YandexPayments.isReady();
 
     UIFactory.createModalBackground(this, width, height);
-    UIFactory.createHeader(this, 'Премиум-магазин', width);
+    UIFactory.createHeader(this, 'Премиум', width);
 
-    const moneyText = this.add.text(width / 2, Math.round(height * 0.12), `Баланс: $${state.money.toLocaleString()}`, {
-      fontFamily: 'monospace',
-      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.038), 14, 20)}px`,
-      color: '#b8f2e6',
+    const topFs = Phaser.Math.Clamp(Math.round(width * 0.03), 11, 15);
+    this.add.text(
+      width / 2,
+      Math.round(height * 0.11),
+      paymentsReady
+        ? 'Реальные покупки Яндекс Игр. Игровые $ здесь не списываются.'
+        : 'Платежи доступны только через Яндекс Игры. Игровые $ здесь не списываются.',
+      {
+        fontFamily: 'Arial',
+        fontSize: `${topFs}px`,
+        color: paymentsReady ? '#b8f2e6' : '#ffcf8a',
+        align: 'center',
+        wordWrap: { width: Math.min(width - 24, 700), useAdvancedWrap: true },
+      },
+    ).setOrigin(0.5);
+
+    const restoreBtn = this.add.text(width / 2, Math.round(height * 0.15), 'ВОССТАНОВИТЬ ПОКУПКИ', {
+      fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
+      fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.028), 10, 13)}px`,
+      color: '#ffffff',
+      backgroundColor: paymentsReady ? '#243b53' : '#555555',
       fontStyle: 'bold',
+      padding: { x: 12, y: 8 },
     }).setOrigin(0.5);
 
-    const cardW = Math.min(width - 24, 700);
+    if (paymentsReady) {
+      restoreBtn.setInteractive({ useHandCursor: true });
+      restoreBtn.on('pointerdown', async () => {
+        if (this.purchaseInProgress) return;
+        this.purchaseInProgress = true;
+        restoreBtn.setText('ПРОВЕРКА...');
+        const result = await YandexPayments.restorePurchases();
+        UIFactory.createFeedbackToast(
+          this,
+          width / 2,
+          Math.max(96, height * 0.18),
+          'ПРОВЕРКА ПОКУПОК',
+          result.message,
+          false,
+        );
+        this.purchaseInProgress = false;
+        this.time.delayedCall(650, () => this.scene.restart());
+      });
+    }
+
+    const cardW = Math.min(width - 24, 720);
     const cardX = (width - cardW) / 2;
     const isMobile = RS.isMobile(width);
-    
-    // Calculate base height but allow dynamic scaling
     const minCardH = isMobile
-      ? Phaser.Math.Clamp(Math.round(height * 0.185), 136, 164)
-      : Phaser.Math.Clamp(Math.round(height * 0.18), 126, 164);
-      
-    // text area for effect/price is the space to the left of the button        
-    const btnW = isMobile ? 100 : 120;
-      const textAreaW = cardW - 74 - btnW - 14;       
+      ? Phaser.Math.Clamp(Math.round(height * 0.19), 146, 178)
+      : Phaser.Math.Clamp(Math.round(height * 0.18), 136, 176);
+    const btnW = isMobile ? 112 : 132;
+    const iconAreaW = isMobile ? 78 : 88;
+    const innerPad = isMobile ? 12 : 16;
+    const textX = cardX + innerPad + iconAreaW;
+    const textAreaW = Math.max(120, cardW - iconAreaW - btnW - innerPad * 3 - 18);
     const gap = 12;
-    const listTop = Math.round(height * 0.17);
-    // Bottom inset must clear the close button (safe zone ~max(56,h*0.075) + button height)
-    const bottomInset = Math.max(110, Math.round(height * 0.16));
-    const viewportHeight = height - listTop - bottomInset;
+    const listTop = Math.round(height * 0.19);
+    const bottomInset = Math.max(112, Math.round(height * 0.16));
+    const viewportHeight = Math.max(120, height - listTop - bottomInset);
 
     const list = this.add.container(0, listTop);
     let y = 0;
 
     SHOP_ITEMS.forEach((item) => {
       const owned = state.premiumUpgrades[item.key];
-      const canBuy = !owned;
+      const product = YandexPayments.getProductForUpgrade(item.key);
+      const priceLabel = owned
+        ? 'КУПЛЕНО НАВСЕГДА'
+        : product?.price ?? 'НЕДОСТУПНО';
+      const canBuy = paymentsReady && !owned && !!product && !this.purchaseInProgress;
 
-      const title = this.add.text(cardX + 74, y + 16, item.title, {
+      const title = this.add.text(textX, y + 16, item.title, {
         fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
         fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.14), 16, 24)}px`,
         color: '#ffffff',
         fontStyle: 'bold',
-        wordWrap: { width: Math.max(120, textAreaW) }
+        wordWrap: { width: textAreaW, useAdvancedWrap: true },
+        maxLines: 2,
       });
       list.add(title);
 
-      const effectFontSize = isMobile
-        ? Phaser.Math.Clamp(Math.round(minCardH * 0.082), 10, 12)
-        : Phaser.Math.Clamp(Math.round(minCardH * 0.1), 11, 16);
-      
-      const effectY = title.y + title.height + 6;
-      const effect = this.add.text(cardX + 74, effectY, item.effect, {
+      const effect = this.add.text(textX, title.y + title.height + 6, item.effect, {
         fontFamily: 'Arial',
-        fontSize: `${effectFontSize}px`,
+        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * (isMobile ? 0.082 : 0.095)), 11, 15)}px`,
         color: '#b9b6cf',
-        wordWrap: { width: Math.max(120, textAreaW) },
+        wordWrap: { width: textAreaW, useAdvancedWrap: true },
       });
       list.add(effect);
 
-      const priceLabel = owned ? 'АКТИВНО (НАВСЕГДА)' : `${item.price.toLocaleString()} руб.`;
-      const price = this.add.text(cardX + 74, effect.y + effect.height + 6, priceLabel, {
+      const price = this.add.text(textX, effect.y + effect.height + 8, priceLabel, {
         fontFamily: 'monospace',
-        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.09), 10, 14)}px`,
-        color: owned ? '#66ffb0' : '#ffde8a',
+        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.09), 11, 14)}px`,
+        color: owned ? '#66ffb0' : product ? '#ffde8a' : '#ff9f9f',
+        wordWrap: { width: textAreaW, useAdvancedWrap: true },
       });
       list.add(price);
 
-      const contentBottomY = price.y + price.height;
+      const typeText = this.add.text(textX, price.y + price.height + 4, 'Постоянная покупка, без повторной оплаты', {
+        fontFamily: 'Arial',
+        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.075), 10, 12)}px`,
+        color: '#8fa6c8',
+        wordWrap: { width: textAreaW, useAdvancedWrap: true },
+      });
+      list.add(typeText);
+
+      const contentBottomY = typeText.y + typeText.height;
       const dynamicCardH = Math.max(minCardH, contentBottomY - y + 16);
 
       const bg = this.add.graphics();
       bg.fillStyle(0x1a1525, 0.92);
-      bg.fillRoundedRect(cardX, y, cardW, dynamicCardH, 14);
-      bg.lineStyle(2, owned ? 0x22aa66 : 0x9d4edd, 0.7);
-      bg.strokeRoundedRect(cardX, y, cardW, dynamicCardH, 14);
+      bg.fillRoundedRect(cardX, y, cardW, dynamicCardH, 8);
+      bg.lineStyle(2, owned ? 0x22aa66 : product ? 0x9d4edd : 0x555566, 0.78);
+      bg.strokeRoundedRect(cardX, y, cardW, dynamicCardH, 8);
       list.add(bg);
       list.sendToBack(bg);
 
-      const icon = this.add.text(cardX + 20, y + 18, item.icon, {
-        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.28), 28, 44)}px`,
-      }).setOrigin(0, 0);
-      list.add(icon);
+      const iconX = cardX + innerPad + iconAreaW / 2;
+      const iconY = y + Math.min(44, dynamicCardH * 0.34);
+      const iconBg = this.add.circle(iconX, iconY, isMobile ? 24 : 27, 0x0f172a, 0.92)
+        .setStrokeStyle(1.5, 0x6d4ea1, 0.85);
+      const icon = this.add.text(iconX, iconY, item.icon, {
+        fontFamily: 'Arial',
+        fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.13), 13, 18)}px`,
+        color: '#d8c8ff',
+        fontStyle: 'bold',
+        align: 'center',
+        fixedWidth: iconAreaW,
+      }).setOrigin(0.5);
+      list.add([iconBg, icon]);
 
-      const btnLabel = owned ? 'КУПЛЕНО' : 'КУПИТЬ';
-      const btnColor = owned ? '#2a7f4f' : '#3a0ca3';
+      const btnLabel = owned ? 'КУПЛЕНО' : canBuy ? 'ОПЛАТИТЬ' : 'НЕТ ОПЛАТЫ';
+      const btnColor = owned ? '#2a7f4f' : canBuy ? '#3a0ca3' : '#4a4a4a';
       const btnFontSize = isMobile
-        ? Phaser.Math.Clamp(Math.round(minCardH * 0.1), 11, 15)
-        : Phaser.Math.Clamp(Math.round(minCardH * 0.12), 12, 18);
-      const btnPad = isMobile ? { x: 10, y: 8 } : { x: 16, y: 10 };
+        ? Phaser.Math.Clamp(Math.round(minCardH * 0.09), 11, 14)
+        : Phaser.Math.Clamp(Math.round(minCardH * 0.11), 12, 17);
 
       const btn = this.add.text(cardX + cardW - 14, y + dynamicCardH / 2, btnLabel, {
         fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
@@ -151,7 +204,7 @@ export default class PremiumShopPanel extends Phaser.Scene {
         color: '#ffffff',
         backgroundColor: btnColor,
         fontStyle: 'bold',
-        padding: btnPad,
+        padding: { x: isMobile ? 10 : 14, y: 11 },
       }).setOrigin(1, 0.5);
       list.add(btn);
 
@@ -165,22 +218,26 @@ export default class PremiumShopPanel extends Phaser.Scene {
           pointerDownY = p.y;
         });
 
-        btn.on('pointerup', (p: Phaser.Input.Pointer) => {
-          if (Math.abs(p.y - pointerDownY) > 8) return; // it was a drag
+        btn.on('pointerup', async (p: Phaser.Input.Pointer) => {
+          if (Math.abs(p.y - pointerDownY) > 8 || this.purchaseInProgress) return;
 
-          const result = gsm.purchasePremiumUpgrade(item.key, item.price);
+          this.purchaseInProgress = true;
+          btn.disableInteractive();
+          btn.setText('ОЖИДАНИЕ...');
+          btn.setBackgroundColor('#555555');
+
+          const result = await YandexPayments.purchaseUpgrade(item.key);
           UIFactory.createFeedbackToast(
             this,
             width / 2,
-            Math.max(90, height * 0.16),
-            result.ok ? 'Покупка завершена' : 'Покупка не удалась',
+            Math.max(96, height * 0.18),
+            result.ok ? 'ПОКУПКА ЗАВЕРШЕНА' : 'ПОКУПКА НЕ ЗАВЕРШЕНА',
             result.message,
             !result.ok,
           );
 
-          if (result.ok) {
-            this.time.delayedCall(500, () => this.scene.restart());
-          }
+          this.purchaseInProgress = false;
+          this.time.delayedCall(result.ok ? 550 : 900, () => this.scene.restart());
         });
       }
 
@@ -199,7 +256,7 @@ export default class PremiumShopPanel extends Phaser.Scene {
       .setRectangleDropZone(width, viewportHeight)
       .setInteractive({ useHandCursor: true, draggable: true })
       .setDepth(10);
-      
+
     list.setDepth(20);
 
     listZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
@@ -223,8 +280,5 @@ export default class PremiumShopPanel extends Phaser.Scene {
       this.scene.stop();
       this.scene.resume('HubScene');
     });
-
-    moneyText.setDepth(3);
   }
 }
-

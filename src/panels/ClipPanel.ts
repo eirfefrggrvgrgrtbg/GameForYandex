@@ -1,4 +1,4 @@
-import Phaser from 'phaser';
+﻿import Phaser from 'phaser';
 import BasePanel from './BasePanel';
 import { TrackManager } from '../core/TrackManager';
 import { GameStateManager } from '../core/GameStateManager';
@@ -645,16 +645,13 @@ export default class ClipPanel extends BasePanel {
     const track     = TrackManager.getInstance().getTrackById(trackId);
     const trackName = track?.name ?? 'Неизвестный трек';
 
-    import('../core/YandexAds').then(({ YandexAds }) => {
-      YandexAds.showInterstitial(() => {
-        this.scene.pause();
-        this.scene.launch('ClipShootingGame', {
-          config: { trackName, type, trackRoyalty },
-          onComplete: (miniResult: ClipMinigameResult) => {
-            this._finishShootClip(trackId, type, miniResult, trackRoyalty);
-          },
-        });
-      });
+    this.scene.pause();
+    this.scene.launch('ClipShootingGame', {
+      config: { trackName, type, trackRoyalty },
+      onComplete: (miniResult: ClipMinigameResult) => {
+        this.scene.resume();
+        this._finishShootClip(trackId, type, miniResult, trackRoyalty);
+      },
     });
   }
 
@@ -776,49 +773,57 @@ export default class ClipPanel extends BasePanel {
       wordWrap: { width: width * 0.8 },
     }).setOrigin(0.5);
 
-    if (result.royaltyGained > 0 || result.fansGained > 0) {
-      const adBtnY = height - Math.max(120, Math.round(height * 0.17));
-      const adBtn = this.add.text(cx, adBtnY, '🎥 Смотреть рекламу и продвинуть клип', {
-        font: 'bold 14px Arial', color: '#ffffff', backgroundColor: '#8b5cf6',
-        padding: { x: 16, y: 10 }
-      }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-      let adClaimed = false;
-      let adLocked = false;
-      adBtn.on('pointerdown', () => {
-        if (adClaimed || adLocked) return;
-        adLocked = true;
-        import('../core/YandexAds').then(({ YandexAds }) => {
-          YandexAds.showRewarded(() => {
-             adClaimed = true;
-             adLocked = false;
-             
-             const bonusMoney = Math.round((result.royaltyGained ?? 0) * 0.5);
-             const bonusFans = Math.round((result.fansGained ?? 0) * 0.5) || 50;
-             const gsm = GameStateManager.getInstance();
-             
-             if (bonusMoney > 0) {
-                 gsm.applyActionEffects(0, { money: bonusMoney }, { consumePhase: false });
-             }
-             if (bonusFans > 0) {
-                 gsm.addFans(bonusFans);
-             }
-             
-             adBtn.setText('Бонус получен');
-             adBtn.setBackgroundColor('#10b981');
-             adBtn.disableInteractive();
-          }, () => {
-             adLocked = false;
-          });
-        });
-      });
-    }
-
     const btn = this.add.text(cx, height - Math.max(56, Math.round(height * 0.085)), '← НАЗАД', {
       font: `bold ${Phaser.Math.Clamp(Math.round(this.cameras.main.width * 0.038), 14, 17)}px Arial`, color: '#ffd166',
       backgroundColor: '#1a1200', padding: { x: 28, y: 12 },
     }).setOrigin(0.5, 1).setInteractive({ useHandCursor: true });
     btn.on('pointerdown', () => { this.children.removeAll(); super.create(); this.buildUI(); });
+    this.offerRewardedClipBonus(result);
+  }
+
+  private offerRewardedClipBonus(result: ReturnType<typeof TrackManager.prototype.shootClip>) {
+    const bonusMoney = Math.max(0, result.royaltyGained ?? 0);
+    const bonusFans = Math.max(0, result.fansGained ?? 0);
+    if (bonusMoney <= 0 && bonusFans <= 0) {
+      return;
+    }
+
+    let adClaimed = false;
+    const rewardLine = [
+      bonusMoney > 0 ? `+$${bonusMoney}` : '',
+      bonusFans > 0 ? `+${bonusFans} фанатов` : '',
+    ].filter(Boolean).join(' и ');
+
+    this.time.delayedCall(160, () => {
+      if (!this.scene.isActive('ClipPanel') || this.scene.isActive('ResultRewardModal')) {
+        return;
+      }
+
+      this.scene.launch('ResultRewardModal', {
+        title: 'Итоги клипа',
+        baseRewardLines: [
+          `Основная награда уже получена: ${rewardLine}`,
+          result.message,
+        ],
+        adDescription: 'Это необязательная реклама после результата клипа.',
+        adButtonText: `Смотреть рекламу: удвоить награду клипа ${rewardLine}`,
+        continueText: 'Продолжить без рекламы',
+        onReward: () => {
+          if (adClaimed) {
+            return;
+          }
+          adClaimed = true;
+          const gsm = GameStateManager.getInstance();
+          if (bonusMoney > 0) {
+            gsm.applyActionEffects(0, { money: bonusMoney }, { consumePhase: false });
+          }
+          if (bonusFans > 0) {
+            gsm.addFans(bonusFans);
+          }
+        },
+      });
+      this.scene.bringToTop('ResultRewardModal');
+    });
   }
 
   private showToast(msg: string) {

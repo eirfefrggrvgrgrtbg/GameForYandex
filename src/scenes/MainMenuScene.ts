@@ -38,6 +38,22 @@ export default class MainMenuScene extends Phaser.Scene {
     // 2. Logo & Subtitle
     this.createLogo(width, height);
 
+    // Settings
+    const settingsBtn = this.add.text(width - Math.max(16, Math.round(width * 0.03)), Math.max(16, Math.round(height * 0.03)), '⚙️', {
+      fontFamily: 'Arial',
+      fontSize: `${Math.max(22, Math.round(width * 0.05))}px`
+    }).setOrigin(1, 0).setDepth(100).setInteractive({ useHandCursor: true });
+    
+    settingsBtn.on('pointerover', () => {
+      this.tweens.add({ targets: settingsBtn, scale: 1.15, duration: 150 });
+    });
+    settingsBtn.on('pointerout', () => {
+      this.tweens.add({ targets: settingsBtn, scale: 1, duration: 150 });
+    });
+    settingsBtn.on('pointerdown', () => {
+      this.scene.launch('SettingsPanel');
+    });
+
     // 3. Check for existing save
     const hasSave = !!SaveLoadService.load('player_save');
 

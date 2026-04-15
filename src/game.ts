@@ -31,12 +31,14 @@ import EventHistoryPanel from './panels/EventHistoryPanel';
 import StageUnlockModal from './panels/StageUnlockModal';
 import RetirementChoiceModal from './panels/RetirementChoiceModal';
 import CareerSummaryPanel from './panels/CareerSummaryPanel';
+import CareerResultsPanel from './panels/CareerResultsPanel';
 import PremiumShopPanel from './panels/PremiumShopPanel';
 import EquipmentShopPanel from './panels/EquipmentShopPanel';
 import FeatPanel from './panels/FeatPanel';
 import TrackSummaryPanel from './panels/TrackSummaryPanel';
 import DebugPanel from './panels/DebugPanel';
 import HowToPlayPanel from './panels/HowToPlayPanel';
+import ResultRewardModal from './panels/ResultRewardModal';
 
 // Scenes
 import EndingScene from './scenes/EndingScene';
@@ -92,6 +94,7 @@ export const GameConfig: Phaser.Types.Core.GameConfig = {
     StageUnlockModal,
     RetirementChoiceModal,
     CareerSummaryPanel,
+    CareerResultsPanel,
     PremiumShopPanel,
     EquipmentShopPanel,
     FeatPanel,
@@ -103,8 +106,9 @@ export const GameConfig: Phaser.Types.Core.GameConfig = {
     SequenceGame,
     ClipShootingGame,
     TourRussiaQuizGame,
-    DebugPanel,
+    ...(import.meta.env.DEV ? [DebugPanel] : []),
     HowToPlayPanel,
+    ResultRewardModal,
   ],
 };
 

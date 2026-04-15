@@ -1,4 +1,4 @@
-/**
+﻿/**
  * TrackSummaryPanel — Final summary after post-release cycle completes.
  * Shows total metrics, critic reaction, and processes payout.
  */
@@ -178,31 +178,7 @@ export default class TrackSummaryPanel extends Phaser.Scene {
     const btnY = height - Math.max(46, Math.round(height * 0.075));
     const adBtnY = btnY - Math.max(45, Math.round(height * 0.065));
 
-    if (!track.adBoostedSummary) {
-      const adBtn = this.add.text(width / 2, adBtnY, '🎥 Смотреть рекламу и продвинуть релиз', {
-        font: 'bold 15px Arial', color: '#ffffff', backgroundColor: '#8b5cf6',
-        padding: { x: 18, y: 10 }
-      }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-      adBtn.on('pointerover', () => adBtn.setBackgroundColor('#a78bfa'));
-      adBtn.on('pointerout', () => adBtn.setBackgroundColor('#8b5cf6'));
-      adBtn.on('pointerdown', () => {
-        import('../core/YandexAds').then(({ YandexAds }) => {
-          YandexAds.showRewarded(() => {
-            track.adBoostedSummary = true;
-            // 50% boost + flat bonus
-            track.accruedViews += Math.round(track.accruedViews * 0.5) || 5000;
-            track.accruedRevenue += Math.round(track.accruedRevenue * 0.5) || 150;
-            track.accruedFanGain += Math.round(track.accruedFanGain * 0.5) || 100;
-            
-            // Refresh visuals
-            this.scene.restart({ trackId: this.trackId });
-          }, () => {
-             // Handle closed/error silently or show toast. Let YandexAds handle internal states.
-          });
-        });
-      });
-    }
+    this.offerRewardedPayoutBonus(track, hasPayout);
 
     // Payout button or notification
     if (hasPayout) {
@@ -257,6 +233,41 @@ export default class TrackSummaryPanel extends Phaser.Scene {
     close.on('pointerdown', () => {
       this.scene.stop();
       this.scene.resume('HubScene');
+    });
+  }
+
+  private offerRewardedPayoutBonus(track: NonNullable<ReturnType<TrackManager['getTrackById']>>, hasPayout: boolean) {
+    if (!hasPayout || track.adBoostedSummary || track.accruedRevenue <= 0) {
+      return;
+    }
+
+    const baseAmount = track.accruedRevenue;
+
+    this.time.delayedCall(160, () => {
+      if (!this.scene.isActive('TrackSummaryPanel') || this.scene.isActive('ResultRewardModal')) {
+        return;
+      }
+
+      this.scene.launch('ResultRewardModal', {
+        title: 'Итоги релиза',
+        baseRewardLines: [
+          `Выплата за трек готова: $${baseAmount}`,
+          `Прослушивания: ${this.fmtViews(track.accruedViews)} | Фанаты: +${this.fmtViews(track.accruedFanGain)}`,
+        ],
+        adDescription: 'Это необязательная реклама. Выплату можно забрать без просмотра.',
+        adButtonText: `Смотреть рекламу: удвоить выплату за трек +$${baseAmount}`,
+        continueText: 'Продолжить без рекламы',
+        onReward: () => {
+          if (track.adBoostedSummary) {
+            return;
+          }
+          track.adBoostedSummary = true;
+          track.accruedRevenue += baseAmount;
+          GameStateManager.getInstance().save();
+          this.scene.restart({ trackId: this.trackId });
+        },
+      });
+      this.scene.bringToTop('ResultRewardModal');
     });
   }
 

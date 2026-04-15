@@ -285,10 +285,8 @@ export default class EndingScene extends Phaser.Scene {
     });
 
     const handleBtn = () => {
-      this.scene.start('CareerSummaryPanel', {
+      this.scene.start('CareerResultsPanel', {
         ending: this.ending,
-        stats: this.stats,
-        score: this.score,
       });
     };
 

@@ -35,7 +35,7 @@ export class RS {
   // This was the main bug: Card height was clamped to 84px min, making 5 cards overflow iPhone SE screen.
   // Now it strictly scales by height of the screen (approx 12-14%).
 static cardH(_w: number, h: number): number {
-      return clamp(Math.round(h * 0.125), 60, 110); 
+  return clamp(Math.round(h * 0.125), 60, 110);
   }
 
   // Navigation height stretches perfectly to not look bad on desktop and not cut off on mobile.

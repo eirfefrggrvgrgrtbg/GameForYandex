@@ -134,7 +134,7 @@ export class CareerScoreCalculator {
     if (score < 10000) return 'B - Профессионал';
     if (score < 15000) return 'A - Звезда';
     if (score < 20000) return 'S - Легенда';
-    return 'SS - Бог рэпа';
+    return 'SS - Легенда рэпа';
   }
 
   static getScoreMessage(score: number): string {

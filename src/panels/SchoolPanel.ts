@@ -23,7 +23,7 @@ export default class SchoolPanel extends BasePanel {
 
     // Check if player graduated or not
     if (state.stage > 1) {
-      this.add.text(width / 2, height / 2 - 50, 'Слава богу,\nэти стены остались в прошлом.', {
+      this.add.text(width / 2, height / 2 - 50, 'Наконец-то\nэти стены остались в прошлом.', {
         fontFamily: '"Helvetica Neue", Helvetica, sans-serif', fontSize: '18px', color: '#88ffaa', fontStyle: 'italic', align: 'center'
       }).setOrigin(0.5);
     } else {

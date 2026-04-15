@@ -111,7 +111,7 @@ export default class HubScene extends Phaser.Scene {
       });
     }
 
-    if (this.input.keyboard) {
+    if (import.meta.env.DEV && this.input.keyboard) {
       this.debugToggleKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.F8);
       this.debugToggleKey.on('down', () => {
         if (this.scene.isActive('DebugPanel')) {
@@ -269,8 +269,13 @@ export default class HubScene extends Phaser.Scene {
   }
 
   private createAtmosphere(width: number, height: number) {
-    // Basic stylized background layer
-    this.add.image(width / 2, height / 2, 'hub_bg').setDisplaySize(height, height);
+    // Cover entire viewport while preserving aspect ratio to avoid side bars.
+    const bg = this.add.image(width / 2, height / 2, 'hub_bg');
+    const src = bg.texture.getSourceImage() as { width?: number; height?: number };
+    const texW = Math.max(1, src?.width ?? width);
+    const texH = Math.max(1, src?.height ?? height);
+    const scale = Math.max(width / texW, height / texH);
+    bg.setScale(scale);
     this.add.rectangle(0, 0, width, height, 0x080411, 0.75).setOrigin(0);
 
     // Accent glow behind cards
@@ -295,6 +300,9 @@ export default class HubScene extends Phaser.Scene {
     bg.strokeRoundedRect(panelX, panelY, panelW, panelH, RS.radius(width));
 
     const titleY = panelY + Math.round(panelH * 0.09);
+    
+
+
     const leftX  = panelX + Math.round(panelW * 0.04);
     const rightX = panelX + Math.round(panelW * (isMobile ? 0.50 : 0.53));
 
@@ -403,43 +411,36 @@ export default class HubScene extends Phaser.Scene {
     const journalY = panelY + iconRadius + (isXS ? 4 : 8);
     const shopX = journalX - iconRadius * 2 - (isMobile ? 12 : RS.tinyFs(width) * 4);
     const shopY = journalY;
+    const settingsX = shopX - iconRadius * 2 - (isMobile ? 12 : RS.tinyFs(width) * 4);
+    const settingsY = journalY;
 
-    const journalBg = this.add.circle(journalX, journalY, iconRadius, 0x22314f, 0.95)
-      .setStrokeStyle(1.2, 0x6d84bb, 0.8)
-      .setDepth(20)
-      .setInteractive({ useHandCursor: true });
-    const journalIcon = this.add.text(journalX, journalY, '📜', {
-      fontSize: `${Phaser.Math.Clamp(iconRadius + 4, 14, 22)}px`,
-    }).setOrigin(0.5).setPadding(0, 3, 0, 0).setDepth(21);
+    // Bg
+    const journalBg = this.add.circle(journalX, journalY, iconRadius, 0x22314f, 0.95).setStrokeStyle(1.2, 0x6d84bb, 0.8).setDepth(20).setInteractive({ useHandCursor: true });
+    const shopBg = this.add.circle(shopX, shopY, iconRadius, 0x3a0ca3, 0.95).setStrokeStyle(1.2, 0xb29dff, 0.8).setDepth(20).setInteractive({ useHandCursor: true });
+    const settingsBg = this.add.circle(settingsX, settingsY, iconRadius, 0x1f2937, 0.95).setStrokeStyle(1.2, 0x8b5cf6, 0.8).setDepth(20).setInteractive({ useHandCursor: true });
 
-    const shopBg = this.add.circle(shopX, shopY, iconRadius, 0x3a0ca3, 0.95)
-      .setStrokeStyle(1.2, 0xb29dff, 0.8)
-      .setDepth(20)
-      .setInteractive({ useHandCursor: true });
-    const shopIcon = this.add.text(shopX, shopY, '🛒', {
-      fontSize: `${Phaser.Math.Clamp(iconRadius + 4, 14, 22)}px`,
-    }).setOrigin(0.5).setPadding(0, 3, 0, 0).setDepth(21);
+    // Icons
+    const iconStyle = { fontSize: `${Phaser.Math.Clamp(iconRadius + 4, 14, 22)}px` };
+    const journalIcon = this.add.text(journalX, journalY, '📜', iconStyle).setOrigin(0.5).setPadding(0, 3, 0, 0).setDepth(21).setInteractive({ useHandCursor: true });
+    const shopIcon = this.add.text(shopX, shopY, '🛒', iconStyle).setOrigin(0.5).setPadding(0, 3, 0, 0).setDepth(21).setInteractive({ useHandCursor: true });
+    const settingsIcon = this.add.text(settingsX, settingsY, '⚙️', iconStyle).setOrigin(0.5).setPadding(0, 3, 0, 0).setDepth(21).setInteractive({ useHandCursor: true });
+
+    // Events
+    journalBg.on('pointerover', () => journalBg.setFillStyle(0x2d4268, 0.98)).on('pointerout', () => journalBg.setFillStyle(0x22314f, 0.95)).on('pointerdown', () => this.launchPanel('EventHistoryPanel'));
+    journalIcon.on('pointerdown', () => this.launchPanel('EventHistoryPanel'));
+    
+    shopBg.on('pointerover', () => shopBg.setFillStyle(0x5a189a, 0.98)).on('pointerout', () => shopBg.setFillStyle(0x3a0ca3, 0.95)).on('pointerdown', () => this.launchPanel('PremiumShopPanel'));
+    shopIcon.on('pointerdown', () => this.launchPanel('PremiumShopPanel'));
+    
+    settingsBg.on('pointerover', () => settingsBg.setFillStyle(0x374151, 0.98)).on('pointerout', () => settingsBg.setFillStyle(0x1f2937, 0.95)).on('pointerdown', () => this.launchPanel('SettingsPanel'));
+    settingsIcon.on('pointerdown', () => this.launchPanel('SettingsPanel'));
 
     if (!isMobile) {
-      const hintStyle: Phaser.Types.GameObjects.Text.TextStyle = {
-        fontFamily: 'Arial',
-        fontSize: `${RS.tinyFs(width) - 2}px`,
-        color: '#b5b8d6',
-      };
+      const hintStyle = { fontFamily: 'Arial', fontSize: `${RS.tinyFs(width) - 2}px`, color: '#b5b8d6' };
       this.add.text(journalX, Math.min(panelY + panelH - 2, journalY + iconRadius + 3), 'Журнал', hintStyle).setOrigin(0.5, 0).setDepth(21);
       this.add.text(shopX, Math.min(panelY + panelH - 2, shopY + iconRadius + 3), 'Магазин', hintStyle).setOrigin(0.5, 0).setDepth(21);
+      this.add.text(settingsX, Math.min(panelY + panelH - 2, settingsY + iconRadius + 3), 'Настр.', hintStyle).setOrigin(0.5, 0).setDepth(21);
     }
-
-    journalBg.on('pointerover', () => journalBg.setFillStyle(0x2d4268, 0.98));
-    journalBg.on('pointerout', () => journalBg.setFillStyle(0x22314f, 0.95));
-    journalBg.on('pointerdown', () => this.launchPanel('EventHistoryPanel'));
-
-    shopBg.on('pointerover', () => shopBg.setFillStyle(0x5a189a, 0.98));
-    shopBg.on('pointerout', () => shopBg.setFillStyle(0x3a0ca3, 0.95));
-    shopBg.on('pointerdown', () => this.launchPanel('PremiumShopPanel'));
-
-    journalIcon.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.launchPanel('EventHistoryPanel'));
-    shopIcon.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.launchPanel('PremiumShopPanel'));
   }
 
   private updateAll() {
@@ -1562,9 +1563,7 @@ export default class HubScene extends Phaser.Scene {
         const gradePass = result.grade === 'S' || result.grade === 'A' || result.grade === 'B';
         const gradeIsGood = result.levelUpQualified ?? gradePass;
         if (gradeIsGood) {
-          import('../core/YandexAds').then(({ YandexAds }) => {
-            YandexAds.checkSkillUpgradeAd(() => {
-              gsm.addSkillLevel(skillKey, 1);
+          gsm.addSkillLevel(skillKey, 1);
               // Store quality bonus for next track release
               if (result.qualityBonus > 0) gsm.addTrackQualityBonus(result.qualityBonus);
               UIFactory.createFeedbackToast(
@@ -1579,9 +1578,8 @@ export default class HubScene extends Phaser.Scene {
               const dayEnded = gsm.applyActionEffects(15, {});
               if (!dayEnded) {
                 this.updateAll();
+                this.offerRewardedSkillTrainingBonus(skillKey, label, result.qualityBonus);
               }
-            });
-          });
         } else {
           UIFactory.createFeedbackToast(
             this,
@@ -1597,6 +1595,47 @@ export default class HubScene extends Phaser.Scene {
           }
         }
       },
+    });
+  }
+
+  private offerRewardedSkillTrainingBonus(
+    skillKey: keyof PlayerState['skills'],
+    label: string,
+    qualityBonus: number,
+  ) {
+    let adClaimed = false;
+    const qualityLine = qualityBonus > 0 ? ` и +${qualityBonus}% бонуса трека` : '';
+    const rewardLine = `+1 уровень ${label}${qualityLine}`;
+
+    this.time.delayedCall(160, () => {
+      if (!this.scene.isActive('HubScene') || this.scene.isActive('ResultRewardModal')) {
+        return;
+      }
+
+      this.scene.launch('ResultRewardModal', {
+        title: 'Итоги тренировки',
+        baseRewardLines: [
+          `Основная награда уже получена: +1 уровень ${label}`,
+          qualityBonus > 0 ? `Бонус следующего трека: +${qualityBonus}%` : 'Бонус трека: без изменений',
+        ],
+        adDescription: 'Это необязательная реклама после тренировки. Доходы здесь не удваиваются.',
+        adButtonText: `Смотреть рекламу: получить дополнительный тренировочный бонус ${rewardLine}`,
+        continueText: 'Продолжить без рекламы',
+        onReward: () => {
+          if (adClaimed) {
+            return;
+          }
+          adClaimed = true;
+          const gsm = GameStateManager.getInstance();
+          gsm.addSkillLevel(skillKey, 1);
+          if (qualityBonus > 0) {
+            gsm.addTrackQualityBonus(qualityBonus);
+          }
+          gsm.save();
+          this.updateAll();
+        },
+      });
+      this.scene.bringToTop('ResultRewardModal');
     });
   }
 
