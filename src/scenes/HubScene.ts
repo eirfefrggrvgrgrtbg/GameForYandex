@@ -721,7 +721,7 @@ const leftX  = panelX + Math.round(panelW * 0.04);
       if (state.stage === 1 && state.examsPassed === 0) {
         cards.push({
           title: I18n.t('Засесть за Учебу'),
-          sub: 'Поднять готовность к срезам и выпускным экзаменам.',
+          sub: I18n.t('Поднять готовность к срезам и выпускным экзаменам.'),
           icon: '📚',
           allowedPhases: ['Morning', 'Day', 'Evening'],
           disabledReason: this.getActionUnavailableReason('do_homework', state),
@@ -729,7 +729,7 @@ const leftX  = panelX + Math.round(panelW * 0.04);
         });
       }
       cards.push({
-        title: I18n.t('Сон и отдых'), sub: 'Пропустить фазу, снять стресс и выгорание', icon: '🛌',
+        title: I18n.t('Сон и отдых'), sub: I18n.t('Пропустить фазу, снять стресс и выгорание'), icon: '🛌',
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => {
           const current = gsm.getState();
