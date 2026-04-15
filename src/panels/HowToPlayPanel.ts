@@ -14,32 +14,32 @@ const INTRO = 'Добро пожаловать в Musicloud! Твоя цель -
 const HELP_SECTIONS: HelpSection[] = [
   {
     icon: '🎤',
-    title: 'Создание треков',
+    title: I18n.t('Создание треков'),
     body: 'Выбирай тему, создавай текст, биты и своди трек. Шанс успеха зависит от навыков, качества записи и текущего настроения. Выпускай треки, чтобы получать фанатов, просмотры и игровые деньги.',
   },
   {
     icon: '⚡',
-    title: 'Энергия и выгорание',
+    title: I18n.t('Энергия и выгорание'),
     body: 'Каждое действие тратит энергию. Если энергия упадет до нуля, день закончится. Долгая работа без отдыха повышает стресс, а высокий стресс снижает эффективность действий.',
   },
   {
     icon: '🎓',
-    title: 'Первый этап: школа',
+    title: I18n.t('Первый этап: школа'),
     body: 'В начале нужно совмещать музыку и учебу. Готовься к экзаменам, подрабатывай и постепенно улучшай навыки. Серьезное отношение к школе помогает спокойнее перейти к следующему этапу.',
   },
   {
     icon: '⭐',
-    title: I18n.t(I18n.t('Популярность')),
+    title: I18n.t('Популярность'),
     body: 'Чем выше популярность и больше фанатов, тем больше дохода дают релизы. Набирай аудиторию, открывай концерты, клипы, совместные треки и туры.',
   },
   {
     icon: '🛒',
-    title: 'Магазины',
+    title: I18n.t('Магазины'),
     body: 'Обычный магазин использует игровые доллары для оборудования. Премиум-раздел использует реальные покупки Яндекс Игр и не списывает игровые деньги.',
   },
   {
     icon: '💡',
-    title: 'Совет',
+    title: I18n.t('Совет'),
     body: 'Сначала подтягивай навыки дома, выпускай демо-треки, следи за энергией и настроением. Если интерфейс не помещается, прокручивай список колесом мыши или свайпом.',
   },
 ];
@@ -83,7 +83,7 @@ export default class HowToPlayPanel extends Phaser.Scene {
     this.add.rectangle(0, 0, width, height, 0x000000, 0.46).setOrigin(0).setInteractive();
     this.add.rectangle(width / 2, 0, width, 4, 0x9d4edd, 0.95).setOrigin(0.5, 0);
 
-    UIFactory.createHeader(this, I18n.t(I18n.t('КАК ИГРАТЬ')), width);
+    UIFactory.createHeader(this, I18n.t('КАК ИГРАТЬ'), width);
 
     const frame = this.add.graphics();
     frame.fillStyle(0x151025, 0.94);
@@ -181,7 +181,7 @@ export default class HowToPlayPanel extends Phaser.Scene {
       setScroll(listTop - content.y + dy * 0.45);
     });
 
-    UIFactory.createCloseButton(this, width, height, I18n.t(I18n.t('НАЗАД')), () => {
+    UIFactory.createCloseButton(this, width, height, I18n.t('НАЗАД'), () => {
       this.scene.stop();
       this.scene.resume('MainMenuScene');
     });

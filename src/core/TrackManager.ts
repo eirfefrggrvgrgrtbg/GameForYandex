@@ -1,3 +1,4 @@
+import { I18n } from '../i18n/I18n';
 /**
  * TrackManager.ts — Manages all released tracks, best track, and stat accumulation.
  * Now includes post-release lifecycle: gradual metric accrual, delayed critics, deferred payouts.
@@ -260,10 +261,10 @@ export class TrackManager {
   applyReleaseAdBoost(trackId: string): { ok: boolean; message: string; addedViews: number } {
     const track = this.getTrackById(trackId);
     if (!track || !track.result) {
-      return { ok: false, message: 'Трек ещё не прошёл ревью.', addedViews: 0 };
+      return { ok: false, message: I18n.t('Трек ещё не прошёл ревью.'), addedViews: 0 };
     }
     if (track.adBoosted) {
-      return { ok: false, message: 'Рекламный буст уже применён к этому треку.', addedViews: 0 };
+      return { ok: false, message: I18n.t('Рекламный буст уже применён к этому треку.'), addedViews: 0 };
     }
 
     // Apply uniform x1.5 boost to ALL accrued metrics and remaining expected values
@@ -294,7 +295,7 @@ export class TrackManager {
     const addedViews = track.accruedViews - prevViews;
     return {
       ok: true,
-      message: `Рекламный буст ×1.5: +${addedViews} просмотров, +50% фанатов, популярности и дохода.`,
+      message: I18n.t(`Рекламный буст ×1.5: +${addedViews} просмотров, +50% фанатов, популярности и дохода.`),
       addedViews,
     };
   }
@@ -989,9 +990,9 @@ export class TrackManager {
     baseRoyalty: number = 0
   ): { success: boolean; viewsGained: number; fansGained: number; royaltyGained: number; message: string } {
     const track = this.tracks.find(t => t.id === trackId);
-    if (!track) return { success: false, viewsGained: 0, fansGained: 0, royaltyGained: 0, message: 'Трек не найден.' };
-    if (track.hasShotClip) return { success: false, viewsGained: 0, fansGained: 0, royaltyGained: 0, message: 'На этот трек уже снят клип.' };
-    if (!track.result) return { success: false, viewsGained: 0, fansGained: 0, royaltyGained: 0, message: 'Сначала дождись оценки критиков.' };
+    if (!track) return { success: false, viewsGained: 0, fansGained: 0, royaltyGained: 0, message: I18n.t('Трек не найден.') };
+    if (track.hasShotClip) return { success: false, viewsGained: 0, fansGained: 0, royaltyGained: 0, message: I18n.t('На этот трек уже снят клип.') };
+    if (!track.result) return { success: false, viewsGained: 0, fansGained: 0, royaltyGained: 0, message: I18n.t('Сначала дождись оценки критиков.') };
 
     track.hasShotClip = true;
 

@@ -1,3 +1,4 @@
+import { I18n } from '../i18n/I18n';
 export interface StageInfo {
   level: number;
   name: string;
@@ -12,7 +13,7 @@ export interface StageInfo {
 export const STAGE_DEFINITIONS: StageInfo[] = [
   {
     level: 1,
-    name: 'Школа и первая популярность',
+    name: I18n.t('Школа и первая популярность'),
     nameRu: 'Начало пути',
     fansRequired: 0,
     storyGoal: 'Накопить на первую аппаратуру и доказать семье, что музыка — это серьезно.',
@@ -22,7 +23,7 @@ export const STAGE_DEFINITIONS: StageInfo[] = [
   },
   {
     level: 2,
-    name: 'Локальная звезда',
+    name: I18n.t('Локальная звезда'),
     nameRu: 'Съемная квартира',
     fansRequired: 250,
     storyGoal: 'Удержаться на плаву одному. Оплачивать жилье и не вернуться домой с позором.',
@@ -32,7 +33,7 @@ export const STAGE_DEFINITIONS: StageInfo[] = [
   },
   {
     level: 3,
-    name: 'Звезда города',
+    name: I18n.t('Звезда города'),
     nameRu: 'Проблемы семьи',
     fansRequired: 3000,
     storyGoal: 'Помочь семье закрыть внезапные расходы и собрать профессиональную студию.',
@@ -42,7 +43,7 @@ export const STAGE_DEFINITIONS: StageInfo[] = [
   },
   {
     level: 4,
-    name: 'Почти легенда',
+    name: I18n.t('Почти легенда'),
     nameRu: 'Кабальный контракт',
     fansRequired: 35000,
     storyGoal: 'Пробиться в топ-чарты и откупиться от невыгодного контракта с ранним продюсером.',
@@ -52,7 +53,7 @@ export const STAGE_DEFINITIONS: StageInfo[] = [
   },
   {
     level: 5,
-    name: 'Топ-1 артист',
+    name: I18n.t('Топ-1 артист'),
     nameRu: 'Вершина Мира',
     fansRequired: 500000,
     storyGoal: 'Заработать статус легенды индустрии и сколотить миллионный капитал для будущих поколений.',

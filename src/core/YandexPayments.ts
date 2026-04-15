@@ -1,3 +1,4 @@
+import { I18n } from '../i18n/I18n';
 import { GameStateManager, type PremiumUpgradeKey } from './GameStateManager';
 import { YandexAds } from './YandexAds';
 
@@ -107,7 +108,7 @@ export class YandexPayments {
 
   static async restorePurchases(): Promise<{ restored: PremiumUpgradeKey[]; message: string }> {
     if (!this.payments) {
-      return { restored: [], message: 'Платежи Яндекс Игр сейчас недоступны.' };
+      return { restored: [], message: I18n.t('Платежи Яндекс Игр сейчас недоступны.') };
     }
 
     try {
@@ -138,7 +139,7 @@ export class YandexPayments {
       };
     } catch (err) {
       console.warn('[YandexPayments] Failed to restore purchases:', err);
-      return { restored: [], message: 'Не удалось получить список покупок.' };
+      return { restored: [], message: I18n.t('Не удалось получить список покупок.') };
     }
   }
 
@@ -148,7 +149,7 @@ export class YandexPayments {
       return {
         ok: true,
         status: 'already-owned',
-        message: 'Улучшение уже куплено и активно.',
+        message: I18n.t('Улучшение уже куплено и активно.'),
       };
     }
 
@@ -157,7 +158,7 @@ export class YandexPayments {
       return {
         ok: false,
         status: 'error',
-        message: 'Товар не найден в конфигурации игры.',
+        message: I18n.t('Товар не найден в конфигурации игры.'),
       };
     }
 
@@ -165,7 +166,7 @@ export class YandexPayments {
       return {
         ok: false,
         status: 'unavailable',
-        message: 'Платежи Яндекс Игр сейчас недоступны. Попробуйте открыть игру на платформе Яндекс Игр.',
+        message: I18n.t('Платежи Яндекс Игр сейчас недоступны. Попробуйте открыть игру на платформе Яндекс Игр.'),
       };
     }
 

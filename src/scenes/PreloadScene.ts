@@ -1,3 +1,4 @@
+import { I18n } from '../i18n/I18n';
 import Phaser from 'phaser';
 
 export default class PreloadScene extends Phaser.Scene {
@@ -18,7 +19,7 @@ export default class PreloadScene extends Phaser.Scene {
     const loadingText = this.make.text({
         x: width / 2,
         y: height / 2 - 50,
-      text: 'Загрузка...',
+      text: I18n.t('Загрузка...'),
         style: {
             font: '20px monospace',
             color: '#ffffff'

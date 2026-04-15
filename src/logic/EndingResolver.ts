@@ -1,3 +1,4 @@
+import { I18n } from '../i18n/I18n';
 import { PlayerState } from '../core/PlayerState';
 import { StageProgression } from './StageProgression';
 
@@ -23,7 +24,7 @@ export interface EndingInfo {
 export const ENDING_DEFINITIONS: Record<EndingType, EndingInfo> = {
   factory_failure: {
     id: 'factory_failure',
-    title: 'Рабочий на заводе',
+    title: I18n.t('Рабочий на заводе'),
     titleRu: 'Рабочий на заводе',
     category: 'BAD',
     summary: 'Ты так и не стал рэпером. Мечты остались мечтами.',
@@ -37,7 +38,7 @@ export const ENDING_DEFINITIONS: Record<EndingType, EndingInfo> = {
   },
   died_nobody: {
     id: 'died_nobody',
-    title: 'Сгорел дотла',
+    title: I18n.t('Сгорел дотла'),
     titleRu: 'Сгорел дотла',
     category: 'BAD',
     summary: 'Индустрия разжевала тебя и выплюнула.',
@@ -51,7 +52,7 @@ export const ENDING_DEFINITIONS: Record<EndingType, EndingInfo> = {
   },
   local_nobody: {
     id: 'local_nobody',
-    title: 'Локальный никто',
+    title: I18n.t('Локальный никто'),
     titleRu: 'Локальный никто',
     category: 'NEUTRAL',
     summary: 'Маленькая фан-база, стабильность, но не прорыв.',
@@ -65,7 +66,7 @@ export const ENDING_DEFINITIONS: Record<EndingType, EndingInfo> = {
   },
   city_star: {
     id: 'city_star',
-    title: 'Звезда города',
+    title: I18n.t('Звезда города'),
     titleRu: 'Звезда города',
     category: 'GOOD',
     summary: 'Уважаемый артист в своём городе. Стабильная карьера.',
@@ -79,7 +80,7 @@ export const ENDING_DEFINITIONS: Record<EndingType, EndingInfo> = {
   },
   almost_legend: {
     id: 'almost_legend',
-    title: 'Почти легенда',
+    title: I18n.t('Почти легенда'),
     titleRu: 'Почти легенда',
     category: 'GREAT',
     summary: 'Национальное признание, туры, награды, солидное наследие.',
@@ -93,7 +94,7 @@ export const ENDING_DEFINITIONS: Record<EndingType, EndingInfo> = {
   },
   top_artist: {
     id: 'top_artist',
-    title: 'Топ-артист',
+    title: I18n.t('Топ-артист'),
     titleRu: 'Топ-артист',
     category: 'EXCELLENT',
     summary: 'Номер один. Слава и высокий темп. Но какой ценой?',
@@ -107,7 +108,7 @@ export const ENDING_DEFINITIONS: Record<EndingType, EndingInfo> = {
   },
   thailand: {
     id: 'thailand',
-    title: 'Пауза у океана',
+    title: I18n.t('Пауза у океана'),
     titleRu: 'Пауза у океана',
     category: 'IDEAL',
     summary: 'Покорил мир, заработал состояние, ушёл на пике. Живёшь мечтой.',

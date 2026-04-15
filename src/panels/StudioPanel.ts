@@ -8,13 +8,13 @@ import { I18n } from '../i18n/I18n';
 
 /*
 const SETUP_SKILL_LABELS: Record<SetupSkillKey, string> = {
-  text: I18n.t(I18n.t('Текст')),
-  beatmaking: I18n.t(I18n.t('Биты')),
-  flow: I18n.t(I18n.t('Флоу')),
-  mixing: I18n.t(I18n.t('Сведение')),
-  promotion: I18n.t(I18n.t('Промо')),
-  visual: I18n.t(I18n.t('Визуал')),
-  performance: I18n.t(I18n.t('Харизма')),
+  text: I18n.t('Текст'),
+  beatmaking: I18n.t('Биты'),
+  flow: I18n.t('Флоу'),
+  mixing: I18n.t('Сведение'),
+  promotion: I18n.t('Промо'),
+  visual: I18n.t('Визуал'),
+  performance: I18n.t('Харизма'),
 };
 */
 
@@ -249,7 +249,7 @@ export default class StudioPanel extends BasePanel {
       cta.on('pointerdown', () => {
         UIFactory.createFeedbackToast(
           this, width / 2, RS.closeBtnY(height),
-          I18n.t(I18n.t('ЗАБЛОКИРОВАНО')), `Погаси долг: $${debt.debt}`, true,
+          I18n.t('ЗАБЛОКИРОВАНО'), `Погаси долг: $${debt.debt}`, true,
         );
       });
     }

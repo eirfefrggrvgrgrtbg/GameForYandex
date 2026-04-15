@@ -47,7 +47,7 @@ export interface DifficultyConfig {
 const TIER_CONFIGS: DifficultyConfig[] = [
   // Tier 0 — lvl 0-9 — Новичок
   {
-    tier: 0, label: 'Новичок', accentHex: '#88CCFF', accentColor: 0x88CCFF,
+    tier: 0, label: I18n.t('Новичок'), accentHex: '#88CCFF', accentColor: 0x88CCFF,
     tapDuration: 6000, tapTarget: 30, tapFakeZones: 0, tapZoneMoving: false,
     holdDuration: 8700, holdZoneFrac: 0.40, holdZoneMoving: false, holdFakeZone: false,
     timingRounds: 5, barSpeed: 1.05, timingZoneFrac: 0.25, timingFakeZones: false,
@@ -55,7 +55,7 @@ const TIER_CONFIGS: DifficultyConfig[] = [
   },
   // Tier 1 — lvl 10-19 — Любитель
   {
-    tier: 1, label: 'Любитель', accentHex: '#66FF99', accentColor: 0x66FF99,
+    tier: 1, label: I18n.t('Любитель'), accentHex: '#66FF99', accentColor: 0x66FF99,
     tapDuration: 5300, tapTarget: 39, tapFakeZones: 0, tapZoneMoving: false,
     holdDuration: 8000, holdZoneFrac: 0.36, holdZoneMoving: false, holdFakeZone: false,
     timingRounds: 6, barSpeed: 1.43, timingZoneFrac: 0.20, timingFakeZones: false,
@@ -63,7 +63,7 @@ const TIER_CONFIGS: DifficultyConfig[] = [
   },
   // Tier 2 — lvl 20-29 — Средний
   {
-    tier: 2, label: I18n.t(I18n.t('Средний')), accentHex: '#FFDD44', accentColor: 0xFFDD44,
+    tier: 2, label: I18n.t('Средний'), accentHex: '#FFDD44', accentColor: 0xFFDD44,
     tapDuration: 4700, tapTarget: 48, tapFakeZones: 1, tapZoneMoving: false,
     holdDuration: 7300, holdZoneFrac: 0.31, holdZoneMoving: false, holdFakeZone: false,
     timingRounds: 6, barSpeed: 1.88, timingZoneFrac: 0.16, timingFakeZones: false,
@@ -71,7 +71,7 @@ const TIER_CONFIGS: DifficultyConfig[] = [
   },
   // Tier 3 — lvl 30-39 — Профи
   {
-    tier: 3, label: 'Профи', accentHex: '#FF8844', accentColor: 0xFF8844,
+    tier: 3, label: I18n.t('Профи'), accentHex: '#FF8844', accentColor: 0xFF8844,
     tapDuration: 4300, tapTarget: 57, tapFakeZones: 1, tapZoneMoving: false,
     holdDuration: 6700, holdZoneFrac: 0.24, holdZoneMoving: true, holdFakeZone: true,
     timingRounds: 8, barSpeed: 2.48, timingZoneFrac: 0.12, timingFakeZones: true,
@@ -79,7 +79,7 @@ const TIER_CONFIGS: DifficultyConfig[] = [
   },
   // Tier 4 — lvl 40-49 — Эксперт
   {
-    tier: 4, label: 'Эксперт', accentHex: '#FF4488', accentColor: 0xFF4488,
+    tier: 4, label: I18n.t('Эксперт'), accentHex: '#FF4488', accentColor: 0xFF4488,
     tapDuration: 4000, tapTarget: 18, tapFakeZones: 2, tapZoneMoving: true,
     holdDuration: 6300, holdZoneFrac: 0.19, holdZoneMoving: true, holdFakeZone: true,
     timingRounds: 9, barSpeed: 3.23, timingZoneFrac: 0.08, timingFakeZones: true,
@@ -87,7 +87,7 @@ const TIER_CONFIGS: DifficultyConfig[] = [
   },
   // Tier 5 — lvl 50 — Легенда
   {
-    tier: 5, label: I18n.t(I18n.t('Легенда')), accentHex: '#FFD700', accentColor: 0xFFD700,
+    tier: 5, label: I18n.t('Легенда'), accentHex: '#FFD700', accentColor: 0xFFD700,
     tapDuration: 3050, tapTarget: 9, tapFakeZones: 2, tapZoneMoving: true,
     holdDuration: 5000, holdZoneFrac: 0.13, holdZoneMoving: true, holdFakeZone: true,
     timingRounds: 13, barSpeed: 4.95, timingZoneFrac: 0.05, timingFakeZones: true,

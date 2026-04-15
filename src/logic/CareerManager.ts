@@ -1,3 +1,4 @@
+import { I18n } from '../i18n/I18n';
 import { GameStateManager } from '../core/GameStateManager';
 import { TrackManager } from '../core/TrackManager';
 import type { ConcertAnswerEffects, ConcertTier } from '../data/ConcertScenarios';
@@ -59,7 +60,7 @@ type TierBase = {
 
 const TIER_BASE: Record<ConcertTier, TierBase> = {
   niche: {
-    title: 'Нишевый концерт',
+    title: I18n.t('Нишевый концерт'),
     venue: 'Небольшой клуб',
     riskLabel: 'Низкий',
     questionCount: 3,
@@ -77,7 +78,7 @@ const TIER_BASE: Record<ConcertTier, TierBase> = {
     },
   },
   medium: {
-    title: 'Средний концерт',
+    title: I18n.t('Средний концерт'),
     venue: 'Клубная площадка',
     riskLabel: 'Средний',
     questionCount: 5,
@@ -95,7 +96,7 @@ const TIER_BASE: Record<ConcertTier, TierBase> = {
     },
   },
   high: {
-    title: 'Высокий концерт',
+    title: I18n.t('Высокий концерт'),
     venue: 'Большая арена',
     riskLabel: 'Высокий',
     questionCount: 7,
@@ -403,7 +404,7 @@ export class CareerManager {
         success: true,
         fansGained: fansGain,
         moneyGained: moneyGain,
-        message: `Успешный тур! Билеты распроданы, фанаты счастливы. +${fansGain} фанатов, +$${moneyGain}.`
+        message: I18n.t(`Успешный тур! Билеты распроданы, фанаты счастливы. +${fansGain} фанатов, +$${moneyGain}.`)
       };
     }
 
@@ -412,7 +413,7 @@ export class CareerManager {
       success: false,
       fansGained: 0,
       moneyGained: 0,
-      message: 'Тур прошел тяжело: отмены концертов, сложные переговоры, большие расходы и стресс.'
+      message: I18n.t('Тур прошел тяжело: отмены концертов, сложные переговоры, большие расходы и стресс.')
     };
   }
 }

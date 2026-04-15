@@ -45,7 +45,7 @@ export class YandexLeaderboards {
         authorized: false,
         submittedScore: false,
         submittedTime: false,
-        message: 'Лидерборды недоступны в этой среде.',
+        message: I18n.t('Лидерборды недоступны в этой среде.'),
       };
     }
 
@@ -55,7 +55,7 @@ export class YandexLeaderboards {
         authorized: false,
         submittedScore: false,
         submittedTime: false,
-        message: 'Войдите в аккаунт Яндекса, чтобы сохранить результат.',
+        message: I18n.t('Войдите в аккаунт Яндекса, чтобы сохранить результат.'),
       };
     }
 
@@ -106,7 +106,7 @@ export class YandexLeaderboards {
         entries: [],
         playerEntry: null,
         status: 'unavailable',
-        message: 'Таблица лидеров недоступна.',
+        message: I18n.t('Таблица лидеров недоступна.'),
       };
     }
 
@@ -251,7 +251,7 @@ export class YandexLeaderboards {
       player.publicName ||
       player.name ||
       player.uniqueID ||
-      I18n.t(I18n.t('Игрок'));
+      I18n.t('Игрок');
 
     return {
       rank,

@@ -143,14 +143,14 @@ export default class CareerSummaryPanel extends Phaser.Scene {
     };
 
     // ── SECTION 1: КАРЬЕРА ───────────────────────────────────────────────────
-    cy = sectionHead(I18n.t(I18n.t('Карьера')), cy);
+    cy = sectionHead(I18n.t('Карьера'), cy);
 
     cy = statRow('Дней сыграно', `${this.stats.daysPlayed}`, cy);
     cy = statRow('Финальный этап', `${this.stats.finalStage} / 5`, cy,
       this.stats.finalStage >= 5 ? '#44dd88' : '#e8eaf0');
-    cy = statRow(I18n.t(I18n.t('Фанаты')), this.stats.finalFans.toLocaleString('ru-RU'), cy, '#88ccff');
-    cy = statRow(I18n.t(I18n.t('Деньги')), `$${this.stats.finalMoney.toLocaleString('ru-RU')}`, cy, '#f5c842');
-    cy = statRow(I18n.t(I18n.t('Популярность')), `${this.stats.finalFans > 0 ? Math.min(100, Math.round(this.stats.finalFans / 1000)) : 0}%`, cy);
+    cy = statRow(I18n.t('Фанаты'), this.stats.finalFans.toLocaleString('ru-RU'), cy, '#88ccff');
+    cy = statRow(I18n.t('Деньги'), `$${this.stats.finalMoney.toLocaleString('ru-RU')}`, cy, '#f5c842');
+    cy = statRow(I18n.t('Популярность'), `${this.stats.finalFans > 0 ? Math.min(100, Math.round(this.stats.finalFans / 1000)) : 0}%`, cy);
 
     cy += 10;
 
@@ -178,12 +178,12 @@ export default class CareerSummaryPanel extends Phaser.Scene {
 
     const bars: [string, number, number][] = [
       ['Этапы', this.score.stagePoints, 0x44dd88],
-      [I18n.t(I18n.t('Фанаты')), this.score.fansPoints, 0x4488ff],
-      [I18n.t(I18n.t('Деньги')), this.score.moneyPoints, 0xf5c842],
-      [I18n.t(I18n.t('Релизы')), this.score.releasesPoints, 0xcc44ff],
-      [I18n.t(I18n.t('Концерты')), this.score.concertsPoints, 0xff6644],
-      [I18n.t(I18n.t('Туры')), this.score.toursPoints, 0x44ccff],
-      [I18n.t(I18n.t('Навыки')), this.score.skillsPoints, 0xaaddaa],
+      [I18n.t('Фанаты'), this.score.fansPoints, 0x4488ff],
+      [I18n.t('Деньги'), this.score.moneyPoints, 0xf5c842],
+      [I18n.t('Релизы'), this.score.releasesPoints, 0xcc44ff],
+      [I18n.t('Концерты'), this.score.concertsPoints, 0xff6644],
+      [I18n.t('Туры'), this.score.toursPoints, 0x44ccff],
+      [I18n.t('Навыки'), this.score.skillsPoints, 0xaaddaa],
     ];
     bars.forEach(([label, pts, col]) => {
       cy = barRow(label, pts, maxPts, col, cy);

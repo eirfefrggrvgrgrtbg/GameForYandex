@@ -21,7 +21,7 @@ const STATUS_COLORS: Record<TrackReleaseResult['status'], string> = {
 const STATUS_SHORT: Record<TrackReleaseResult['status'], string> = {
   flop: 'ФЛОП',
   norm: 'НОРМ',
-  hit: I18n.t(I18n.t('ХИТ')),
+  hit: I18n.t('ХИТ'),
 };
 
 export default class TrackHistoryPanel extends Phaser.Scene {

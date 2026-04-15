@@ -17,7 +17,7 @@ export default class TourPanel extends BasePanel {
   private contentHeight: number = 0;
 
   constructor() {
-    super('TourPanel', I18n.t(I18n.t('Туры')));
+    super('TourPanel', I18n.t('Туры'));
     this.isActionsAutoRendered = false;
   }
 
@@ -36,7 +36,7 @@ export default class TourPanel extends BasePanel {
     const _availableHeight = bottomSafeY - topSafeY;
 
     // Header logic (Верхний блок)
-    const _headerTitle = this.add.text(width / 2, topSafeY, I18n.t(I18n.t('ВЫБОР ТУРА')), {
+    const _headerTitle = this.add.text(width / 2, topSafeY, I18n.t('ВЫБОР ТУРА'), {
       fontFamily: 'Arial',
       fontSize: `${RS.titleFs(width)}px`,
       color: '#ffffff',
@@ -44,7 +44,7 @@ export default class TourPanel extends BasePanel {
       letterSpacing: 2
     }).setOrigin(0.5);
 
-    const _subText = this.add.text(width / 2, topSafeY + height * 0.04, I18n.t(I18n.t('Зарабатывай деньги и репутацию')), {
+    const _subText = this.add.text(width / 2, topSafeY + height * 0.04, I18n.t('Зарабатывай деньги и репутацию'), {
       fontFamily: 'Arial',
       fontSize: `${RS.captionFs(width)}px`,
       color: '#7a85ad',
@@ -58,7 +58,7 @@ export default class TourPanel extends BasePanel {
 
     // Mock data for tours
     const tours = [
-      { id: 'russia', name: I18n.t(I18n.t('ТУР ПО РОССИИ')), desc: 'Быстрый челлендж: решай простые примеры\nи поднимай деньги с ответов.', isAvailable: true }
+      { id: 'russia', name: I18n.t('ТУР ПО РОССИИ'), desc: 'Быстрый челлендж: решай простые примеры\nи поднимай деньги с ответов.', isAvailable: true }
     ];
 
     // Grid / List responsive logic (1-2 columns)
@@ -135,7 +135,7 @@ export default class TourPanel extends BasePanel {
 
       const btnHit = this.add.rectangle(btnX + btnW / 2, btnY + btnH / 2, btnW, btnH, 0x0, 0)
         .setInteractive({ useHandCursor: true });
-      const btnText = this.add.text(btnX + btnW / 2, btnY + btnH / 2, I18n.t(I18n.t('НАЧАТЬ')), {
+      const btnText = this.add.text(btnX + btnW / 2, btnY + btnH / 2, I18n.t('НАЧАТЬ'), {
         font: `bold ${RS.buttonFs(width)}px Arial`, color: '#151515',
       }).setOrigin(0.5);
 
@@ -248,14 +248,14 @@ export default class TourPanel extends BasePanel {
       }
 
       this.scene.launch('ResultRewardModal', {
-        title: I18n.t(I18n.t('Итоги тура')),
+        title: I18n.t('Итоги тура'),
         baseRewardLines: [
           `Основной доход уже получен: +$${result.earnedMoney}`,
           `Верные ответы: ${result.correctAnswers}/${result.totalQuestions}`,
         ],
         adDescription: 'Это необязательная реклама после результата тура.',
         adButtonText: `Смотреть рекламу: удвоить доход тура +$${result.earnedMoney}`,
-        continueText: I18n.t(I18n.t('Продолжить без рекламы')),
+        continueText: I18n.t('Продолжить без рекламы'),
         onReward: () => {
           if (this.lastResultAdClaimed) {
             return;

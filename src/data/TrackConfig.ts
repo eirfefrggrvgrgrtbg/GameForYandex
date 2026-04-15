@@ -158,7 +158,7 @@ export function getVerdictByScore(criticScore: number): string {
   if (band === 'good') return 'ХОРОШИЙ РЕЛИЗ';
   if (band === 'mid') return 'СРЕДНИЙ РЕЗУЛЬТАТ';
   if (band === 'weak') return 'СЛАБЫЙ РЕЛИЗ';
-  return I18n.t(I18n.t('ПРОВАЛ'));
+  return I18n.t('ПРОВАЛ');
 }
 
 export function getMoodBoostByCriticScore(criticScore: number): number {

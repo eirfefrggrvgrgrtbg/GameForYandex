@@ -1,3 +1,4 @@
+import { I18n } from '../i18n/I18n';
 /**
  * ClipShootingGame — Tap glowing markers to capture "perfect moments" during clip filming.
  * Score 30 points in 60 seconds to get a royalty bonus on your track.
@@ -488,10 +489,10 @@ export default class ClipShootingGame extends Phaser.Scene {
 
     // ── УСПЕХ ─────────────────────────────────────────────────────────────────
     const META: Record<ClipMinigameResult['grade'], { title: string; sub: string; bonusDesc: string; color: string }> = {
-      gold:   { title: 'КЛИП СНЯТ ИДЕАЛЬНО',  sub: 'Все моменты пойманы!',            bonusDesc: '×1.50 к роялти', color: '#ffd166' },
-      silver: { title: 'ХОРОШИЙ КЛИП',         sub: 'Большинство кадров схвачено.',    bonusDesc: '×1.25 к роялти', color: '#88ccff' },
-      bronze: { title: 'СОЙДЁТ',               sub: 'Часть кадров упущена.',           bonusDesc: '×1.10 к роялти', color: '#cc9944' },
-      miss:   { title: 'СЛАБЫЙ КЛИП',          sub: 'Слишком много промахов.',         bonusDesc: 'Без бонуса',     color: '#ff5566' },
+      gold:   { title: I18n.t('КЛИП СНЯТ ИДЕАЛЬНО'),  sub: 'Все моменты пойманы!',            bonusDesc: '×1.50 к роялти', color: '#ffd166' },
+      silver: { title: I18n.t('ХОРОШИЙ КЛИП'),         sub: 'Большинство кадров схвачено.',    bonusDesc: '×1.25 к роялти', color: '#88ccff' },
+      bronze: { title: I18n.t('СОЙДЁТ'),               sub: 'Часть кадров упущена.',           bonusDesc: '×1.10 к роялти', color: '#cc9944' },
+      miss:   { title: I18n.t('СЛАБЫЙ КЛИП'),          sub: 'Слишком много промахов.',         bonusDesc: 'Без бонуса',     color: '#ff5566' },
     };
     const m = META[grade];
 

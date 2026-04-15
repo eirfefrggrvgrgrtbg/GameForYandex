@@ -8,11 +8,11 @@ import { I18n } from '../i18n/I18n';
 function getSkillTierLabel(level: number): { label: string; color: string } {
   const tier = Math.floor((level - 1) / 10);
   const tiers = [
-    { label: 'Новичок',    color: '#aaaaaa' },
-    { label: 'Опытный',    color: '#50e3c2' },
-    { label: 'Мастер',     color: '#ffd166' },
-    { label: 'Эксперт',    color: '#c77dff' },
-    { label: I18n.t(I18n.t('Легенда')),    color: '#ff6b6b' },
+    { label: I18n.t('Новичок'),    color: '#aaaaaa' },
+    { label: I18n.t('Опытный'),    color: '#50e3c2' },
+    { label: I18n.t('Мастер'),     color: '#ffd166' },
+    { label: I18n.t('Эксперт'),    color: '#c77dff' },
+    { label: I18n.t('Легенда'),    color: '#ff6b6b' },
   ];
   return tiers[Math.min(tier, tiers.length - 1)];
 }
@@ -28,7 +28,7 @@ type SkillMeta = {
 
 const SKILL_INFO: Record<keyof PlayerState['skills'], SkillMeta> = {
   text: {
-    title: I18n.t(I18n.t('Текст')),
+    title: I18n.t('Текст'),
     actionLabel: 'Развивать Текст',
     tip: 'Даёт: сильнее лирика и панчи, выше итоговое качество релиза.',
     color: 0xff5c8a,
@@ -36,7 +36,7 @@ const SKILL_INFO: Record<keyof PlayerState['skills'], SkillMeta> = {
     fallbackIcon: '🎤',
   },
   beatmaking: {
-    title: I18n.t(I18n.t('Биты')),
+    title: I18n.t('Биты'),
     actionLabel: 'Развивать Биты',
     tip: 'Даёт: более мощный инструментал, стабильный рост качества треков.',
     color: 0xffc857,
@@ -44,7 +44,7 @@ const SKILL_INFO: Record<keyof PlayerState['skills'], SkillMeta> = {
     fallbackIcon: '🎹',
   },
   flow: {
-    title: I18n.t(I18n.t('Флоу')),
+    title: I18n.t('Флоу'),
     actionLabel: 'Развивать Флоу',
     tip: 'Даёт: лучше подача и ритм, чище запись вокала в студии.',
     color: 0x50e3c2,
@@ -60,7 +60,7 @@ const SKILL_INFO: Record<keyof PlayerState['skills'], SkillMeta> = {
     fallbackIcon: '🎚️',
   },
   visual: {
-    title: I18n.t(I18n.t('Визуал')),
+    title: I18n.t('Визуал'),
     actionLabel: 'Развивать Визуал',
     tip: 'Даёт: клипы и визуальная подача становятся эффективнее, больше охвата.',
     color: 0xc18cff,
@@ -68,7 +68,7 @@ const SKILL_INFO: Record<keyof PlayerState['skills'], SkillMeta> = {
     fallbackIcon: '📸',
   },
   performance: {
-    title: I18n.t(I18n.t('Харизма')),
+    title: I18n.t('Харизма'),
     actionLabel: 'Развивать Харизму',
     tip: 'Даёт: успешнее концерты и туры, выше прибыль и прирост фанатов.',
     color: 0x59f0d5,
@@ -76,7 +76,7 @@ const SKILL_INFO: Record<keyof PlayerState['skills'], SkillMeta> = {
     fallbackIcon: '🎭',
   },
   promotion: {
-    title: I18n.t(I18n.t('Промо')),
+    title: I18n.t('Промо'),
     actionLabel: 'Развивать Промо',
     tip: 'Даёт: выше охват релизов, больше просмотров и монетизации.',
     color: 0xff9b54,
@@ -84,7 +84,7 @@ const SKILL_INFO: Record<keyof PlayerState['skills'], SkillMeta> = {
     fallbackIcon: '📣',
   },
   schoolStudy: {
-    title: I18n.t(I18n.t('Учёба')),
+    title: I18n.t('Учёба'),
     actionLabel: 'Учёба на Home',
     tip: 'Даёт: рост готовности к экзаменам; прокачивается на вкладке Дом.',
     color: 0x7ab8ff,
@@ -474,7 +474,7 @@ export default class SkillsPanel extends Phaser.Scene {
             this,
             this.cameras.main.width / 2,
             this.cameras.main.height - Math.max(92, Math.round(this.cameras.main.height * 0.13)),
-            I18n.t(I18n.t('СЛАБЫЙ РЕЗУЛЬТАТ')),
+            I18n.t('СЛАБЫЙ РЕЗУЛЬТАТ'),
             'За оценку C/F уровень не повышен, но энергия потрачена.',
             true,
           );
@@ -502,14 +502,14 @@ export default class SkillsPanel extends Phaser.Scene {
       }
 
       this.scene.launch('ResultRewardModal', {
-        title: I18n.t(I18n.t('Итоги тренировки')),
+        title: I18n.t('Итоги тренировки'),
         baseRewardLines: [
           `Основная награда уже получена: +1 уровень ${label}`,
           'Доходы в тренировке не удваиваются.',
         ],
         adDescription: 'Это необязательная реклама после результата тренировки.',
         adButtonText: `Смотреть рекламу: получить дополнительный тренировочный бонус +1 уровень ${label}`,
-        continueText: I18n.t(I18n.t('Продолжить без рекламы')),
+        continueText: I18n.t('Продолжить без рекламы'),
         onReward: () => {
           if (adClaimed) {
             return;

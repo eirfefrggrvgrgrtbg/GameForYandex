@@ -1,3 +1,4 @@
+import { I18n } from '../i18n/I18n';
 import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
 import { CutsceneManager } from '../narrative/CutsceneManager';
@@ -60,7 +61,7 @@ export default class SchoolExamPanel extends Phaser.Scene {
         } else {
           // Need to study more today
           this.scene.stop();
-          this.scene.launch('HubScene', { toast: { title: 'Провал!', message: 'Осталось попыток: ' + liveState.examAttemptsLeft } }); // give them the day to study
+          this.scene.launch('HubScene', { toast: { title: I18n.t('Провал!'), message: I18n.t('Осталось попыток: ') + liveState.examAttemptsLeft } }); // give them the day to study
         }
       }
     });

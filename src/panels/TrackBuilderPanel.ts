@@ -35,91 +35,91 @@ interface BuildStage {
 const BUILD_STAGES: BuildStage[] = [
   {
     id: 'beat',
-    title: 'БИТ',
-    subtitle: 'Выбери основу трека',
+    title: I18n.t('БИТ'),
+    subtitle: I18n.t('Выбери основу трека'),
     skillKey: 'beatmaking',
     accentColor: 0xff3366,
     bgGradient: [0x1a0a0f, 0x2d1319],
     icon: '🔥',
     options: [
-      { label: 'Сделать самому', cost: 0, baseQuality: 0, desc: 'Твой навык решает' },
-      { label: 'Крутой бит самому', cost: 0, baseQuality: 35, desc: 'Жирный звук', reqItem: 'midi_controller' },
-      { label: 'Лизинг бита', cost: 25, baseQuality: 48, desc: 'Готовый бит' },
-      { label: 'Эксклюзив', cost: 100, baseQuality: 80, desc: 'Лучший звук на рынке', minSkillLevel: 2 },
+      { label: I18n.t('Сделать самому'), cost: 0, baseQuality: 0, desc: 'Твой навык решает' },
+      { label: I18n.t('Крутой бит самому'), cost: 0, baseQuality: 35, desc: 'Жирный звук', reqItem: 'midi_controller' },
+      { label: I18n.t('Лизинг бита'), cost: 25, baseQuality: 48, desc: 'Готовый бит' },
+      { label: I18n.t('Эксклюзив'), cost: 100, baseQuality: 80, desc: 'Лучший звук на рынке', minSkillLevel: 2 },
     ]
   },
   {
     id: 'lyrics',
-    title: 'ТЕКСТ',
-    subtitle: 'Напиши рифмы',
+    title: I18n.t('ТЕКСТ'),
+    subtitle: I18n.t('Напиши рифмы'),
     skillKey: 'text',
     accentColor: 0x33ccff,
     bgGradient: [0x0a1419, 0x13232d],
     icon: '✍️',
     options: [
-      { label: 'Написать самому', cost: 0, baseQuality: 0, desc: 'Твой навык решает' },
-      { label: 'С референсами', cost: 0, baseQuality: 24, desc: 'Помогает рифмовать', reqItem: 'lyric_notebook' },
-      { label: 'Купить хук', cost: 18, baseQuality: 24, desc: 'Платный кусок текста' },
-      { label: 'Гострайтер', cost: 85, baseQuality: 68, desc: 'Профи напишет', minSkillLevel: 2 },
+      { label: I18n.t('Написать самому'), cost: 0, baseQuality: 0, desc: 'Твой навык решает' },
+      { label: I18n.t('С референсами'), cost: 0, baseQuality: 24, desc: 'Помогает рифмовать', reqItem: 'lyric_notebook' },
+      { label: I18n.t('Купить хук'), cost: 18, baseQuality: 24, desc: 'Платный кусок текста' },
+      { label: I18n.t('Гострайтер'), cost: 85, baseQuality: 68, desc: 'Профи напишет', minSkillLevel: 2 },
     ]
   },
   {
     id: 'vocal',
-    title: 'ВОКАЛ',
-    subtitle: 'Запиши голос',
+    title: I18n.t('ВОКАЛ'),
+    subtitle: I18n.t('Запиши голос'),
     skillKey: 'flow',
     accentColor: 0x66ff33,
     bgGradient: [0x0f1a0a, 0x1a2d13],
     icon: '🎤',
     options: [
-      { label: 'Встроенный микро', cost: 0, baseQuality: 0, desc: 'Твой навык решает' },
-      { label: 'Плотный вокал', cost: 0, baseQuality: 45, desc: 'Аппаратура тащит', reqItem: 'vocal_chain' },
-      { label: 'Чистый звук', cost: 0, baseQuality: 60, desc: 'Полная изоляция', reqItem: 'booth_curtain' },
-      { label: 'Аренда будки', cost: 45, baseQuality: 60, desc: 'Профессионально' },
-      { label: 'Профи-студия', cost: 130, baseQuality: 84, desc: 'Идеальная запись', minSkillLevel: 3 },
+      { label: I18n.t('Встроенный микро'), cost: 0, baseQuality: 0, desc: 'Твой навык решает' },
+      { label: I18n.t('Плотный вокал'), cost: 0, baseQuality: 45, desc: 'Аппаратура тащит', reqItem: 'vocal_chain' },
+      { label: I18n.t('Чистый звук'), cost: 0, baseQuality: 60, desc: 'Полная изоляция', reqItem: 'booth_curtain' },
+      { label: I18n.t('Аренда будки'), cost: 45, baseQuality: 60, desc: 'Профессионально' },
+      { label: I18n.t('Профи-студия'), cost: 130, baseQuality: 84, desc: 'Идеальная запись', minSkillLevel: 3 },
     ]
   },
   {
     id: 'feat',
-    title: 'ФИТ',
-    subtitle: 'Соло или с гостем?',
+    title: I18n.t('ФИТ'),
+    subtitle: I18n.t('Соло или с гостем?'),
     accentColor: 0xaa33ff,
     bgGradient: [0x14091a, 0x23132d],
     icon: '👥',
     options: [
-      { label: 'Писать соло', cost: 0, baseQuality: 0, desc: 'Только ты' },
-      { label: 'Пригласить артиста', cost: 0, baseQuality: 0, desc: 'Выбрать из каталога', isFeatCatalog: true },
+      { label: I18n.t('Писать соло'), cost: 0, baseQuality: 0, desc: 'Только ты' },
+      { label: I18n.t('Пригласить артиста'), cost: 0, baseQuality: 0, desc: 'Выбрать из каталога', isFeatCatalog: true },
     ]
   },
   {
     id: 'mixing',
-    title: 'СВЕДЕНИЕ',
-    subtitle: 'Финальная обработка',
+    title: I18n.t('СВЕДЕНИЕ'),
+    subtitle: I18n.t('Финальная обработка'),
     skillKey: 'mixing',
     accentColor: 0xffcc00,
     bgGradient: [0x1a1609, 0x2d2313],
     icon: '🎚️',
     options: [
-      { label: 'Свести самому', cost: 0, baseQuality: 0, desc: 'Твой навык решает' },
-      { label: 'Свой мастеринг', cost: 0, baseQuality: 50, desc: 'Про-звук бесплатно', reqItem: 'mastering_suite' },
-      { label: 'Онлайн мастеринг', cost: 30, baseQuality: 48, desc: 'Автоматика' },
-      { label: 'Профи-инженер', cost: 110, baseQuality: 80, desc: 'Топовый звук', reqItem: 'mix_monitors' },
+      { label: I18n.t('Свести самому'), cost: 0, baseQuality: 0, desc: 'Твой навык решает' },
+      { label: I18n.t('Свой мастеринг'), cost: 0, baseQuality: 50, desc: 'Про-звук бесплатно', reqItem: 'mastering_suite' },
+      { label: I18n.t('Онлайн мастеринг'), cost: 30, baseQuality: 48, desc: 'Автоматика' },
+      { label: I18n.t('Профи-инженер'), cost: 110, baseQuality: 80, desc: 'Топовый звук', reqItem: 'mix_monitors' },
     ]
   },
   {
     id: 'promo',
-    title: 'ПРОМО',
-    subtitle: 'Подготовь релиз',
+    title: I18n.t('ПРОМО'),
+    subtitle: I18n.t('Подготовь релиз'),
     skillKey: 'promotion',
     accentColor: 0xff5500,
     bgGradient: [0x1a0f09, 0x2d1913],
     icon: '📢',
     options: [
-      { label: 'Органика', cost: 0, baseQuality: 15, desc: 'Только алгоритмы' },
-      { label: 'Промо руками', cost: 0, baseQuality: 35, desc: 'Посты и сторис' },
-      { label: 'Мощный контент', cost: 0, baseQuality: 70, desc: 'Шикарная картинка', reqItem: 'promo_camera' },
-      { label: 'Таргет-реклама', cost: 70, baseQuality: 62, desc: 'Платный охват' },
-      { label: 'Промо-агентство', cost: 190, baseQuality: 90, desc: 'Максимум показов', minSkillLevel: 2 },
+      { label: I18n.t('Органика'), cost: 0, baseQuality: 15, desc: 'Только алгоритмы' },
+      { label: I18n.t('Промо руками'), cost: 0, baseQuality: 35, desc: 'Посты и сторис' },
+      { label: I18n.t('Мощный контент'), cost: 0, baseQuality: 70, desc: 'Шикарная картинка', reqItem: 'promo_camera' },
+      { label: I18n.t('Таргет-реклама'), cost: 70, baseQuality: 62, desc: 'Платный охват' },
+      { label: I18n.t('Промо-агентство'), cost: 190, baseQuality: 90, desc: 'Максимум показов', minSkillLevel: 2 },
     ]
   }
 ];
@@ -363,7 +363,7 @@ export default class TrackBuilderPanel extends Phaser.Scene {
         const eqDef = EQUIPMENT_ITEMS.find((e) => e.id === opt.reqItem); 
         blocker = `Нужен предмет: ${eqDef?.icon || ''} ${eqDef?.title || 'Оборудование'}`;
       } else if (gState.money - currentSpent < scaledCost) {
-        blocker = I18n.t(I18n.t('Мало денег'));
+        blocker = I18n.t('Мало денег');
       }
       const isLocked = blocker !== '';
 
@@ -719,7 +719,7 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     // cancel btn
     const cancelBtn = this.add.rectangle(width / 2 - Math.round(panelW * 0.22), height / 2 + Math.round(panelH * 0.22), btnW, btnH, 0x4a4a6a)
       .setInteractive({ useHandCursor: true }).setDepth(100);
-    const cancelText = this.add.text(cancelBtn.x, cancelBtn.y, I18n.t(I18n.t('НАЗАД')), {
+    const cancelText = this.add.text(cancelBtn.x, cancelBtn.y, I18n.t('НАЗАД'), {
       font: `bold ${overlayBtnFs}px Arial`, color: '#ffffff',
     }).setOrigin(0.5).setDepth(100);
 

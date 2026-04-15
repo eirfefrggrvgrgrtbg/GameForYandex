@@ -462,12 +462,12 @@ export default class ConcertRunPanel extends Phaser.Scene {
     const metricStartY = panelY + 58;
 
     const metrics = [
-      { label: I18n.t(I18n.t('Деньги')), value: `${this.formatSigned(result.moneyDelta)} (чистыми)`, accent: 0x6dffb8 },
-      { label: I18n.t(I18n.t('Фанаты')), value: this.formatSigned(result.fansDelta), accent: 0x8ac7ff },
-      { label: 'Прослушивания', value: this.formatSigned(result.listensDelta), accent: 0xffdf73 },
-      { label: I18n.t(I18n.t('Популярность')), value: this.formatSigned(result.popularityDelta), accent: 0xff9bd6 },
-      { label: 'Стресс / Настроение', value: `${this.formatSigned(result.stressDelta)} / ${this.formatSigned(result.moodDelta)}`, accent: 0xffa882 },
-      { label: 'XP Харизмы', value: `+${result.performanceExp}`, accent: 0xb9a1ff },
+      { label: I18n.t('Деньги'), value: `${this.formatSigned(result.moneyDelta)} (чистыми)`, accent: 0x6dffb8 },
+      { label: I18n.t('Фанаты'), value: this.formatSigned(result.fansDelta), accent: 0x8ac7ff },
+      { label: I18n.t('Прослушивания'), value: this.formatSigned(result.listensDelta), accent: 0xffdf73 },
+      { label: I18n.t('Популярность'), value: this.formatSigned(result.popularityDelta), accent: 0xff9bd6 },
+      { label: I18n.t('Стресс / Настроение'), value: `${this.formatSigned(result.stressDelta)} / ${this.formatSigned(result.moodDelta)}`, accent: 0xffa882 },
+      { label: I18n.t('XP Харизмы'), value: `+${result.performanceExp}`, accent: 0xb9a1ff },
     ];
 
     metrics.forEach((item, idx) => {
@@ -544,14 +544,14 @@ export default class ConcertRunPanel extends Phaser.Scene {
       }
 
       this.scene.launch('ResultRewardModal', {
-        title: 'Итоги концерта',
+        title: I18n.t('Итоги концерта'),
         baseRewardLines: [
           `Основной доход уже получен: +$${result.moneyDelta}`,
           `Фанаты: ${this.formatSigned(result.fansDelta)} | Прослушивания: ${this.formatSigned(result.listensDelta)}`,
         ],
         adDescription: 'Это необязательная реклама. Продолжить можно без просмотра.',
         adButtonText: `Смотреть рекламу: удвоить доход концерта +$${result.moneyDelta}`,
-        continueText: result.dayEnded ? I18n.t(I18n.t('Продолжить без рекламы')) : 'В хаб без рекламы',
+        continueText: result.dayEnded ? I18n.t('Продолжить без рекламы') : 'В хаб без рекламы',
         onReward: () => {
           if (this.adClaimed) {
             return;

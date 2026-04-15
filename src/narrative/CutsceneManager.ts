@@ -28,11 +28,11 @@ export class CutsceneManager {
     scene.scene.launch('StoryOverlayScene', payload);
   }
 
-  static intro(nextScene: string = 'HubScene', playerName: string = I18n.t(I18n.t('Игрок'))): CutscenePayload {
-    const safeName = playerName.trim() || I18n.t(I18n.t('Игрок'));
+  static intro(nextScene: string = 'HubScene', playerName: string = I18n.t('Игрок')): CutscenePayload {
+    const safeName = playerName.trim() || I18n.t('Игрок');
     const introLine = this.INTRO_LINE.replace('[Имя]', safeName);
     return {
-      title: 'ПРОЛОГ',
+      title: I18n.t('ПРОЛОГ'),
       lines: [introLine],
       nextScene,
     };
@@ -92,7 +92,7 @@ export class CutsceneManager {
 
   static schoolFailEnding(nextScene: string = 'MainMenuScene'): CutscenePayload {
     return {
-      title: 'КОНЕЦ ИГРЫ',
+      title: I18n.t('КОНЕЦ ИГРЫ'),
       lines: [this.BAD_ENDING_LINE],
       nextScene,
     };
@@ -100,7 +100,7 @@ export class CutsceneManager {
 
   static perfectEnding(nextScene: string = 'EndingScene'): CutscenePayload {
     return {
-      title: 'ИДЕАЛЬНАЯ КОНЦОВКА',
+      title: I18n.t('ИДЕАЛЬНАЯ КОНЦОВКА'),
       lines: [this.PERFECT_ENDING_LINE],
       nextScene,
     };
@@ -108,7 +108,7 @@ export class CutsceneManager {
 
   static finalRetirementCutscene(nextScene: string = 'EndingScene'): CutscenePayload {
     return {
-      title: 'БИЛЕТ В ОДИН КОНЕЦ',
+      title: I18n.t('БИЛЕТ В ОДИН КОНЕЦ'),
       lines: [
         'Аэропорт. Чемодан в руке. Твоё имя на всех плакатах вокруг — и ни одного знакомого лица рядом.',
         'Ты дошёл до конца. Этап 5. Два миллиона. Сто процентов популярности. Всё, что ты хотел — у тебя есть.',
@@ -124,9 +124,9 @@ export class CutsceneManager {
   }
 
   static familyAccidentIntro(playerName: string, resumeScene: string = 'HubScene'): CutscenePayload {
-    const safeName = playerName.trim() || I18n.t(I18n.t('Игрок'));
+    const safeName = playerName.trim() || I18n.t('Игрок');
     return {
-      title: 'НЕИЗВЕСТНЫЙ НОМЕР',
+      title: I18n.t('НЕИЗВЕСТНЫЙ НОМЕР'),
       lines: [
         'Доктор: Здравствуйте. Это приемное отделение. Вашим родителям срочно нужна медицинская помощь.',
         `${safeName}: Что?.. Нет... Я ничего не знал. Как это вообще произошло?`,
@@ -141,7 +141,7 @@ export class CutsceneManager {
 
   static familyMoneyTransfer(resumeScene: string = 'HubScene'): CutscenePayload {
     return {
-      title: 'ПРИЕМНОЕ ОТДЕЛЕНИЕ',
+      title: I18n.t('ПРИЕМНОЕ ОТДЕЛЕНИЕ'),
       lines: [
         'Ты: Доктор, я собрал деньги. Все $5000 у меня на руках.',
         'Доктор: Хорошо. Мы принимаем оплату и сразу запускаем нужные процедуры.',
@@ -155,7 +155,7 @@ export class CutsceneManager {
 
   static concertUnlockMonologue(resumeScene: string = 'HubScene'): CutscenePayload {
     return {
-      title: 'ДВА ДНЯ СПУСТЯ',
+      title: I18n.t('ДВА ДНЯ СПУСТЯ'),
       lines: [
         'Как же надоело быть бедным... Я вытащил семью, но так жить дальше нельзя.',
         'Музыка уже двигает меня вперед, но треков в комнате больше недостаточно.',

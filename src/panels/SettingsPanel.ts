@@ -94,21 +94,14 @@ export default class SettingsPanel extends BasePanel {
   }
 
   private applyLocaleChange() {
-    const scenes = this.scene.manager.getScenes(false);
-
-    for (const s of scenes) {
-      const key = s.scene.key;
-      if (key === this.scene.key) continue;
-
-      const activeOrPaused = s.scene.isActive() || s.scene.isPaused();
-      if (!activeOrPaused) continue;
-
-      s.scene.restart();
-      if (s.scene.isPaused()) {
-        s.scene.resume();
+    import('../core/GameStateManager').then(m => {
+      const gsm = m.GameStateManager.getInstance();
+      if (gsm && typeof gsm.save === 'function') {
+         gsm.save();
       }
-    }
-
-    this.scene.stop();
+      setTimeout(() => {
+        window.location.reload();
+      }, 100);
+    });
   }
 }

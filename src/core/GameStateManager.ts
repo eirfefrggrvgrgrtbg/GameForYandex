@@ -50,7 +50,7 @@ export class GameStateManager {
     const startLvl = 1;
 
     return {
-      playerName: I18n.t(I18n.t('Игрок')),
+      playerName: I18n.t('Игрок'),
       money: 25,
       energy: 100,
       day: 1,
@@ -275,7 +275,7 @@ export class GameStateManager {
   }
 
   public getPlayerName(): string {
-    return this.state.playerName?.trim() || I18n.t(I18n.t('Игрок'));
+    return this.state.playerName?.trim() || I18n.t('Игрок');
   }
 
   public setPlayerName(name: string) {
@@ -880,7 +880,7 @@ export class GameStateManager {
 
   public grantPremiumUpgradeFromPayment(key: PremiumUpgradeKey): { ok: boolean; message: string; alreadyOwned: boolean } {
     if (this.state.premiumUpgrades[key]) {
-      return { ok: true, message: 'Улучшение уже куплено и активно.', alreadyOwned: true };
+      return { ok: true, message: I18n.t('Улучшение уже куплено и активно.'), alreadyOwned: true };
     }
 
     this.state.premiumUpgrades[key] = true;
@@ -900,7 +900,7 @@ export class GameStateManager {
 
     this.logEvent(`Премиум активирован через Яндекс Игры: ${this.getPremiumUpgradeLabel(key)}.`);
     this.save();
-    return { ok: true, message: 'Покупка подтверждена Яндекс Играми. Улучшение активно навсегда.', alreadyOwned: false };
+    return { ok: true, message: I18n.t('Покупка подтверждена Яндекс Играми. Улучшение активно навсегда.'), alreadyOwned: false };
   }
 
   public getOwnedEquipmentIds(): EquipmentId[] {
@@ -945,19 +945,19 @@ export class GameStateManager {
   public purchaseEquipment(itemId: EquipmentId): { ok: boolean; message: string } {
     const item = EQUIPMENT_ITEMS.find((entry) => entry.id === itemId);
     if (!item) {
-      return { ok: false, message: 'Оборудование не найдено.' };
+      return { ok: false, message: I18n.t('Оборудование не найдено.') };
     }
 
     if (this.state.ownedEquipment.includes(item.id)) {
-      return { ok: false, message: 'Этот предмет уже в твоём сетапе.' };
+      return { ok: false, message: I18n.t('Этот предмет уже в твоём сетапе.') };
     }
 
     if (this.state.stage < item.minStage) {
-      return { ok: false, message: `Откроется с этапа ${item.minStage}.` };
+      return { ok: false, message: I18n.t(`Откроется с этапа ${item.minStage}.`) };
     }
 
     if (this.state.money < item.price) {
-      return { ok: false, message: `Нужно $${item.price}.` };
+      return { ok: false, message: I18n.t(`Нужно $${item.price}.`) };
     }
 
     this.state.money -= item.price;
@@ -965,7 +965,7 @@ export class GameStateManager {
     this.logEvent(`Куплено оборудование: ${item.title} (-$${item.price}).`);
     this.save();
 
-    return { ok: true, message: `${item.title} добавлен в раздел «Мой Сетап».` };
+    return { ok: true, message: I18n.t(`${item.title} добавлен в раздел «Мой Сетап».`) };
   }
 
   private queuePremiumNotification(message: string) {
@@ -1051,24 +1051,24 @@ export class GameStateManager {
 
   private getPremiumUpgradeLabel(key: PremiumUpgradeKey): string {
     const labels: Record<PremiumUpgradeKey, string> = {
-      royaltyManager: I18n.t(I18n.t('Менеджер роялти')),
-      autoHustle: I18n.t(I18n.t('Автотренинг')),
+      royaltyManager: I18n.t('Менеджер роялти'),
+      autoHustle: I18n.t('Автотренинг'),
       musicloudPro: 'Musicloud Pro',
-      unlimitedCard: I18n.t(I18n.t('Продюсерский пакет')),
+      unlimitedCard: I18n.t('Продюсерский пакет'),
     };
     return labels[key];
   }
 
   private getPremiumSkillLabel(skillKey: keyof PlayerState['skills']): string {
     const labels: Record<keyof PlayerState['skills'], string> = {
-      text: I18n.t(I18n.t('Текст')),
-      flow: I18n.t(I18n.t('Флоу')),
+      text: I18n.t('Текст'),
+      flow: I18n.t('Флоу'),
       beatmaking: 'Бит',
-      mixing: I18n.t(I18n.t('Сведение')),
+      mixing: I18n.t('Сведение'),
       visual: 'Вайб',
-      promotion: I18n.t(I18n.t('Промо')),
-      performance: I18n.t(I18n.t('Харизма')),
-      schoolStudy: I18n.t(I18n.t('Учёба')),
+      promotion: I18n.t('Промо'),
+      performance: I18n.t('Харизма'),
+      schoolStudy: I18n.t('Учёба'),
     };
     return labels[skillKey];
   }

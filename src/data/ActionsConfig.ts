@@ -1,3 +1,4 @@
+import { I18n } from '../i18n/I18n';
 import { PlayerState, TimePhase } from '../core/PlayerState';
 
 export interface ActionDef {
@@ -20,33 +21,33 @@ export interface ActionDef {
 export const ActionsConfig: ActionDef[] = [
   {
     id: 'do_homework',
-    name: 'Домашка',
-    shortName: 'Домашка',
-    description: 'Поднять готовность к срезу и финалам.',
+    name: I18n.t('Домашка'),
+    shortName: I18n.t('Домашка'),
+    description: I18n.t('Поднять готовность к срезу и финалам.'),
     energyCost: 20,
     allowedPhases: ['Morning', 'Day', 'Evening'],
     minStage: 1,
     effect: { studyReadiness: +20, stress: +10 },
     panel: 'SchoolPanel',
-    feedback: 'Ты закрыл половину тестов. Голова гудит от формул.'
+    feedback: I18n.t('Ты закрыл половину тестов. Голова гудит от формул.')
   },
   {
     id: 'hire_tutor',
-    name: 'Репетитор',
-    shortName: 'Репетитор',
-    description: 'Быстрый буст подготовки за деньги.',
+    name: I18n.t('Репетитор'),
+    shortName: I18n.t('Репетитор'),
+    description: I18n.t('Быстрый буст подготовки за деньги.'),
     energyCost: 30,
     allowedPhases: ['Morning', 'Evening'],
     minStage: 1,
     minMoney: 20,
     effect: { studyReadiness: +40, money: -20, stress: +5 },
     panel: 'SchoolPanel',
-    feedback: 'Минус деньги, зато препод разжевал самую сложную тему.'
+    feedback: I18n.t('Минус деньги, зато препод разжевал самую сложную тему.')
   },
   {
     id: 'write_lyrics',
-    name: 'Писать текст',
-    shortName: 'Текст',
+    name: I18n.t('Писать текст'),
+    shortName: I18n.t('Текст'),
     description: 'Перевести накопившиеся эмоции в рифмы. Качает "Текст".',
     energyCost: 15,
     allowedPhases: ['Day', 'Evening'],
@@ -54,19 +55,19 @@ export const ActionsConfig: ActionDef[] = [
     effect: { mood: +10 },
     skillExp: { text: 20 },
     panel: 'StudioPanel',
-    feedback: 'Написан мощный куплет. Кажется, в этом есть потенциал.'
+    feedback: I18n.t('Написан мощный куплет. Кажется, в этом есть потенциал.')
   },
   {
     id: 'make_beat',
-    name: 'Делать бит',
-    shortName: 'Бит',
-    description: 'Экспериментировать с драм-партиями и сэмплами до боли в спине.',
+    name: I18n.t('Делать бит'),
+    shortName: I18n.t('Бит'),
+    description: I18n.t('Экспериментировать с драм-партиями и сэмплами до боли в спине.'),
     energyCost: 20,
     allowedPhases: ['Day', 'Evening'],
     minStage: 1,
     effect: { stress: +5 },
     skillExp: { beatmaking: 20 },
     panel: 'StudioPanel',
-    feedback: 'Крутой бас. Главное теперь не забросить этот проект.'
+    feedback: I18n.t('Крутой бас. Главное теперь не забросить этот проект.')
   }
 ];

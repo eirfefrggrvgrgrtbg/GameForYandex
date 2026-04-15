@@ -29,7 +29,7 @@ export default class TrackReviewPanel extends Phaser.Scene {
       this.add.text(cx, height / 2 - 20, 'Ревью недоступно', {
         font: 'bold 22px Arial', color: '#ffb4b4'
       }).setOrigin(0.5);
-      const close = this.add.text(cx, height / 2 + 40, I18n.t(I18n.t('Вернуться')), {
+      const close = this.add.text(cx, height / 2 + 40, I18n.t('Вернуться'), {
         font: '16px Arial', color: '#0b0b0b', backgroundColor: '#ff8844', padding: { x: 20, y: 10 }
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
       close.on('pointerdown', () => { this.scene.stop(); this.scene.resume('HubScene'); });
@@ -39,7 +39,7 @@ export default class TrackReviewPanel extends Phaser.Scene {
     const result = track.result;
     const stage  = GameStateManager.getInstance().getState().stage;
     const criticReaction = track.criticReaction ?? this.getFallbackCriticText(result.criticScore);
-    const statusLabels: Record<'flop' | 'norm' | 'hit', string> = { flop: I18n.t(I18n.t('ПРОВАЛ')), norm: I18n.t(I18n.t('НОРМА')), hit: I18n.t(I18n.t('ХИТ')) };
+    const statusLabels: Record<'flop' | 'norm' | 'hit', string> = { flop: I18n.t('ПРОВАЛ'), norm: I18n.t('НОРМА'), hit: I18n.t('ХИТ') };
 
     // ── Background ───────────────────────────────────────────────────
     this.add.rectangle(0, 0, width, height, 0x060814, 0.97).setOrigin(0);
@@ -75,11 +75,11 @@ export default class TrackReviewPanel extends Phaser.Scene {
     const rowH    = labelFs + barH + 14;
 
     const rows = [
-      { label: 'РИФМЫ / ОБРАЗЫ',             value: result.criticBreakdown?.rhymesImagery       ?? 0, color: '#8ecae6' },
-      { label: 'СТРУКТУРА / РИТМИКА',         value: result.criticBreakdown?.structureRhythm     ?? 0, color: '#7de2d1' },
-      { label: 'РЕАЛИЗАЦИЯ СТИЛЯ',            value: result.criticBreakdown?.styleImplementation ?? 0, color: '#ffd166' },
-      { label: 'ИНДИВИДУАЛЬНОСТЬ / ХАРИЗМА',  value: result.criticBreakdown?.individualityCharisma ?? 0, color: '#ef476f' },
-      { label: 'АТМОСФЕРА / ВАЙБ',            value: result.criticBreakdown?.atmosphereVibe      ?? 0, color: '#c77dff' },
+      { label: I18n.t('РИФМЫ / ОБРАЗЫ'),             value: result.criticBreakdown?.rhymesImagery       ?? 0, color: '#8ecae6' },
+      { label: I18n.t('СТРУКТУРА / РИТМИКА'),         value: result.criticBreakdown?.structureRhythm     ?? 0, color: '#7de2d1' },
+      { label: I18n.t('РЕАЛИЗАЦИЯ СТИЛЯ'),            value: result.criticBreakdown?.styleImplementation ?? 0, color: '#ffd166' },
+      { label: I18n.t('ИНДИВИДУАЛЬНОСТЬ / ХАРИЗМА'),  value: result.criticBreakdown?.individualityCharisma ?? 0, color: '#ef476f' },
+      { label: I18n.t('АТМОСФЕРА / ВАЙБ'),            value: result.criticBreakdown?.atmosphereVibe      ?? 0, color: '#c77dff' },
     ];
 
     const rowsTop   = cardTop + Math.round(cH * 0.045);
@@ -211,7 +211,7 @@ export default class TrackReviewPanel extends Phaser.Scene {
     if (criticScore >= 35) return 'ХОРОШИЙ РЕЛИЗ';
     if (criticScore >= 25) return 'СРЕДНИЙ РЕЗУЛЬТАТ';
     if (criticScore >= 15) return 'СЛАБЫЙ РЕЛИЗ';
-    return I18n.t(I18n.t('ПРОВАЛ'));
+    return I18n.t('ПРОВАЛ');
   }
 
   private getFallbackInsights(criticScore: number): string[] {

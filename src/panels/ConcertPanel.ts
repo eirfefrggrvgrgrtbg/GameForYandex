@@ -22,31 +22,31 @@ const CONCERT_CARD_DEFS: ConcertCardDef[] = [
     tier: 'niche',
     imageKey: 'concert_bg_1',
     shortLabel: 'CONCERT1',
-    title: I18n.t(I18n.t('Дешевый')),
-    subtitle: I18n.t(I18n.t('Низкий риск')),
+    title: I18n.t('Дешевый'),
+    subtitle: I18n.t('Низкий риск'),
     accent: 0x51f2b5,
   },
   {
     tier: 'medium',
     imageKey: 'concert_bg_2',
     shortLabel: 'CONCERT2',
-    title: I18n.t(I18n.t('Средний')),
-    subtitle: I18n.t(I18n.t('Сбалансированный')),
+    title: I18n.t('Средний'),
+    subtitle: I18n.t('Сбалансированный'),
     accent: 0x70b8ff,
   },
   {
     tier: 'high',
     imageKey: 'concert_bg_3',
     shortLabel: 'CONCERT3',
-    title: I18n.t(I18n.t('Дорогой')),
-    subtitle: I18n.t(I18n.t('Большая сцена')),
+    title: I18n.t('Дорогой'),
+    subtitle: I18n.t('Большая сцена'),
     accent: 0xff8f66,
   },
 ];
 
 export default class ConcertPanel extends BasePanel {
   constructor() {
-    super('ConcertPanel', I18n.t(I18n.t('КОНЦЕРТЫ')));
+    super('ConcertPanel', I18n.t('КОНЦЕРТЫ'));
     this.isActionsAutoRendered = false;
   }
 
@@ -67,7 +67,7 @@ export default class ConcertPanel extends BasePanel {
     const headerFs = Phaser.Math.Clamp(Math.round(width * 0.035), 12, 18);
     const infoY = RS.panelHeaderY(height) + (isMobile ? 36 : 42); // Отступ от заголовка КОНЦЕРТЫ
     const infoText = isMobile 
-      ? I18n.t(I18n.t('Выбери площадку\n(Дешёвая / Средняя / Дорогая)')) 
+      ? I18n.t('Выбери площадку\n(Дешёвая / Средняя / Дорогая)') 
       : 'Выбери площадку: левая дешёвая, центр средняя, правая дорогая';
       
     this.add.text(width / 2, infoY, infoText, {
@@ -85,7 +85,7 @@ export default class ConcertPanel extends BasePanel {
     const totalW = Math.min(maxWidth, width - (isMobile ? 20 : 40));
     const sidePad = (width - totalW) / 2;
     
-    // Рассчитываем вертикальные лимиты (учитывая кнопку I18n.t(I18n.t('НАЗАД')))
+    // Рассчитываем вертикальные лимиты (учитывая кнопку I18n.t('НАЗАД'))
     const topSafe = infoY + (isMobile ? 35 : 45);
     const bottomSafe = Math.max(70, height * 0.12);
     const maxAreaH = Math.max(200, height - topSafe - bottomSafe);
@@ -261,7 +261,7 @@ export default class ConcertPanel extends BasePanel {
 
     const statLines = [
       `❓ ${cfg.questionCount}  ⚡ ${cfg.energyCost}`,
-      `💰 ${cfg.entryCost > 0 ? `$${cfg.entryCost}` : I18n.t(I18n.t('бесплатно'))}`,
+      `💰 ${cfg.entryCost > 0 ? `$${cfg.entryCost}` : I18n.t('бесплатно')}`,
       `Доход ${cfg.potential.money.min}..${cfg.potential.money.max}`,
       `Фаны ${cfg.potential.fans.min}..${cfg.potential.fans.max}`,
       `Листены ${cfg.potential.listens.min}..${cfg.potential.listens.max}`,
@@ -294,7 +294,7 @@ export default class ConcertPanel extends BasePanel {
     ctaBg.lineStyle(1.3, isLocked ? 0x8a7aa8 : def.accent, 0.9);
     ctaBg.strokeRoundedRect(10, ctaY, width - 20, ctaH, 12);
 
-    const ctaText = this.add.text(width / 2, ctaY + ctaH / 2, isLocked ? I18n.t(I18n.t('ЗАБЛОКИРОВАНО')) : I18n.t(I18n.t('ВЫБРАТЬ')), {
+    const ctaText = this.add.text(width / 2, ctaY + ctaH / 2, isLocked ? I18n.t('ЗАБЛОКИРОВАНО') : I18n.t('ВЫБРАТЬ'), {
       fontFamily: 'Arial',
       fontSize: `${Phaser.Math.Clamp(Math.round(12 * uiScale), 11, 15)}px`,
       color: isLocked ? '#e0d4ea' : '#ffffff',
@@ -348,8 +348,8 @@ export default class ConcertPanel extends BasePanel {
           this,
           this.cameras.main.width / 2,
           Math.min(RS.closeBtnY(this.cameras.main.height) - 36, this.cameras.main.height - 70),
-          I18n.t(I18n.t('КОНЦЕРТ ЗАКРЫТ')),
-          blocker || I18n.t(I18n.t('Условия не выполнены.')),
+          I18n.t('КОНЦЕРТ ЗАКРЫТ'),
+          blocker || I18n.t('Условия не выполнены.'),
           true,
         );
         this.tweens.add({

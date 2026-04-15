@@ -35,9 +35,9 @@ type FeatDealOption = {
 };
 
 const FEAT_DEAL_OPTIONS: FeatDealOption[] = [
-  { id: 'rush', title: 'Срочный дедлайн', fee: 20, qualityBonus: 1, promoBonus: 0, fanBoost: 0, artistCutDelta: 2 },
-  { id: 'exclusiveVerse', title: 'Эксклюзивный куплет', fee: 35, qualityBonus: 2, promoBonus: 0, fanBoost: 4, artistCutDelta: 5 },
-  { id: 'socialPush', title: 'Совместный прогрев', fee: 25, qualityBonus: 0, promoBonus: 2, fanBoost: 8, artistCutDelta: 3 },
+  { id: 'rush', title: I18n.t('Срочный дедлайн'), fee: 20, qualityBonus: 1, promoBonus: 0, fanBoost: 0, artistCutDelta: 2 },
+  { id: 'exclusiveVerse', title: I18n.t('Эксклюзивный куплет'), fee: 35, qualityBonus: 2, promoBonus: 0, fanBoost: 4, artistCutDelta: 5 },
+  { id: 'socialPush', title: I18n.t('Совместный прогрев'), fee: 25, qualityBonus: 0, promoBonus: 2, fanBoost: 8, artistCutDelta: 3 },
 ];
 
 export default class FeatPanel extends Phaser.Scene {
@@ -132,12 +132,12 @@ export default class FeatPanel extends Phaser.Scene {
     const totalFee = artist.fee + extraFee;
 
     if (selectedId === artist.id) {
-      return { label: 'ВЫБРАН', color: '#4ade80', canPick: true, priceText: `$ ${totalFee.toLocaleString()}` };
+      return { label: I18n.t('ВЫБРАН'), color: '#4ade80', canPick: true, priceText: `$ ${totalFee.toLocaleString()}` };
     }
 
     if (money < totalFee) {
       return {
-        label: 'НЕТ ДЕНЕГ',
+        label: I18n.t('НЕТ ДЕНЕГ'),
         color: '#ff9cb4',
         canPick: false,
         priceText: `$ ${totalFee.toLocaleString()}`,
@@ -145,7 +145,7 @@ export default class FeatPanel extends Phaser.Scene {
     }
 
     return {
-      label: 'ДОСТУПЕН',
+      label: I18n.t('ДОСТУПЕН'),
       color: '#9ecbff',
       canPick: true,
       priceText: `$ ${totalFee.toLocaleString()}`,
