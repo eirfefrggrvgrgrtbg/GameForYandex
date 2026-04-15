@@ -1,3 +1,4 @@
+import { I18n } from '../i18n/I18n';
 import Phaser from 'phaser';
 import { UIFactory } from '../ui/UIFactory';
 import { GameStateManager } from '../core/GameStateManager';
@@ -466,7 +467,7 @@ export default class FeatPanel extends Phaser.Scene {
         this.render();
       });
 
-      const confirmBtn = this.add.text(width * 0.80, bottomY, 'ПОДТВЕРДИТЬ', {
+      const confirmBtn = this.add.text(width * 0.80, bottomY, I18n.t('ПОДТВЕРДИТЬ'), {
         fontFamily: 'Arial', fontSize: `${sumBtnFs}px`, color: '#ffffff',
         backgroundColor: '#3d5af1', padding: { x: 24, y: 10 }, fontStyle: 'bold'
       }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setDepth(11);
@@ -543,7 +544,7 @@ export default class FeatPanel extends Phaser.Scene {
     const priceText = status.priceText;
     const btnBgColor = isSelected ? '#4ade80' : status.canPick ? '#3d5af1' : '#2a2d44';
     const btnTextColor = isSelected ? '#000000' : status.canPick ? '#ffffff' : '#6b7a9e';
-    const btnText = isSelected ? 'ВЫБРАНО' : status.canPick ? 'ВЫБРАТЬ' : 'НЕТ $';
+    const btnText = isSelected ? 'ВЫБРАНО' : status.canPick ? I18n.t('ВЫБРАТЬ') : 'НЕТ $';
 
     const priceFs = cFs;
     this.add.text(x + w / 2 - 20, y - 10, priceText, {

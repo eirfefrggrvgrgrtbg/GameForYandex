@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { I18n } from '../i18n/I18n';
 
 export interface CutscenePayload {
   title: string;
@@ -27,8 +28,8 @@ export class CutsceneManager {
     scene.scene.launch('StoryOverlayScene', payload);
   }
 
-  static intro(nextScene: string = 'HubScene', playerName: string = 'Игрок'): CutscenePayload {
-    const safeName = playerName.trim() || 'Игрок';
+  static intro(nextScene: string = 'HubScene', playerName: string = I18n.t(I18n.t('Игрок'))): CutscenePayload {
+    const safeName = playerName.trim() || I18n.t(I18n.t('Игрок'));
     const introLine = this.INTRO_LINE.replace('[Имя]', safeName);
     return {
       title: 'ПРОЛОГ',
@@ -123,7 +124,7 @@ export class CutsceneManager {
   }
 
   static familyAccidentIntro(playerName: string, resumeScene: string = 'HubScene'): CutscenePayload {
-    const safeName = playerName.trim() || 'Игрок';
+    const safeName = playerName.trim() || I18n.t(I18n.t('Игрок'));
     return {
       title: 'НЕИЗВЕСТНЫЙ НОМЕР',
       lines: [

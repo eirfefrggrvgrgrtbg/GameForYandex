@@ -11,6 +11,7 @@ import { CutsceneManager } from '../narrative/CutsceneManager';
 import { getDaysUntilNextStage1Control, getDaysUntilStage1Final } from '../data/SchoolTimeline';
 import { POST_RELEASE_DAYS } from '../data/TrackConfig';
 import type { PlayerState } from '../core/PlayerState';
+import { I18n } from '../i18n/I18n';
 
 type TabKey = 'home' | 'music' | 'work' | 'career' | 'skills';
 
@@ -303,67 +304,67 @@ export default class HubScene extends Phaser.Scene {
     
 
 
-    const leftX  = panelX + Math.round(panelW * 0.04);
-    const rightX = panelX + Math.round(panelW * (isMobile ? 0.50 : 0.53));
+const leftX  = panelX + Math.round(panelW * 0.04);
+      const rightBlockWidth = Math.round(panelW * 0.35); // Estimated width of block
+      const rightX = Math.round(width / 2) - Math.round(rightBlockWidth / 2) + Math.round(width * 0.05);
 
-    // Adaptive row positions based on panel height
-    const rowCount = isMobile ? 4 : 3;
-    const rowSpacing = (panelH - Math.round(panelH * 0.22) - Math.round(panelH * 0.14)) / rowCount;
-    const rowBaseY = panelY + Math.round(panelH * 0.22);
-    const row1Y = rowBaseY;
-    const row2Y = rowBaseY + Math.round(rowSpacing);
-    const row3Y = rowBaseY + Math.round(rowSpacing * 2);
-    const row4Y = isMobile ? rowBaseY + Math.round(rowSpacing * 3) : row3Y;
+      // Adaptive row positions based on panel height
+      const rowCount = isMobile ? 4 : 3;
+      const rowSpacing = (panelH - Math.round(panelH * 0.22) - Math.round(panelH * 0.14)) / rowCount;
+      const rowBaseY = panelY + Math.round(panelH * 0.22);
+      const row1Y = rowBaseY;
+      const row2Y = rowBaseY + Math.round(rowSpacing);
+      const row3Y = rowBaseY + Math.round(rowSpacing * 2);
+      const row4Y = isMobile ? rowBaseY + Math.round(rowSpacing * 3) : row3Y;
 
-    // Title — larger on mobile for clear readability
-    const titleFs = isMobile
-      ? Math.max(14, Math.round(width * 0.038))
-      : RS.captionFs(width);
-    this.TopPhaseStageText = this.add.text(width / 2, titleY, '', {
-      fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
-      fontSize: `${titleFs}px`,
-      color: '#e0aaff',
-      fontStyle: 'bold',
-    }).setOrigin(0.5);
+      // Title — larger on mobile for clear readability
+      const titleFs = isMobile
+        ? Math.max(14, Math.round(width * 0.038))
+        : RS.captionFs(width);
+      this.TopPhaseStageText = this.add.text(width / 2, titleY, '', {
+        fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
+        fontSize: `${titleFs}px`,
+        color: '#e0aaff',
+        fontStyle: 'bold',
+      }).setOrigin(0.5);
 
-    // Stats font — ensure minimum readability on mobile
-    const statFs = isMobile
-      ? Math.max(12, Math.round(width * 0.034))
-      : RS.captionFs(width);
+      // Stats font — ensure minimum readability on mobile
+      const statFs = isMobile
+        ? Math.max(12, Math.round(width * 0.034))
+        : RS.captionFs(width);
 
-    // Column widths for overflow protection
-    const leftColMaxW  = rightX - leftX - 6;
-    const rightColMaxW = panelX + panelW - 6 - rightX;
+      // Column widths for overflow protection
+      const leftColMaxW  = Math.max(100, Math.round(panelW * 0.35));
+      const rightColMaxW = Math.max(100, Math.round(panelW * 0.45));
 
-    const style: Phaser.Types.GameObjects.Text.TextStyle = {
-      fontFamily: 'monospace',
-      fontSize: `${statFs}px`,
-      color: '#fff',
-      wordWrap: isMobile ? { width: leftColMaxW } : undefined,
-      maxLines: 1,
-    };
-    const rightStyle: Phaser.Types.GameObjects.Text.TextStyle = isMobile ? {
-      fontFamily: 'monospace',
-      fontSize: `${statFs}px`,
-      color: '#fff',
-      wordWrap: { width: rightColMaxW },
-      maxLines: 1,
-    } : style;
+      const style: Phaser.Types.GameObjects.Text.TextStyle = {
+        fontFamily: 'monospace',
+        fontSize: `${statFs}px`,
+        color: '#fff',
+        wordWrap: isMobile ? { width: leftColMaxW } : undefined,
+        maxLines: 1,
+        align: 'left'
+      };
+      const rightStyle: Phaser.Types.GameObjects.Text.TextStyle = {
+        ...style,
+        wordWrap: isMobile ? { width: rightColMaxW } : undefined,
+        align: 'left'
+      };
 
-    this.moneyText  = this.add.text(leftX, row1Y, '', style);
-    this.energyText = this.add.text(leftX, row2Y, '', style);
+      this.moneyText  = this.add.text(leftX, row1Y, '', style).setOrigin(0, 0);
+      this.energyText = this.add.text(leftX, row2Y, '', style).setOrigin(0, 0);
 
-    if (isMobile) {
-        this.moodText  = this.add.text(leftX, row3Y, '', style);
-      this.studyText = this.add.text(leftX, row4Y, '', style);
-      this.fansText  = this.add.text(rightX, row1Y, '', rightStyle);
-      this.popText   = this.add.text(rightX, row2Y, '', rightStyle);
-    } else {
-      this.studyText = this.add.text(leftX, row3Y, '', style);
-      this.moodText  = this.add.text(rightX, row1Y, '', style);
-      this.fansText  = this.add.text(rightX, row2Y, '', style);
-      this.popText   = this.add.text(rightX, row3Y, '', style);
-    }
+      if (isMobile) {
+        this.moodText  = this.add.text(leftX, row3Y, '', style).setOrigin(0, 0);
+        this.studyText = this.add.text(leftX, row4Y, '', style).setOrigin(0, 0);
+        this.fansText  = this.add.text(rightX, row1Y, '', rightStyle).setOrigin(0, 0);
+        this.popText   = this.add.text(rightX, row2Y, '', rightStyle).setOrigin(0, 0);
+      } else {
+        this.studyText = this.add.text(leftX, row3Y, '', style).setOrigin(0, 0);
+        this.moodText  = this.add.text(rightX, row1Y, '', rightStyle).setOrigin(0, 0);
+        this.fansText  = this.add.text(rightX, row2Y, '', rightStyle).setOrigin(0, 0);
+        this.popText   = this.add.text(rightX, row3Y, '', rightStyle).setOrigin(0, 0);
+      }
 
     // Carousel clipping rect: mobile, rows 3-4 of right column
     if (isMobile) {
@@ -407,7 +408,7 @@ export default class HubScene extends Phaser.Scene {
     const panelH = RS.hudH(width, height);
 
     const iconRadius = Phaser.Math.Clamp(Math.round(width * 0.018), isXS ? 10 : 12, 17);
-    const journalX = panelX + panelW - iconRadius - 10;
+    const journalX = panelX + panelW - iconRadius - 24;
     const journalY = panelY + iconRadius + (isXS ? 4 : 8);
     const shopX = journalX - iconRadius * 2 - (isMobile ? 12 : RS.tinyFs(width) * 4);
     const shopY = journalY;
@@ -437,8 +438,8 @@ export default class HubScene extends Phaser.Scene {
 
     if (!isMobile) {
       const hintStyle = { fontFamily: 'Arial', fontSize: `${RS.tinyFs(width) - 2}px`, color: '#b5b8d6' };
-      this.add.text(journalX, Math.min(panelY + panelH - 2, journalY + iconRadius + 3), 'Журнал', hintStyle).setOrigin(0.5, 0).setDepth(21);
-      this.add.text(shopX, Math.min(panelY + panelH - 2, shopY + iconRadius + 3), 'Магазин', hintStyle).setOrigin(0.5, 0).setDepth(21);
+      this.add.text(journalX, Math.min(panelY + panelH - 2, journalY + iconRadius + 3), I18n.t(I18n.t('Журнал')), hintStyle).setOrigin(0.5, 0).setDepth(21);
+      this.add.text(shopX, Math.min(panelY + panelH - 2, shopY + iconRadius + 3), I18n.t(I18n.t('Магазин')), hintStyle).setOrigin(0.5, 0).setDepth(21);
       this.add.text(settingsX, Math.min(panelY + panelH - 2, settingsY + iconRadius + 3), 'Настр.', hintStyle).setOrigin(0.5, 0).setDepth(21);
     }
   }
@@ -519,7 +520,7 @@ export default class HubScene extends Phaser.Scene {
     const gsm = GameStateManager.getInstance();
     const state = gsm.getState();
     const burnoutActive = gsm.isBurnoutActive(state);
-    const phaseRu = state.phase === 'Morning' ? 'Утро' : (state.phase === 'Day' ? 'День' : 'Вечер');
+    const phaseRu = state.phase === 'Morning' ? I18n.t(I18n.t('Утро')) : (state.phase === 'Day' ? I18n.t(I18n.t('День')) : I18n.t(I18n.t('Вечер')));
     
     const stageName = isXS
       ? this.getCompactStageName(state.stage)
@@ -538,7 +539,7 @@ export default class HubScene extends Phaser.Scene {
       const controlLabel = daysToControl === null
         ? `финал ${daysToFinal}д`
         : daysToControl === 0
-          ? 'сегодня'
+          ? I18n.t(I18n.t('сегодня'))
           : `${daysToControl}д`;
 
       this.studyText.setText(
@@ -618,14 +619,14 @@ export default class HubScene extends Phaser.Scene {
     }
 
     const tabs: Array<{ key: TabKey; icon: string; label: string }> = [
-      { key: 'home', icon: '🏠', label: 'Дом' },
-      { key: 'music', icon: '🎵', label: 'Музыка' },
-      { key: 'work', icon: '💼', label: 'Работа' },
-      { key: 'skills', icon: '🎓', label: 'Навыки' }
+      { key: 'home', icon: '🏠', label: I18n.t(I18n.t('Дом')) },
+      { key: 'music', icon: '🎵', label: I18n.t(I18n.t('Музыка')) },
+      { key: 'work', icon: '💼', label: I18n.t(I18n.t('Работа')) },
+      { key: 'skills', icon: '🎓', label: I18n.t(I18n.t('Навыки')) }
     ];
 
     if (showCareerTab) {
-      tabs.splice(3, 0, { key: 'career', icon: '⭐', label: 'Карьера' });
+      tabs.splice(3, 0, { key: 'career', icon: '⭐', label: I18n.t(I18n.t('Карьера')) });
     }
 
     const tabWidth = width / tabs.length;
@@ -759,13 +760,13 @@ export default class HubScene extends Phaser.Scene {
         }
       });
       cards.push({
-        title: 'Релизы', sub: 'Список всех треков и текущих результатов', icon: '📋',
+        title: I18n.t(I18n.t('Релизы')), sub: 'Список всех треков и текущих результатов', icon: '📋',
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => this.launchPanel('TrackHistoryPanel')
       });
       if (stageLevel >= 3) {
         cards.push({
-          title: 'Концерты', sub: 'Выступления в клубах и рост живой аудитории', icon: '🎤',
+          title: I18n.t(I18n.t('Концерты')), sub: 'Выступления в клубах и рост живой аудитории', icon: '🎤',
           allowedPhases: ['Evening'],
           action: () => this.launchPanel('ConcertPanel')
         });
@@ -780,7 +781,7 @@ export default class HubScene extends Phaser.Scene {
     }
     else if (this.currentTab === 'work') {
       cards.push({
-        title: 'Работа',
+        title: I18n.t(I18n.t('Работа')),
         sub: burnoutActive
           ? 'Смены для заработка на жизнь и биты. 🔥 Выгорание: доход -30%.'
           : 'Смены для заработка на жизнь и биты',
@@ -789,7 +790,7 @@ export default class HubScene extends Phaser.Scene {
         action: () => this.launchPanel('WorkPanel')
       });
       cards.push({
-        title: 'Магазин', sub: 'Покупка микрофонов, звуковых карт и ПК', icon: '🛒',
+        title: I18n.t(I18n.t('Магазин')), sub: 'Покупка микрофонов, звуковых карт и ПК', icon: '🛒',
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => this.launchPanel('EquipmentShopPanel')
       });
@@ -797,7 +798,7 @@ export default class HubScene extends Phaser.Scene {
     else if (this.currentTab === 'career') {
       if (stageLevel >= 4) {
         cards.push({
-          title: 'Туры', sub: 'Гастроли по всей стране', icon: '🚐',
+          title: I18n.t(I18n.t('Туры')), sub: 'Гастроли по всей стране', icon: '🚐',
           allowedPhases: ['Morning', 'Day', 'Evening'],
           action: () => this.launchPanel('TourPanel')
         });
@@ -809,21 +810,21 @@ export default class HubScene extends Phaser.Scene {
         sub: 'Тап-ритм на скорость. Награда за S/A/B.',
         icon: '📝',
         allowedPhases: ['Morning', 'Day', 'Evening'],
-        action: () => this.launchSkillMinigame('text', 'TapGame', 'Текст'),
+        action: () => this.launchSkillMinigame('text', 'TapGame', I18n.t(I18n.t('Текст'))),
       });
       cards.push({
         title: 'Биты +1',
         sub: 'Тайминг-попадания в зону.',
         icon: '🎹',
         allowedPhases: ['Morning', 'Day', 'Evening'],
-        action: () => this.launchSkillMinigame('beatmaking', 'TimingGame', 'Биты'),
+        action: () => this.launchSkillMinigame('beatmaking', 'TimingGame', I18n.t(I18n.t('Биты'))),
       });
       cards.push({
         title: 'Флоу +1',
         sub: 'Держи такт и набирай точность.',
         icon: '🎤',
         allowedPhases: ['Morning', 'Day', 'Evening'],
-        action: () => this.launchSkillMinigame('flow', 'TimingGame', 'Флоу', {
+        action: () => this.launchSkillMinigame('flow', 'TimingGame', I18n.t(I18n.t('Флоу')), {
           timingRoundsOverride: 5,
           requiredSuccessHitsForLevel: 2,
         }),
@@ -833,28 +834,28 @@ export default class HubScene extends Phaser.Scene {
         sub: 'Тайминг-сессия для чистого микса.',
         icon: '🎚️',
         allowedPhases: ['Morning', 'Day', 'Evening'],
-        action: () => this.launchSkillMinigame('mixing', 'TimingGame', 'Сведение'),
+        action: () => this.launchSkillMinigame('mixing', 'TimingGame', I18n.t(I18n.t('Сведение'))),
       });
       cards.push({
         title: 'Визуал +1',
         sub: 'Удержание в зоне и контроль.',
         icon: '🎬',
         allowedPhases: ['Morning', 'Day', 'Evening'],
-        action: () => this.launchSkillMinigame('visual', 'HoldZoneGame', 'Визуал'),
+        action: () => this.launchSkillMinigame('visual', 'HoldZoneGame', I18n.t(I18n.t('Визуал'))),
       });
       cards.push({
         title: 'Харизма +1',
         sub: 'Контроль подачи и энергии.',
         icon: '🔥',
         allowedPhases: ['Morning', 'Day', 'Evening'],
-        action: () => this.launchSkillMinigame('performance', 'HoldZoneGame', 'Харизма'),
+        action: () => this.launchSkillMinigame('performance', 'HoldZoneGame', I18n.t(I18n.t('Харизма'))),
       });
       cards.push({
         title: 'Промо +1',
         sub: 'Тап-режим для буста охвата.',
         icon: '📣',
         allowedPhases: ['Morning', 'Day', 'Evening'],
-        action: () => this.launchSkillMinigame('promotion', 'TapGame', 'Промо'),
+        action: () => this.launchSkillMinigame('promotion', 'TapGame', I18n.t(I18n.t('Промо'))),
       });
     }
 
@@ -1010,15 +1011,15 @@ export default class HubScene extends Phaser.Scene {
             this.cardsContainer.add([qBg, iconTx, rewardTx, titleTx, instructionTx]);
 
             if (canClaim) {
-              // Left: "Готово к выдаче"  |  Right: "Забрать" button
-              const statusTx = this.add.text(cardX + PAD_X, fMidY, 'Готово к выдаче', {
+              // Left: I18n.t(I18n.t('Готово к выдаче'))  |  Right: I18n.t(I18n.t('Забрать')) button
+              const statusTx = this.add.text(cardX + PAD_X, fMidY, I18n.t(I18n.t('Готово к выдаче')), {
                 fontFamily: 'Arial',
                 fontSize: `${Math.max(questBodyFs - 1, 9)}px`,
                 color: '#72e5a1',
                 fontStyle: 'bold',
               }).setOrigin(0, 0.5);
 
-              const claimBtn = this.add.text(cardX + qCardW - PAD_X, fMidY, 'Забрать', {
+              const claimBtn = this.add.text(cardX + qCardW - PAD_X, fMidY, I18n.t(I18n.t('Забрать')), {
                 fontFamily: 'Arial',
                 fontSize: `${questBodyFs}px`,
                 color: '#0b0b0b',
@@ -1170,8 +1171,8 @@ export default class HubScene extends Phaser.Scene {
               this,
               this.cameras.main.width / 2,
               this.getHubToastY(),
-              'ДЕЙСТВИЕ НЕДОСТУПНО',
-              disabledReason || 'Условия не выполнены.',
+              I18n.t(I18n.t('ДЕЙСТВИЕ НЕДОСТУПНО')),
+              disabledReason || I18n.t(I18n.t('Условия не выполнены.')),
               true,
             );
             return;
@@ -1262,8 +1263,8 @@ export default class HubScene extends Phaser.Scene {
             this,
             this.cameras.main.width / 2,
             this.getHubToastY(),
-            'ДЕЙСТВИЕ НЕДОСТУПНО',
-            disabledReason || 'Условия не выполнены.',
+            I18n.t(I18n.t('ДЕЙСТВИЕ НЕДОСТУПНО')),
+            disabledReason || I18n.t(I18n.t('Условия не выполнены.')),
             true,
           );
           return;
@@ -1290,11 +1291,11 @@ export default class HubScene extends Phaser.Scene {
 
   private getCompactStageName(level: number): string {
     const compactByLevel: Record<number, string> = {
-      1: 'Школа',
-      2: 'Локал',
-      3: 'Город',
-      4: 'Легенда',
-      5: 'Топ-1',
+      1: I18n.t(I18n.t('Школа')),
+      2: I18n.t(I18n.t('Локал')),
+      3: I18n.t(I18n.t('Город')),
+      4: I18n.t(I18n.t('Легенда')),
+      5: I18n.t(I18n.t('Топ-1')),
     };
     return compactByLevel[level] ?? StageProgression.getStageInfoByLevel(level).nameRu;
   }
@@ -1316,7 +1317,7 @@ export default class HubScene extends Phaser.Scene {
   private getActionUnavailableReason(actionId: string, state: ReturnType<typeof GameStateManager.prototype.getState>): string | undefined {
     const action = ActionsConfig.find((entry) => entry.id === actionId);
     if (!action) {
-      return 'Действие не найдено.';
+      return I18n.t(I18n.t('Действие не найдено.'));
     }
 
     if (!action.allowedPhases.includes(state.phase)) {
@@ -1478,16 +1479,16 @@ export default class HubScene extends Phaser.Scene {
     const state = gsm.getState();
     
     if (!action.allowedPhases.includes(state.phase)) {
-      const reason = this.getPhaseUnavailableReason(action.allowedPhases, state.phase) ?? 'Сейчас недоступно.';
+      const reason = this.getPhaseUnavailableReason(action.allowedPhases, state.phase) ?? I18n.t(I18n.t('Сейчас недоступно.'));
       this.messageText.setText(reason);
-      UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.getHubToastY(), 'ДЕЙСТВИЕ НЕДОСТУПНО', reason, true);
+      UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.getHubToastY(), I18n.t(I18n.t('ДЕЙСТВИЕ НЕДОСТУПНО')), reason, true);
       return;
     }
     
     if (action.energyCost > 0 && state.energy < action.energyCost) {
       const reason = `Нужно ${action.energyCost} энергии.`;
       this.messageText.setText(reason);
-      UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.getHubToastY(), 'ДЕЙСТВИЕ НЕДОСТУПНО', reason, true);
+      UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.getHubToastY(), I18n.t(I18n.t('ДЕЙСТВИЕ НЕДОСТУПНО')), reason, true);
       return;
     }
 
@@ -1495,7 +1496,7 @@ export default class HubScene extends Phaser.Scene {
     if (requiredMoney > 0 && state.money < requiredMoney) {
       const reason = `Нужно $${requiredMoney}.`;
       this.messageText.setText(reason);
-      UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.getHubToastY(), 'ДЕЙСТВИЕ НЕДОСТУПНО', reason, true);
+      UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.getHubToastY(), I18n.t(I18n.t('ДЕЙСТВИЕ НЕДОСТУПНО')), reason, true);
       return;
     }
 
@@ -1517,7 +1518,7 @@ export default class HubScene extends Phaser.Scene {
       this.cameras.main.width / 2,
       this.getHubToastY(),
       action.shortName || action.name,
-      action.feedback || 'Действие выполнено.',
+      action.feedback || I18n.t(I18n.t('Действие выполнено.')),
       false,
     );
 
@@ -1542,8 +1543,8 @@ export default class HubScene extends Phaser.Scene {
         this,
         this.cameras.main.width / 2,
         this.getHubToastY(),
-        'МАЛО ЭНЕРГИИ',
-        'Для тренировки нужно минимум 15⚡.',
+        I18n.t(I18n.t('МАЛО ЭНЕРГИИ')),
+        I18n.t(I18n.t('Для тренировки нужно минимум 15⚡.')),
         true,
       );
       return;
@@ -1570,7 +1571,7 @@ export default class HubScene extends Phaser.Scene {
                 this,
                 this.cameras.main.width / 2,
                 this.getHubToastY(),
-                'ТРЕНИРОВКА',
+                I18n.t(I18n.t('ТРЕНИРОВКА')),
                 `${label}: +1 уровень${result.qualityBonus > 0 ? `  |  Бонус трека: +${result.qualityBonus}%` : ''}`,
                 false,
               );
@@ -1585,8 +1586,8 @@ export default class HubScene extends Phaser.Scene {
             this,
             this.cameras.main.width / 2,
             this.getHubToastY(),
-            'СЛАБЫЙ РЕЗУЛЬТАТ',
-            'Оценка C/F: уровень не повышен.',
+            I18n.t(I18n.t('СЛАБЫЙ РЕЗУЛЬТАТ')),
+            I18n.t(I18n.t('Оценка C/F: уровень не повышен.')),
             true,
           );
           const dayEnded = gsm.applyActionEffects(15, {});
@@ -1613,14 +1614,14 @@ export default class HubScene extends Phaser.Scene {
       }
 
       this.scene.launch('ResultRewardModal', {
-        title: 'Итоги тренировки',
+        title: I18n.t(I18n.t('Итоги тренировки')),
         baseRewardLines: [
           `Основная награда уже получена: +1 уровень ${label}`,
-          qualityBonus > 0 ? `Бонус следующего трека: +${qualityBonus}%` : 'Бонус трека: без изменений',
+          qualityBonus > 0 ? `Бонус следующего трека: +${qualityBonus}%` : I18n.t(I18n.t('Бонус трека: без изменений')),
         ],
         adDescription: 'Это необязательная реклама после тренировки. Доходы здесь не удваиваются.',
         adButtonText: `Смотреть рекламу: получить дополнительный тренировочный бонус ${rewardLine}`,
-        continueText: 'Продолжить без рекламы',
+        continueText: I18n.t(I18n.t('Продолжить без рекламы')),
         onReward: () => {
           if (adClaimed) {
             return;
@@ -2160,7 +2161,7 @@ export default class HubScene extends Phaser.Scene {
         claimBg.fillRoundedRect(widgetX + 44, footerBaseY - 2, 92, 20, 4);
         this.questWidgetContainer!.add(claimBg);
 
-        const claimBtn = this.add.text(widgetX + 90, footerBaseY + 8, 'ЗАБРАТЬ', {
+        const claimBtn = this.add.text(widgetX + 90, footerBaseY + 8, I18n.t(I18n.t('ЗАБРАТЬ')), {
           fontFamily: 'Arial',
           fontSize: '11px',
           color: '#4ade80',
@@ -2220,7 +2221,7 @@ export default class HubScene extends Phaser.Scene {
         this,
         this.cameras.main.width / 2,
         Math.max(160, this.cameras.main.height * 0.28),
-        `Задание выполнено!\nЗаберите награду.`
+        I18n.t(I18n.t('Задание выполнено!\nЗаберите награду.'))
       );
     }
   }

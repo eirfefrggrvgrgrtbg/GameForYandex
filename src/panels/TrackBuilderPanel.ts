@@ -7,6 +7,7 @@ import { UIFactory } from '../ui/UIFactory';
 import { EquipmentId, EQUIPMENT_ITEMS } from '../data/EquipmentConfig';
 import { calcFeatArtistCutPercent, calcFeatSynergyPercent } from '../data/FeatArtistsConfig';
 import { RS } from '../ui/ResponsiveScale';
+import { I18n } from '../i18n/I18n';
 
 type TrackBuildSkillKey = Exclude<keyof PlayerState['skills'], 'schoolStudy'>;
 
@@ -362,7 +363,7 @@ export default class TrackBuilderPanel extends Phaser.Scene {
         const eqDef = EQUIPMENT_ITEMS.find((e) => e.id === opt.reqItem); 
         blocker = `Нужен предмет: ${eqDef?.icon || ''} ${eqDef?.title || 'Оборудование'}`;
       } else if (gState.money - currentSpent < scaledCost) {
-        blocker = 'Мало денег';
+        blocker = I18n.t(I18n.t('Мало денег'));
       }
       const isLocked = blocker !== '';
 
@@ -718,7 +719,7 @@ export default class TrackBuilderPanel extends Phaser.Scene {
     // cancel btn
     const cancelBtn = this.add.rectangle(width / 2 - Math.round(panelW * 0.22), height / 2 + Math.round(panelH * 0.22), btnW, btnH, 0x4a4a6a)
       .setInteractive({ useHandCursor: true }).setDepth(100);
-    const cancelText = this.add.text(cancelBtn.x, cancelBtn.y, 'НАЗАД', {
+    const cancelText = this.add.text(cancelBtn.x, cancelBtn.y, I18n.t(I18n.t('НАЗАД')), {
       font: `bold ${overlayBtnFs}px Arial`, color: '#ffffff',
     }).setOrigin(0.5).setDepth(100);
 

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { I18n } from '../i18n/I18n';
 
 type TourQuizConfig = {
   minOperand: number;
@@ -86,7 +87,7 @@ export default class TourRussiaQuizGame extends Phaser.Scene {
 
     this.add.rectangle(width / 2, 0, width, 3, 0x38bdf8, 0.95).setOrigin(0.5, 0);
 
-    this.add.text(width / 2, 34, 'ТУР ПО РОССИИ', {
+    this.add.text(width / 2, 34, I18n.t(I18n.t('ТУР ПО РОССИИ')), {
       font: 'bold 22px Arial',
       color: '#eaf2ff',
       letterSpacing: 3,

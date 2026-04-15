@@ -3,15 +3,16 @@ import { GameStateManager } from '../core/GameStateManager';
 import { UIFactory } from '../ui/UIFactory';
 import { EQUIPMENT_ITEMS, type EquipmentItem, type SetupSkillKey } from '../data/EquipmentConfig';
 import { RS } from '../ui/ResponsiveScale';
+import { I18n } from '../i18n/I18n';
 
 const SKILL_LABELS: Record<SetupSkillKey, string> = {
-  text: 'Текст',
-  beatmaking: 'Биты',
-  flow: 'Флоу',
-  mixing: 'Сведение',
-  promotion: 'Промо',
-  visual: 'Визуал',
-  performance: 'Харизма',
+  text: I18n.t(I18n.t('Текст')),
+  beatmaking: I18n.t(I18n.t('Биты')),
+  flow: I18n.t(I18n.t('Флоу')),
+  mixing: I18n.t(I18n.t('Сведение')),
+  promotion: I18n.t(I18n.t('Промо')),
+  visual: I18n.t(I18n.t('Визуал')),
+  performance: I18n.t(I18n.t('Харизма')),
 };
 
 export default class EquipmentShopPanel extends Phaser.Scene {
@@ -59,7 +60,7 @@ export default class EquipmentShopPanel extends Phaser.Scene {
     const gap = isMobile ? 10 : 12;
 
     UIFactory.createModalBackground(this, width, height);
-    UIFactory.createHeader(this, 'Магазин оборудования', width);
+    UIFactory.createHeader(this, I18n.t(I18n.t('Магазин оборудования')), width);
 
     this.add.text(width / 2, Math.round(height * 0.11), `Баланс: $${state.money.toLocaleString()}`, {
       fontFamily: 'monospace',
@@ -126,7 +127,7 @@ export default class EquipmentShopPanel extends Phaser.Scene {
       setListY(list.y - dy * 0.36);
     });
 
-    UIFactory.createCloseButton(this, width, height, 'Закрыть магазин', () => this.closeBack());
+    UIFactory.createCloseButton(this, width, height, I18n.t(I18n.t('Закрыть магазин')), () => this.closeBack());
   }
 
   private createStageSwitcher(width: number, height: number, playerStage: number) {
@@ -239,7 +240,7 @@ export default class EquipmentShopPanel extends Phaser.Scene {
     }).setOrigin(0.5);
     list.add([iconBg, icon]);
 
-    const priceLabel = owned ? 'Уже в сетапе' : `Цена: $${item.price.toLocaleString()}`;
+    const priceLabel = owned ? I18n.t(I18n.t('Уже в сетапе')) : `Цена: $${item.price.toLocaleString()}`;
     const price = this.add.text(textX, y + cardH - 23, priceLabel, {
       fontFamily: 'monospace',
       fontSize: `${Phaser.Math.Clamp(Math.round(minHeight * 0.09), 11, 14)}px`,
@@ -247,7 +248,7 @@ export default class EquipmentShopPanel extends Phaser.Scene {
     });
     list.add(price);
 
-    const btnLabel = owned ? 'КУПЛЕНО' : canBuy ? 'КУПИТЬ' : locked ? 'БЛОК' : 'ДОРОГО';
+    const btnLabel = owned ? I18n.t(I18n.t('КУПЛЕНО')) : canBuy ? I18n.t(I18n.t('КУПИТЬ')) : locked ? I18n.t(I18n.t('БЛОК')) : I18n.t(I18n.t('ДОРОГО'));
     const btnColor = owned ? 0x2a7f4f : canBuy ? 0x3a0ca3 : 0x4a4a4a;
     const btnX = x + width - sidePad - btnW / 2;
     const btnY = y + cardH / 2;
@@ -303,7 +304,7 @@ export default class EquipmentShopPanel extends Phaser.Scene {
         this,
         this.cameras.main.width / 2,
         Math.max(90, this.cameras.main.height * 0.16),
-        result.ok ? 'Покупка завершена' : 'Покупка не удалась',
+        result.ok ? I18n.t(I18n.t('Покупка завершена')) : I18n.t(I18n.t('Покупка не удалась')),
         result.message,
         !result.ok,
       );
@@ -328,7 +329,7 @@ export default class EquipmentShopPanel extends Phaser.Scene {
       .filter(([, value]) => typeof value === 'number' && value > 0)
       .map(([key, value]) => `${SKILL_LABELS[key as SetupSkillKey] || key} +${value}`);
 
-    return parts.length > 0 ? parts.join(' | ') : 'Бонусов нет';
+    return parts.length > 0 ? parts.join(' | ') : I18n.t(I18n.t('Бонусов нет'));
   }
 
   private formatSetupSummary(bonuses: Record<SetupSkillKey, number>): string {

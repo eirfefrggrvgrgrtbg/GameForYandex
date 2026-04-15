@@ -5,6 +5,7 @@ import { TrackManager, type ReleasedTrack } from '../core/TrackManager';
 import { StageProgression } from '../logic/StageProgression';
 import { CutsceneManager } from '../narrative/CutsceneManager';
 import { POST_RELEASE_DAILY_SHARE, POST_RELEASE_DAYS, type TrackComponents } from '../data/TrackConfig';
+import { I18n } from '../i18n/I18n';
 
 type DebugTab = 'Presets' | 'Stats' | 'Flags' | 'Cutscenes' | 'Tracks' | 'Tasks' | 'Time' | 'Economy';
 type ObjState = ReturnType<GameStateManager['getState']>;
@@ -17,14 +18,14 @@ const TAB_TITLES: Record<DebugTab, string> = {
   Cutscenes: 'Катсцены',
   Tracks: 'Треки',
   Tasks: 'Задания',
-  Time: 'Время',
+  Time: I18n.t(I18n.t('Время')),
   Economy: 'Экономика',
 };
 
 const PHASE_LABELS: Record<ObjState['phase'], string> = {
-  Morning: 'Утро',
-  Day: 'День',
-  Evening: 'Вечер',
+  Morning: I18n.t(I18n.t('Утро')),
+  Day: I18n.t(I18n.t('День')),
+  Evening: I18n.t(I18n.t('Вечер')),
 };
 
 const OBJECTIVE_STATES = ['story', 'exam', 'post_school_250', 'musicloud_letter', 'stage_transition', 'economy'];
@@ -316,29 +317,29 @@ export default class DebugPanel extends Phaser.Scene {
     const state = gsm.getState();
 
     this.addSection('Базовые статы');
-    this.addNumberControl('Деньги', state.money, (v) => this.patchState((s) => { s.money = Math.max(0, v); }), 25);
+    this.addNumberControl(I18n.t(I18n.t('Деньги')), state.money, (v) => this.patchState((s) => { s.money = Math.max(0, v); }), 25);
     this.addNumberControl('Энергия', state.energy, (v) => this.patchState((s) => { s.energy = Phaser.Math.Clamp(v, 0, 100); }), 10);
     this.addNumberControl('Стресс', state.stress, (v) => this.patchState((s) => { s.stress = Phaser.Math.Clamp(v, 0, 100); }), 10);
     this.addNumberControl('Настроение', state.mood, (v) => this.patchState((s) => { s.mood = Phaser.Math.Clamp(v, 0, 100); }), 10);
-    this.addNumberControl('Фанаты', state.fans, (v) => this.patchState((s) => { s.fans = Math.max(0, v); }), 100);
-    this.addNumberControl('Популярность', state.popularity, (v) => this.patchState((s) => { s.popularity = Phaser.Math.Clamp(v, 0, 100); }), 5);
+    this.addNumberControl(I18n.t(I18n.t('Фанаты')), state.fans, (v) => this.patchState((s) => { s.fans = Math.max(0, v); }), 100);
+    this.addNumberControl(I18n.t(I18n.t('Популярность')), state.popularity, (v) => this.patchState((s) => { s.popularity = Phaser.Math.Clamp(v, 0, 100); }), 5);
 
     this.addSection('Прогресс');
-    this.addNumberControl('День', state.day, (v) => this.patchState((s) => { s.day = Math.max(1, v); }), 1);
+    this.addNumberControl(I18n.t(I18n.t('День')), state.day, (v) => this.patchState((s) => { s.day = Math.max(1, v); }), 1);
     this.addCycleControl('Фаза', state.phase, ['Morning', 'Day', 'Evening'], (next) => this.patchState((s) => { s.phase = next as ObjState['phase']; }), (value) => PHASE_LABELS[value as ObjState['phase']] ?? value);
     this.addNumberControl('Этап', state.stage, (v) => this.patchState((s) => { s.stage = Phaser.Math.Clamp(v, 1, 5); }), 1);
     this.addNumberControl('Экзамены сданы', state.examsPassed, (v) => this.patchState((s) => { s.examsPassed = Math.max(0, v); }), 1);
     this.addNumberControl('Попытки экзамена', state.examAttemptsLeft, (v) => this.patchState((s) => { s.examAttemptsLeft = Phaser.Math.Clamp(v, 0, 3); }), 1);
     this.addNumberControl('Готовность к учебе', state.studyReadiness, (v) => this.patchState((s) => { s.studyReadiness = Phaser.Math.Clamp(v, 0, 100); }), 10);
 
-    this.addSection('Навыки');
-    this.addNumberControl('Текст', state.skills.text.level, (v) => this.patchState((s) => { s.skills.text.level = Math.max(1, v); }), 1);
-    this.addNumberControl('Флоу', state.skills.flow.level, (v) => this.patchState((s) => { s.skills.flow.level = Math.max(1, v); }), 1);
+    this.addSection(I18n.t(I18n.t('Навыки')));
+    this.addNumberControl(I18n.t(I18n.t('Текст')), state.skills.text.level, (v) => this.patchState((s) => { s.skills.text.level = Math.max(1, v); }), 1);
+    this.addNumberControl(I18n.t(I18n.t('Флоу')), state.skills.flow.level, (v) => this.patchState((s) => { s.skills.flow.level = Math.max(1, v); }), 1);
     this.addNumberControl('Битмейкинг', state.skills.beatmaking.level, (v) => this.patchState((s) => { s.skills.beatmaking.level = Math.max(1, v); }), 1);
-    this.addNumberControl('Сведение', state.skills.mixing.level, (v) => this.patchState((s) => { s.skills.mixing.level = Math.max(1, v); }), 1);
-    this.addNumberControl('Визуал', state.skills.visual.level, (v) => this.patchState((s) => { s.skills.visual.level = Math.max(1, v); }), 1);
-    this.addNumberControl('Харизма', state.skills.performance.level, (v) => this.patchState((s) => { s.skills.performance.level = Math.max(1, v); }), 1);
-    this.addNumberControl('Промо', state.skills.promotion.level, (v) => this.patchState((s) => { s.skills.promotion.level = Math.max(1, v); }), 1);
+    this.addNumberControl(I18n.t(I18n.t('Сведение')), state.skills.mixing.level, (v) => this.patchState((s) => { s.skills.mixing.level = Math.max(1, v); }), 1);
+    this.addNumberControl(I18n.t(I18n.t('Визуал')), state.skills.visual.level, (v) => this.patchState((s) => { s.skills.visual.level = Math.max(1, v); }), 1);
+    this.addNumberControl(I18n.t(I18n.t('Харизма')), state.skills.performance.level, (v) => this.patchState((s) => { s.skills.performance.level = Math.max(1, v); }), 1);
+    this.addNumberControl(I18n.t(I18n.t('Промо')), state.skills.promotion.level, (v) => this.patchState((s) => { s.skills.promotion.level = Math.max(1, v); }), 1);
 
     this.addSection('Быстрые действия');
     this.addAction('+200 фанатов', () => this.patchState((s) => { s.fans += 200; }));
@@ -686,7 +687,7 @@ export default class DebugPanel extends Phaser.Scene {
     const state = GameStateManager.getInstance().getState();
 
     this.addSection('Управление экономикой');
-    this.addNumberControl('Деньги', state.money, (v) => this.patchState((s) => { s.money = Math.max(0, v); }), 50);
+    this.addNumberControl(I18n.t(I18n.t('Деньги')), state.money, (v) => this.patchState((s) => { s.money = Math.max(0, v); }), 50);
     this.addAction('Добавить деньги (ввести сумму)', () => {
       const raw = window.prompt('Введите сумму для добавления к деньгам (можно отрицательное число):', '100000');
       if (raw === null) return;

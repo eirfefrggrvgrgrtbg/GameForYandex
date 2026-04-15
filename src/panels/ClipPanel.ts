@@ -4,6 +4,7 @@ import { TrackManager } from '../core/TrackManager';
 import { GameStateManager } from '../core/GameStateManager';
 import { RS } from '../ui/ResponsiveScale';
 import type { ClipMinigameResult } from '../minigames/ClipShootingGame';
+import { I18n } from '../i18n/I18n';
 
 // Стоимость и доход клипа как % от роялти трека
 const CLIP_COST_MULT: Record<'home' | 'decent' | 'pro', number> = {
@@ -25,7 +26,7 @@ const CLIP_ENERGY: Record<'home' | 'decent' | 'pro', number> = {
 export default class ClipPanel extends BasePanel {
 
   constructor() {
-    super('ClipPanel', 'Съёмка Клипа');
+    super('ClipPanel', I18n.t(I18n.t('Съёмка Клипа')));
     this.isActionsAutoRendered = false;
   }
 
@@ -81,14 +82,14 @@ export default class ClipPanel extends BasePanel {
       .sort((a, b) => this.getTrackRoyaltyValue(b.id) - this.getTrackRoyaltyValue(a.id));
 
     this.add.rectangle(width / 2, topSafeY - Math.max(height * 0.02, 16), contentW * 0.62, 1, 0x9d4edd, 0.35).setOrigin(0.5);
-    this.add.text(width / 2, topSafeY, 'КЛИПЫ', {
+    this.add.text(width / 2, topSafeY, I18n.t(I18n.t('КЛИПЫ')), {
       fontFamily: 'Arial',
       fontSize: `${RS.titleFs(width)}px`,
       color: '#ffffff',
       fontStyle: 'bold',
       letterSpacing: 2,
     }).setOrigin(0.5);
-    this.add.text(width / 2, topSafeY + Math.max(height * 0.04, 24), 'Выбери релиз и переходи к съёмке', {
+    this.add.text(width / 2, topSafeY + Math.max(height * 0.04, 24), I18n.t(I18n.t('Выбери релиз и переходи к съёмке')), {
       fontFamily: 'Arial',
       fontSize: `${RS.captionFs(width)}px`,
       color: '#7a85ad',
@@ -104,13 +105,13 @@ export default class ClipPanel extends BasePanel {
       g.lineStyle(1, 0x3b4470, 0.6);
       g.strokeRoundedRect(width / 2 - boxW / 2, emptyY - boxH / 2, boxW, boxH, rad);
 
-      this.add.text(width / 2, emptyY - 16, 'Нет доступных треков', {
+      this.add.text(width / 2, emptyY - 16, I18n.t(I18n.t('Нет доступных треков')), {
         fontFamily: 'Arial',
         fontSize: `${RS.bodyFs(width)}px`,
         color: '#8890b0',
         fontStyle: 'bold',
       }).setOrigin(0.5);
-      this.add.text(width / 2, emptyY + 16, 'Сними и выпусти трек — тогда возвращайся сюда', {
+      this.add.text(width / 2, emptyY + 16, I18n.t(I18n.t('Сними и выпусти трек — тогда возвращайся сюда')), {
         fontFamily: 'Arial',
         fontSize: `${RS.captionFs(width)}px`,
         color: '#555e80',
@@ -148,7 +149,7 @@ export default class ClipPanel extends BasePanel {
     const barX = featureX + Math.max(16, width * 0.015);
     const textStartX = barX + Math.max(24, width * 0.02);
 
-    this.add.text(textStartX, featureTop + Math.max(16, height * 0.02), 'ГОТОВ К СЪЁМКЕ', {
+    this.add.text(textStartX, featureTop + Math.max(16, height * 0.02), I18n.t(I18n.t('ГОТОВ К СЪЁМКЕ')), {
       fontFamily: 'Arial',
       fontSize: `${RS.tinyFs(width)}px`,
       color: '#6c7bb0',
@@ -408,7 +409,7 @@ export default class ClipPanel extends BasePanel {
     redrawFeature();
     redrawRows();
 
-    // No bottom hint: it competes with the global "НАЗАД" button on short screens.
+    // No bottom hint: it competes with the global I18n.t(I18n.t('НАЗАД')) button on short screens.
   }
 
   // ── Экран выбора формата клипа ─────────────────────────────────────────────
@@ -428,7 +429,7 @@ export default class ClipPanel extends BasePanel {
     const royalty = this.getTrackRoyaltyValue(trackId);
     const state = GameStateManager.getInstance().getState();
 
-    this.add.text(width / 2, topSafeY, 'ФОРМАТ КЛИПА', {
+    this.add.text(width / 2, topSafeY, I18n.t(I18n.t('ФОРМАТ КЛИПА')), {
       fontFamily: 'Arial',
       fontSize: `${RS.titleFs(width)}px`,
       color: '#fff',
@@ -458,7 +459,7 @@ export default class ClipPanel extends BasePanel {
     topStats.strokeRoundedRect(leftX, statsTop, statW, statH, rad);
     topStats.strokeRoundedRect(rightX, statsTop, statW, statH, rad);
 
-    this.add.text(leftX + statW / 2, statsTop + statH * 0.3, 'Доход трека', {
+    this.add.text(leftX + statW / 2, statsTop + statH * 0.3, I18n.t(I18n.t('Доход трека')), {
       fontFamily: 'Arial',
       fontSize: `${RS.tinyFs(width)}px`,
       color: '#7683ab',
@@ -470,7 +471,7 @@ export default class ClipPanel extends BasePanel {
       fontStyle: 'bold',
     }).setOrigin(0.5);
 
-    this.add.text(rightX + statW / 2, statsTop + statH * 0.3, 'Стоимость', {
+    this.add.text(rightX + statW / 2, statsTop + statH * 0.3, I18n.t(I18n.t('Стоимость')), {
       fontFamily: 'Arial',
       fontSize: `${RS.tinyFs(width)}px`,
       color: '#7683ab',
@@ -598,7 +599,7 @@ export default class ClipPanel extends BasePanel {
       }).setOrigin(1, 0).setAlpha(labelAlpha);
 
       if (!enabled) {
-        this.add.text(cx, cardY + cardH / 2, canAfford ? 'Мало энергии' : 'Мало денег', {
+        this.add.text(cx, cardY + cardH / 2, canAfford ? I18n.t(I18n.t('Мало энергии')) : I18n.t(I18n.t('Мало денег')), {
           fontFamily: 'Arial',
           fontSize: `${RS.buttonFs(width)}px`,
           color: '#cc3344',
@@ -636,8 +637,8 @@ export default class ClipPanel extends BasePanel {
     const mgr   = GameStateManager.getInstance();
     const state = mgr.getState();
 
-    if (state.money < moneyCost)  { this.showToast('Недостаточно денег!');  return; }
-    if (state.energy < energyCost){ this.showToast('Недостаточно энергии!'); return; }
+    if (state.money < moneyCost)  { this.showToast(I18n.t(I18n.t('Недостаточно денег!')));  return; }
+    if (state.energy < energyCost){ this.showToast(I18n.t(I18n.t('Недостаточно энергии!'))); return; }
 
     const dayEnded = mgr.applyActionEffects(energyCost, { money: -moneyCost });
     if (dayEnded) { this.scene.stop(); return; }
@@ -738,7 +739,7 @@ export default class ClipPanel extends BasePanel {
     };
     const gc = gradeColors[miniResult.grade];
 
-    this.add.text(cx, height * 0.18, 'КЛИП ГОТОВ!', {
+    this.add.text(cx, height * 0.18, I18n.t(I18n.t('КЛИП ГОТОВ!')), {
       font: 'bold 28px Arial', color: '#00ff88', letterSpacing: 2,
     }).setOrigin(0.5);
 
@@ -800,14 +801,14 @@ export default class ClipPanel extends BasePanel {
       }
 
       this.scene.launch('ResultRewardModal', {
-        title: 'Итоги клипа',
+        title: I18n.t(I18n.t('Итоги клипа')),
         baseRewardLines: [
           `Основная награда уже получена: ${rewardLine}`,
           result.message,
         ],
         adDescription: 'Это необязательная реклама после результата клипа.',
         adButtonText: `Смотреть рекламу: удвоить награду клипа ${rewardLine}`,
-        continueText: 'Продолжить без рекламы',
+        continueText: I18n.t(I18n.t('Продолжить без рекламы')),
         onReward: () => {
           if (adClaimed) {
             return;

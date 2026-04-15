@@ -110,7 +110,7 @@ export class I18n {
     const upperMatch = this.lookupUppercaseVariant(dict, key);
     if (upperMatch) return upperMatch;
 
-    if (this.locale !== 'en') {
+    if (this.locale !== 'en' && this.locale !== 'ru') {
       const english = dictionaries.en[key] ?? this.lookupUppercaseVariant(dictionaries.en, key);
       if (english) return english;
     }

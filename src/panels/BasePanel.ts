@@ -4,6 +4,7 @@ import { ActionsConfig } from '../data/ActionsConfig';
 import { UIFactory } from '../ui/UIFactory';
 import { RS } from '../ui/ResponsiveScale';
 import type { PlayerState } from '../core/PlayerState';
+import { I18n } from '../i18n/I18n';
 
 export default class BasePanel extends Phaser.Scene {
   protected panelTitle: string;
@@ -55,7 +56,7 @@ export default class BasePanel extends Phaser.Scene {
       this.renderActions(width, height);
     }
 
-    UIFactory.createCloseButton(this, width, height, 'НАЗАД', () => {
+    UIFactory.createCloseButton(this, width, height, I18n.t(I18n.t('НАЗАД')), () => {
       this.scene.stop();
       this.scene.resume('HubScene');
     });
@@ -89,7 +90,7 @@ export default class BasePanel extends Phaser.Scene {
     const rowGap = RS.cardGap(width, height);
 
     if (actionsForPanel.length === 0) {
-      this.add.text(width / 2, startY + 50, 'Сейчас здесь нет релевантных действий.', {
+      this.add.text(width / 2, startY + 50, I18n.t(I18n.t('Сейчас здесь нет релевантных действий.')), {
         fontFamily: 'Arial', fontSize: `${RS.captionFs(width)}px`, color: '#8a84a5', align: 'center',
         wordWrap: { width: RS.contentW(width) },
       }).setOrigin(0.5);
@@ -190,14 +191,14 @@ export default class BasePanel extends Phaser.Scene {
 
   private getSkillName(skillKey: keyof PlayerState['skills']): string {
     const skillNames: Record<keyof PlayerState['skills'], string> = {
-      text: 'Текст',
-      flow: 'Флоу',
-      beatmaking: 'Биты',
-      mixing: 'Сведение',
-      visual: 'Визуал',
-      promotion: 'Промо',
-      performance: 'Харизма',
-      schoolStudy: 'Учёба',
+      text: I18n.t(I18n.t('Текст')),
+      flow: I18n.t(I18n.t('Флоу')),
+      beatmaking: I18n.t(I18n.t('Биты')),
+      mixing: I18n.t(I18n.t('Сведение')),
+      visual: I18n.t(I18n.t('Визуал')),
+      promotion: I18n.t(I18n.t('Промо')),
+      performance: I18n.t(I18n.t('Харизма')),
+      schoolStudy: I18n.t(I18n.t('Учёба')),
     };
     return skillNames[skillKey];
   }
@@ -212,7 +213,7 @@ export default class BasePanel extends Phaser.Scene {
         this,
         this.cameras.main.width / 2,
         RS.closeBtnY(this.cameras.main.height) - 40,
-        'Действие недоступно',
+        I18n.t(I18n.t('Действие недоступно')),
         blockers[0],
         true,
       );
@@ -232,7 +233,7 @@ export default class BasePanel extends Phaser.Scene {
     }
 
     let toastText = `РЈСЃРїРµС€РЅРѕ: ${action.name}`;
-    let subText = action.feedback || 'Действие выполнено.';
+    let subText = action.feedback || I18n.t(I18n.t('Действие выполнено.'));
     
     UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, RS.closeBtnY(this.cameras.main.height) - 40, toastText, subText);
 

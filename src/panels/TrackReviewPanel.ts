@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { TrackManager } from '../core/TrackManager';
 import { GameStateManager } from '../core/GameStateManager';
 import { UIFactory } from '../ui/UIFactory';
+import { I18n } from '../i18n/I18n';
 
 export default class TrackReviewPanel extends Phaser.Scene {
   private trackId = '';
@@ -28,7 +29,7 @@ export default class TrackReviewPanel extends Phaser.Scene {
       this.add.text(cx, height / 2 - 20, 'Ревью недоступно', {
         font: 'bold 22px Arial', color: '#ffb4b4'
       }).setOrigin(0.5);
-      const close = this.add.text(cx, height / 2 + 40, 'Вернуться', {
+      const close = this.add.text(cx, height / 2 + 40, I18n.t(I18n.t('Вернуться')), {
         font: '16px Arial', color: '#0b0b0b', backgroundColor: '#ff8844', padding: { x: 20, y: 10 }
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
       close.on('pointerdown', () => { this.scene.stop(); this.scene.resume('HubScene'); });
@@ -38,7 +39,7 @@ export default class TrackReviewPanel extends Phaser.Scene {
     const result = track.result;
     const stage  = GameStateManager.getInstance().getState().stage;
     const criticReaction = track.criticReaction ?? this.getFallbackCriticText(result.criticScore);
-    const statusLabels: Record<'flop' | 'norm' | 'hit', string> = { flop: 'ПРОВАЛ', norm: 'НОРМА', hit: 'ХИТ' };
+    const statusLabels: Record<'flop' | 'norm' | 'hit', string> = { flop: I18n.t(I18n.t('ПРОВАЛ')), norm: I18n.t(I18n.t('НОРМА')), hit: I18n.t(I18n.t('ХИТ')) };
 
     // ── Background ───────────────────────────────────────────────────
     this.add.rectangle(0, 0, width, height, 0x060814, 0.97).setOrigin(0);
@@ -210,7 +211,7 @@ export default class TrackReviewPanel extends Phaser.Scene {
     if (criticScore >= 35) return 'ХОРОШИЙ РЕЛИЗ';
     if (criticScore >= 25) return 'СРЕДНИЙ РЕЗУЛЬТАТ';
     if (criticScore >= 15) return 'СЛАБЫЙ РЕЛИЗ';
-    return 'ПРОВАЛ';
+    return I18n.t(I18n.t('ПРОВАЛ'));
   }
 
   private getFallbackInsights(criticScore: number): string[] {

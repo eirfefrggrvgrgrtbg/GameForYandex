@@ -3,6 +3,7 @@
  * Difficulty scales every 10 skill levels (tier 0–5).
  */
 import type { PlayerState } from '../core/PlayerState';
+import { I18n } from '../i18n/I18n';
 
 export interface MinigameConfig {
   targetSkill: keyof PlayerState['skills'];
@@ -62,7 +63,7 @@ const TIER_CONFIGS: DifficultyConfig[] = [
   },
   // Tier 2 — lvl 20-29 — Средний
   {
-    tier: 2, label: 'Средний', accentHex: '#FFDD44', accentColor: 0xFFDD44,
+    tier: 2, label: I18n.t(I18n.t('Средний')), accentHex: '#FFDD44', accentColor: 0xFFDD44,
     tapDuration: 4700, tapTarget: 48, tapFakeZones: 1, tapZoneMoving: false,
     holdDuration: 7300, holdZoneFrac: 0.31, holdZoneMoving: false, holdFakeZone: false,
     timingRounds: 6, barSpeed: 1.88, timingZoneFrac: 0.16, timingFakeZones: false,
@@ -86,7 +87,7 @@ const TIER_CONFIGS: DifficultyConfig[] = [
   },
   // Tier 5 — lvl 50 — Легенда
   {
-    tier: 5, label: 'Легенда', accentHex: '#FFD700', accentColor: 0xFFD700,
+    tier: 5, label: I18n.t(I18n.t('Легенда')), accentHex: '#FFD700', accentColor: 0xFFD700,
     tapDuration: 3050, tapTarget: 9, tapFakeZones: 2, tapZoneMoving: true,
     holdDuration: 5000, holdZoneFrac: 0.13, holdZoneMoving: true, holdFakeZone: true,
     timingRounds: 13, barSpeed: 4.95, timingZoneFrac: 0.05, timingFakeZones: true,

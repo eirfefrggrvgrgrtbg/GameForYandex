@@ -6,6 +6,7 @@ import Phaser from 'phaser';
 import { TrackManager } from '../core/TrackManager';
 import { GameStateManager } from '../core/GameStateManager';
 import { RS } from '../ui/ResponsiveScale';
+import { I18n } from '../i18n/I18n';
 
 export default class TrackSummaryPanel extends Phaser.Scene {
   private trackId = '';
@@ -134,17 +135,17 @@ export default class TrackSummaryPanel extends Phaser.Scene {
     }
 
     // Status
-    const statusLabels: Record<string, string> = { flop: 'ПРОВАЛ', norm: 'НОРМА', hit: 'ХИТ' };
+    const statusLabels: Record<string, string> = { flop: I18n.t(I18n.t('ПРОВАЛ')), norm: I18n.t(I18n.t('НОРМА')), hit: I18n.t(I18n.t('ХИТ')) };
     const statusColors: Record<string, string> = { flop: '#ff5d73', norm: '#9fb3c8', hit: '#00ff88' };
     const statusRowIdx = track.featArtistName ? 5 : 4;
-    this.add.text(leftX, cardY + 12 + rowGap * statusRowIdx, 'Статус:', {
+    this.add.text(leftX, cardY + 12 + rowGap * statusRowIdx, I18n.t(I18n.t('Статус:')), {
       font: `${labelFs}px Arial`, color: '#a3b7cf'
     });
     this.add.text(rightX, cardY + 12 + rowGap * statusRowIdx, statusLabels[result.status] ?? '—', {
       font: `bold ${valueFs}px Arial`, color: statusColors[result.status] ?? '#fff'
     }).setOrigin(1, 0);
 
-    this.add.text(leftX, cardY + 14 + rowGap * (statusRowIdx + 1), 'Вердикт:', {
+    this.add.text(leftX, cardY + 14 + rowGap * (statusRowIdx + 1), I18n.t(I18n.t('Вердикт:')), {
       font: `${labelFs}px Arial`, color: '#a3b7cf'
     });
     this.add.text(rightX, cardY + 14 + rowGap * (statusRowIdx + 1), result.verdict ?? '—', {
@@ -222,11 +223,11 @@ export default class TrackSummaryPanel extends Phaser.Scene {
 
   private showError(width: number, height: number) {
     this.add.rectangle(0, 0, width, height, 0x05050a, 0.95).setOrigin(0);
-    this.add.text(width / 2, height / 2 - 20, 'Сводка недоступна', {
+    this.add.text(width / 2, height / 2 - 20, I18n.t(I18n.t('Сводка недоступна')), {
       font: 'bold 22px Arial', color: '#ffb4b4'
     }).setOrigin(0.5);
 
-    const close = this.add.text(width / 2, height / 2 + 40, 'Вернуться', {
+    const close = this.add.text(width / 2, height / 2 + 40, I18n.t(I18n.t('Вернуться')), {
       font: '16px Arial', color: '#0b0b0b', backgroundColor: '#ff8844',
       padding: { x: 20, y: 10 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
@@ -249,14 +250,14 @@ export default class TrackSummaryPanel extends Phaser.Scene {
       }
 
       this.scene.launch('ResultRewardModal', {
-        title: 'Итоги релиза',
+        title: I18n.t(I18n.t('Итоги релиза')),
         baseRewardLines: [
           `Выплата за трек готова: $${baseAmount}`,
           `Прослушивания: ${this.fmtViews(track.accruedViews)} | Фанаты: +${this.fmtViews(track.accruedFanGain)}`,
         ],
         adDescription: 'Это необязательная реклама. Выплату можно забрать без просмотра.',
         adButtonText: `Смотреть рекламу: удвоить выплату за трек +$${baseAmount}`,
-        continueText: 'Продолжить без рекламы',
+        continueText: I18n.t(I18n.t('Продолжить без рекламы')),
         onReward: () => {
           if (track.adBoostedSummary) {
             return;

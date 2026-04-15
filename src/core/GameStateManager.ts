@@ -13,6 +13,7 @@ import {
   type SetupSkillKey,
 } from '../data/EquipmentConfig';
 import { getFeatArtistById } from '../data/FeatArtistsConfig';
+import { I18n } from '../i18n/I18n';
 
 export type { PlayerState, TimePhase } from './PlayerState';
 export type PremiumUpgradeKey = 'royaltyManager' | 'autoHustle' | 'musicloudPro' | 'unlimitedCard';
@@ -49,7 +50,7 @@ export class GameStateManager {
     const startLvl = 1;
 
     return {
-      playerName: 'Игрок',
+      playerName: I18n.t(I18n.t('Игрок')),
       money: 25,
       energy: 100,
       day: 1,
@@ -274,7 +275,7 @@ export class GameStateManager {
   }
 
   public getPlayerName(): string {
-    return this.state.playerName?.trim() || 'Игрок';
+    return this.state.playerName?.trim() || I18n.t(I18n.t('Игрок'));
   }
 
   public setPlayerName(name: string) {
@@ -1050,24 +1051,24 @@ export class GameStateManager {
 
   private getPremiumUpgradeLabel(key: PremiumUpgradeKey): string {
     const labels: Record<PremiumUpgradeKey, string> = {
-      royaltyManager: 'Менеджер роялти',
-      autoHustle: 'Автотренинг',
+      royaltyManager: I18n.t(I18n.t('Менеджер роялти')),
+      autoHustle: I18n.t(I18n.t('Автотренинг')),
       musicloudPro: 'Musicloud Pro',
-      unlimitedCard: 'Продюсерский пакет',
+      unlimitedCard: I18n.t(I18n.t('Продюсерский пакет')),
     };
     return labels[key];
   }
 
   private getPremiumSkillLabel(skillKey: keyof PlayerState['skills']): string {
     const labels: Record<keyof PlayerState['skills'], string> = {
-      text: 'Текст',
-      flow: 'Флоу',
+      text: I18n.t(I18n.t('Текст')),
+      flow: I18n.t(I18n.t('Флоу')),
       beatmaking: 'Бит',
-      mixing: 'Сведение',
+      mixing: I18n.t(I18n.t('Сведение')),
       visual: 'Вайб',
-      promotion: 'Промо',
-      performance: 'Харизма',
-      schoolStudy: 'Учёба',
+      promotion: I18n.t(I18n.t('Промо')),
+      performance: I18n.t(I18n.t('Харизма')),
+      schoolStudy: I18n.t(I18n.t('Учёба')),
     };
     return labels[skillKey];
   }

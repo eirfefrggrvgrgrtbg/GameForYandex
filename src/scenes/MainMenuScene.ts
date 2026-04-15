@@ -3,6 +3,7 @@ import { SaveLoadService } from '../core/SaveLoadService';
 import { GameStateManager } from '../core/GameStateManager';
 import { CutsceneManager } from '../narrative/CutsceneManager';
 import { YandexAds } from '../core/YandexAds';
+import { I18n } from '../i18n/I18n';
 
 export default class MainMenuScene extends Phaser.Scene {
   private resizeBound = false;
@@ -63,9 +64,9 @@ export default class MainMenuScene extends Phaser.Scene {
 
     let currentY = startY;
 
-    this.createGlassButton(width / 2, currentY, buttonWidth, buttonHeight, 'НОВАЯ ИГРА', 0x9d4edd, !hasSave, () => {
+    this.createGlassButton(width / 2, currentY, buttonWidth, buttonHeight, I18n.t(I18n.t('НОВАЯ ИГРА')), 0x9d4edd, !hasSave, () => {
       if (hasSave) {
-        if (!window.confirm("Начать новую игру? Ваш текущий прогресс будет навсегда утерян.")) {
+        if (!window.confirm(I18n.t(I18n.t('Начать новую игру? Ваш текущий прогресс будет навсегда утерян.')))) {
           return;
         }
       }
@@ -76,13 +77,13 @@ export default class MainMenuScene extends Phaser.Scene {
     currentY += spacing;
 
     if (hasSave) {
-      this.createGlassButton(width / 2, currentY, buttonWidth, buttonHeight, 'ПРОДОЛЖИТЬ', 0x9d4edd, true, () => {
+      this.createGlassButton(width / 2, currentY, buttonWidth, buttonHeight, I18n.t(I18n.t('ПРОДОЛЖИТЬ')), 0x9d4edd, true, () => {
         this.scene.start('HubScene');
       });
       currentY += spacing;
     }
 
-    this.createGlassButton(width / 2, currentY, buttonWidth, buttonHeight, 'КАК ИГРАТЬ', 0xffffff, false, () => {
+    this.createGlassButton(width / 2, currentY, buttonWidth, buttonHeight, I18n.t(I18n.t('КАК ИГРАТЬ')), 0xffffff, false, () => {
       this.scene.pause();
       this.scene.launch('HowToPlayPanel');
     });
@@ -110,12 +111,12 @@ export default class MainMenuScene extends Phaser.Scene {
     const panelH = Math.min(220, Math.round(height * 0.3));
     const panelBox = this.add.rectangle(width / 2, height / 2, panelW, panelH, 0x1f1f33).setStrokeStyle(2, 0x4a4a6a);
     
-    const promptText = this.add.text(width / 2, height / 2 - 70, 'ВВЕДИ СВОЙ НИК:', {
+    const promptText = this.add.text(width / 2, height / 2 - 70, I18n.t(I18n.t('ВВЕДИ СВОЙ НИК:')), {
       font: 'bold 20px Arial', color: '#ffffff'
     }).setOrigin(0.5);
 
     let currentName = gsm.getPlayerName();
-    if (currentName === 'Игрок') currentName = '';
+    if (currentName === I18n.t(I18n.t('Игрок'))) currentName = '';
 
     // Create full DOM Overlay for input and confirm button
     // This correctly bypasses iOS/Android mobile keyboard bugs where invisible inputs ignore focuses
@@ -148,7 +149,7 @@ export default class MainMenuScene extends Phaser.Scene {
     htmlInput.type = 'text';
     htmlInput.maxLength = 15;
     htmlInput.value = currentName;
-    htmlInput.placeholder = 'ввести имя...';
+    htmlInput.placeholder = I18n.t(I18n.t('ввести имя...'));
     htmlInput.setAttribute('style', inputStyle);
     domOverlay.appendChild(htmlInput);
 
@@ -166,7 +167,7 @@ export default class MainMenuScene extends Phaser.Scene {
       cursor: pointer;
     `;
     const submitBtn = document.createElement('button');
-    submitBtn.innerText = 'ПОДТВЕРДИТЬ';
+    submitBtn.innerText = I18n.t(I18n.t('ПОДТВЕРДИТЬ'));
     submitBtn.setAttribute('style', btnStyle);
     
     // Quick hover effect
@@ -193,7 +194,7 @@ export default class MainMenuScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanup);
 
     submitBtn.onclick = () => {
-      const finalName = htmlInput.value.trim() || 'Игрок';
+      const finalName = htmlInput.value.trim() || I18n.t(I18n.t('Игрок'));
       gsm.setPlayerName(finalName);
       this.events.off(Phaser.Scenes.Events.SHUTDOWN, cleanup);
       cleanup();
@@ -255,7 +256,7 @@ export default class MainMenuScene extends Phaser.Scene {
     }).setOrigin(0.5);
 
     // Subtitle
-    this.add.text(width / 2, height * 0.28, 'от школы до стадионов', {
+    this.add.text(width / 2, height * 0.28, I18n.t(I18n.t('от школы до стадионов')), {
       fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
       fontSize: '16px',
       color: '#a39bc5',

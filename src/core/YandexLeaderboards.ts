@@ -1,4 +1,5 @@
 import { YandexAds } from './YandexAds';
+import { I18n } from '../i18n/I18n';
 
 export type CareerLeaderboardName = 'career_score' | 'career_time';
 
@@ -250,7 +251,7 @@ export class YandexLeaderboards {
       player.publicName ||
       player.name ||
       player.uniqueID ||
-      'Игрок';
+      I18n.t(I18n.t('Игрок'));
 
     return {
       rank,

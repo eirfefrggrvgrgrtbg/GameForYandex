@@ -3,6 +3,7 @@ import { GameStateManager, type PremiumUpgradeKey } from '../core/GameStateManag
 import { YandexPayments } from '../core/YandexPayments';
 import { UIFactory } from '../ui/UIFactory';
 import { RS } from '../ui/ResponsiveScale';
+import { I18n } from '../i18n/I18n';
 
 type ShopItem = {
   key: PremiumUpgradeKey;
@@ -15,26 +16,26 @@ const SHOP_ITEMS: ShopItem[] = [
   {
     key: 'royaltyManager',
     icon: 'RM',
-    title: 'Менеджер роялти',
-    effect: 'Ежедневный пассивный доход: +20% от суммарного дохода твоего лучшего трека.',
+    title: I18n.t(I18n.t('Менеджер роялти')),
+    effect: I18n.t(I18n.t('Ежедневный пассивный доход: +20% от суммарного дохода твоего лучшего трека.')),
   },
   {
     key: 'autoHustle',
     icon: 'AT',
-    title: 'Автотренинг',
-    effect: 'Каждое утро три случайных навыка автоматически получают дополнительный опыт.',
+    title: I18n.t(I18n.t('Автотренинг')),
+    effect: I18n.t(I18n.t('Каждое утро три случайных навыка автоматически получают дополнительный опыт.')),
   },
   {
     key: 'musicloudPro',
     icon: 'PRO',
     title: 'Musicloud Pro',
-    effect: 'Постоянный глобальный бонус: +50% просмотров и +30% дохода за просмотр для всех треков.',
+    effect: I18n.t(I18n.t('Постоянный глобальный бонус: +50% просмотров и +30% дохода за просмотр для всех треков.')),
   },
   {
     key: 'unlimitedCard',
     icon: 'MAX',
-    title: 'Продюсерский пакет',
-    effect: 'Максимальный уровень всех навыков, высокий запас энергии и 5,000,000 игровых долларов.',
+    title: I18n.t(I18n.t('Продюсерский пакет')),
+    effect: I18n.t(I18n.t('Максимальный уровень всех навыков, высокий запас энергии и 5,000,000 игровых долларов.')),
   },
 ];
 
@@ -59,15 +60,15 @@ export default class PremiumShopPanel extends Phaser.Scene {
     const paymentsReady = YandexPayments.isReady();
 
     UIFactory.createModalBackground(this, width, height);
-    UIFactory.createHeader(this, 'Премиум', width);
+    UIFactory.createHeader(this, I18n.t(I18n.t('Премиум')), width);
 
     const topFs = Phaser.Math.Clamp(Math.round(width * 0.03), 11, 15);
     this.add.text(
       width / 2,
       Math.round(height * 0.11),
       paymentsReady
-        ? 'Реальные покупки Яндекс Игр. Игровые $ здесь не списываются.'
-        : 'Платежи доступны только через Яндекс Игры. Игровые $ здесь не списываются.',
+        ? I18n.t(I18n.t('Реальные покупки Яндекс Игр. Игровые $ здесь не списываются.'))
+        : I18n.t(I18n.t('Платежи доступны только через Яндекс Игры. Игровые $ здесь не списываются.')),
       {
         fontFamily: 'Arial',
         fontSize: `${topFs}px`,
@@ -77,7 +78,7 @@ export default class PremiumShopPanel extends Phaser.Scene {
       },
     ).setOrigin(0.5);
 
-    const restoreBtn = this.add.text(width / 2, Math.round(height * 0.15), 'ВОССТАНОВИТЬ ПОКУПКИ', {
+    const restoreBtn = this.add.text(width / 2, Math.round(height * 0.15), I18n.t(I18n.t('ВОССТАНОВИТЬ ПОКУПКИ')), {
       fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
       fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.028), 10, 13)}px`,
       color: '#ffffff',
@@ -91,13 +92,13 @@ export default class PremiumShopPanel extends Phaser.Scene {
       restoreBtn.on('pointerdown', async () => {
         if (this.purchaseInProgress) return;
         this.purchaseInProgress = true;
-        restoreBtn.setText('ПРОВЕРКА...');
+        restoreBtn.setText(I18n.t(I18n.t('ПРОВЕРКА...')));
         const result = await YandexPayments.restorePurchases();
         UIFactory.createFeedbackToast(
           this,
           width / 2,
           Math.max(96, height * 0.18),
-          'ПРОВЕРКА ПОКУПОК',
+          I18n.t(I18n.t('ПРОВЕРКА ПОКУПОК')),
           result.message,
           false,
         );
@@ -129,8 +130,8 @@ export default class PremiumShopPanel extends Phaser.Scene {
       const owned = state.premiumUpgrades[item.key];
       const product = YandexPayments.getProductForUpgrade(item.key);
       const priceLabel = owned
-        ? 'КУПЛЕНО НАВСЕГДА'
-        : product?.price ?? 'НЕДОСТУПНО';
+        ? I18n.t(I18n.t('КУПЛЕНО НАВСЕГДА'))
+        : product?.price ?? I18n.t(I18n.t('НЕДОСТУПНО'));
       const canBuy = paymentsReady && !owned && !!product && !this.purchaseInProgress;
 
       const title = this.add.text(textX, y + 16, item.title, {
@@ -159,7 +160,7 @@ export default class PremiumShopPanel extends Phaser.Scene {
       });
       list.add(price);
 
-      const typeText = this.add.text(textX, price.y + price.height + 4, 'Постоянная покупка, без повторной оплаты', {
+      const typeText = this.add.text(textX, price.y + price.height + 4, I18n.t(I18n.t('Постоянная покупка, без повторной оплаты')), {
         fontFamily: 'Arial',
         fontSize: `${Phaser.Math.Clamp(Math.round(minCardH * 0.075), 10, 12)}px`,
         color: '#8fa6c8',
@@ -192,7 +193,7 @@ export default class PremiumShopPanel extends Phaser.Scene {
       }).setOrigin(0.5);
       list.add([iconBg, icon]);
 
-      const btnLabel = owned ? 'КУПЛЕНО' : canBuy ? 'ОПЛАТИТЬ' : 'НЕТ ОПЛАТЫ';
+      const btnLabel = owned ? I18n.t(I18n.t('КУПЛЕНО')) : canBuy ? I18n.t(I18n.t('ОПЛАТИТЬ')) : I18n.t(I18n.t('НЕТ ОПЛАТЫ'));
       const btnColor = owned ? '#2a7f4f' : canBuy ? '#3a0ca3' : '#4a4a4a';
       const btnFontSize = isMobile
         ? Phaser.Math.Clamp(Math.round(minCardH * 0.09), 11, 14)
@@ -223,7 +224,7 @@ export default class PremiumShopPanel extends Phaser.Scene {
 
           this.purchaseInProgress = true;
           btn.disableInteractive();
-          btn.setText('ОЖИДАНИЕ...');
+          btn.setText(I18n.t(I18n.t('ОЖИДАНИЕ...')));
           btn.setBackgroundColor('#555555');
 
           const result = await YandexPayments.purchaseUpgrade(item.key);
@@ -231,7 +232,7 @@ export default class PremiumShopPanel extends Phaser.Scene {
             this,
             width / 2,
             Math.max(96, height * 0.18),
-            result.ok ? 'ПОКУПКА ЗАВЕРШЕНА' : 'ПОКУПКА НЕ ЗАВЕРШЕНА',
+            result.ok ? I18n.t(I18n.t('ПОКУПКА ЗАВЕРШЕНА')) : I18n.t(I18n.t('ПОКУПКА НЕ ЗАВЕРШЕНА')),
             result.message,
             !result.ok,
           );
@@ -276,7 +277,7 @@ export default class PremiumShopPanel extends Phaser.Scene {
       list.y = Phaser.Math.Clamp(list.y - dy * 0.36, minY, listTop);
     });
 
-    UIFactory.createCloseButton(this, width, height, 'ЗАКРЫТЬ МАГАЗИН', () => {
+    UIFactory.createCloseButton(this, width, height, I18n.t(I18n.t('ЗАКРЫТЬ МАГАЗИН')), () => {
       this.scene.stop();
       this.scene.resume('HubScene');
     });

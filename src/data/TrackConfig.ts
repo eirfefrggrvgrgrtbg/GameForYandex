@@ -1,3 +1,4 @@
+import { I18n } from '../i18n/I18n';
 /**
  * TrackConfig.ts — All formulas and balance constants for track creation.
  * Adjust numbers here to rebalance without touching game logic.
@@ -157,7 +158,7 @@ export function getVerdictByScore(criticScore: number): string {
   if (band === 'good') return 'ХОРОШИЙ РЕЛИЗ';
   if (band === 'mid') return 'СРЕДНИЙ РЕЗУЛЬТАТ';
   if (band === 'weak') return 'СЛАБЫЙ РЕЛИЗ';
-  return 'ПРОВАЛ';
+  return I18n.t(I18n.t('ПРОВАЛ'));
 }
 
 export function getMoodBoostByCriticScore(criticScore: number): number {

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { YandexAds } from '../core/YandexAds';
 import { RS } from '../ui/ResponsiveScale';
+import { I18n } from '../i18n/I18n';
 
 export type ResultRewardModalData = {
   title: string;
@@ -85,7 +86,7 @@ export default class ResultRewardModal extends Phaser.Scene {
     adBlock.lineStyle(1.2, hasAd ? 0xfacc15 : 0x475569, 0.75);
     adBlock.strokeRoundedRect(left + 14, adBlockY, modalW - 28, adBlockH, 8);
 
-    const adTitle = hasAd ? 'Дополнительная награда за рекламу' : 'Дополнительной рекламы нет';
+    const adTitle = hasAd ? I18n.t(I18n.t('Дополнительная награда за рекламу')) : I18n.t(I18n.t('Дополнительной рекламы нет'));
     this.add.text(x, adBlockY + 18, adTitle, {
       fontFamily: 'Arial',
       fontSize: isCompact ? '13px' : '14px',
@@ -142,7 +143,7 @@ export default class ResultRewardModal extends Phaser.Scene {
     const continueBg = this.add.rectangle(x, continueY, continueBtnW, buttonH, 0x4c1d95, 1)
       .setStrokeStyle(1, 0xa78bfa, 0.8)
       .setInteractive({ useHandCursor: true });
-    this.add.text(x, continueY, this.dataRef.continueText ?? 'Продолжить без рекламы', {
+    this.add.text(x, continueY, this.dataRef.continueText ?? I18n.t(I18n.t('Продолжить без рекламы')), {
       fontFamily: 'Arial',
       fontSize: isCompact ? '14px' : '16px',
       color: '#ffffff',
@@ -162,8 +163,8 @@ export default class ResultRewardModal extends Phaser.Scene {
     }
 
     this.adAttempted = true;
-    this.setAdButtonState('Открываем рекламу...', 0x475569, false);
-    this.setStatus('Игра поставлена на паузу. Награда будет выдана только после полного просмотра рекламы.', '#cbd5e1');
+    this.setAdButtonState(I18n.t(I18n.t('Открываем рекламу...')), 0x475569, false);
+    this.setStatus(I18n.t(I18n.t('Игра поставлена на паузу. Награда будет выдана только после полного просмотра рекламы.')), '#cbd5e1');
 
     let rewardedBySdk = false;
 
@@ -175,24 +176,24 @@ export default class ResultRewardModal extends Phaser.Scene {
         rewardedBySdk = true;
         this.rewardGranted = true;
         this.dataRef.onReward?.();
-        this.setAdButtonState('Награда получена', 0x10b981, false);
-        this.setStatus('Дополнительная награда начислена один раз.', '#b9fbc0');
+        this.setAdButtonState(I18n.t(I18n.t('Награда получена')), 0x10b981, false);
+        this.setStatus(I18n.t(I18n.t('Дополнительная награда начислена один раз.')), '#b9fbc0');
       },
       () => {
         if (this.closed) {
           return;
         }
         if (!rewardedBySdk && !this.rewardGranted) {
-          this.setAdButtonState('Реклама не завершена', 0x475569, false);
-          this.setStatus('Дополнительная награда не выдана. Можно продолжить обычный результат.', '#ffd1d1');
+          this.setAdButtonState(I18n.t(I18n.t('Реклама не завершена')), 0x475569, false);
+          this.setStatus(I18n.t(I18n.t('Дополнительная награда не выдана. Можно продолжить обычный результат.')), '#ffd1d1');
         }
       },
       () => {
         if (this.closed || this.rewardGranted) {
           return;
         }
-        this.setAdButtonState('Реклама недоступна', 0x475569, false);
-        this.setStatus('Сейчас рекламу показать нельзя. Основная награда уже сохранена.', '#ffd1d1');
+        this.setAdButtonState(I18n.t(I18n.t('Реклама недоступна')), 0x475569, false);
+        this.setStatus(I18n.t(I18n.t('Сейчас рекламу показать нельзя. Основная награда уже сохранена.')), '#ffd1d1');
       },
     );
   }

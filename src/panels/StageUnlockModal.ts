@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { StageInfo } from '../logic/StageProgression';
 import { RS } from '../ui/ResponsiveScale';
+import { I18n } from '../i18n/I18n';
 
 export default class StageUnlockModal extends Phaser.Scene {
   private stageInfo!: StageInfo;
@@ -103,7 +104,7 @@ export default class StageUnlockModal extends Phaser.Scene {
     }
 
     // Continue button — anchored to safe bottom
-    const continueBtn = this.add.text(width / 2, height - safeBottom, 'ПРОДОЛЖИТЬ', {
+    const continueBtn = this.add.text(width / 2, height - safeBottom, I18n.t(I18n.t('ПРОДОЛЖИТЬ')), {
       font: `bold ${Phaser.Math.Clamp(Math.round(width * 0.048), 16, 22)}px Arial`,
       color: '#ffffff',
       backgroundColor: '#228822',

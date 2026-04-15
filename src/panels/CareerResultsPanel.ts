@@ -1,3 +1,4 @@
+import { I18n } from '../i18n/I18n';
 import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
 import { YandexLeaderboards, CareerLeaderboardName, LeaderboardEntry, LeaderboardResult } from '../core/YandexLeaderboards';
@@ -19,9 +20,9 @@ export default class CareerResultsPanel extends Phaser.Scene {
   private result!: CareerResultPayload;
   private selectedBoard: CareerLeaderboardName = 'career_score';
   private mobileView: MobileView = 'result';
-  private scoreBoard: LeaderboardResult = this.emptyLeaderboard('Загрузка таблицы очков...');
-  private timeBoard: LeaderboardResult = this.emptyLeaderboard('Загрузка таблицы времени...');
-  private submitMessage = 'Локальный результат готов. Таблицы лидеров загружаются.';
+  private scoreBoard: LeaderboardResult = this.emptyLeaderboard(I18n.t('Загрузка таблицы очков...'));
+  private timeBoard: LeaderboardResult = this.emptyLeaderboard(I18n.t('Загрузка таблицы времени...'));
+  private submitMessage = I18n.t('Локальный результат готов. Таблицы лидеров загружаются.');
   private syncStarted = false;
   private resizeBound = false;
   private wheelHandler?: (_pointer: Phaser.Input.Pointer, _objects: Phaser.GameObjects.GameObject[], _dx: number, dy: number) => void;
@@ -36,9 +37,9 @@ export default class CareerResultsPanel extends Phaser.Scene {
     this.result = buildCareerResultPayload(state, this.ending);
     this.selectedBoard = 'career_score';
     this.mobileView = 'result';
-    this.scoreBoard = this.emptyLeaderboard('Загрузка таблицы очков...');
-    this.timeBoard = this.emptyLeaderboard('Загрузка таблицы времени...');
-    this.submitMessage = 'Локальный результат готов. Таблицы лидеров загружаются.';
+    this.scoreBoard = this.emptyLeaderboard(I18n.t('Загрузка таблицы очков...'));
+    this.timeBoard = this.emptyLeaderboard(I18n.t('Загрузка таблицы времени...'));
+    this.submitMessage = I18n.t('Локальный результат готов. Таблицы лидеров загружаются.');
     this.syncStarted = false;
   }
 
@@ -88,7 +89,7 @@ export default class CareerResultsPanel extends Phaser.Scene {
   }
 
   private async refreshLeaderboards() {
-    this.submitMessage = 'Обновляем таблицы лидеров...';
+    this.submitMessage = I18n.t('Обновляем таблицы лидеров...');
     this.render();
 
     const limit = this.isMobileLayout() ? 5 : 10;
@@ -99,7 +100,7 @@ export default class CareerResultsPanel extends Phaser.Scene {
 
     this.scoreBoard = scoreBoard;
     this.timeBoard = timeBoard;
-    this.submitMessage = 'Таблицы лидеров обновлены.';
+    this.submitMessage = I18n.t('Таблицы лидеров обновлены.');
     this.render();
   }
 
@@ -124,7 +125,7 @@ export default class CareerResultsPanel extends Phaser.Scene {
 
     this.drawBackground(W, H);
 
-    this.add.text(W / 2, titleY, 'Итоги карьеры', {
+    this.add.text(W / 2, titleY, I18n.t('Итоги карьеры'), {
       fontFamily: 'Arial',
       fontSize: `${Phaser.Math.Clamp(Math.round(W * 0.032), 22, 34)}px`,
       fontStyle: 'bold',
@@ -221,7 +222,7 @@ export default class CareerResultsPanel extends Phaser.Scene {
       wordWrap: { width },
     }).setOrigin(0, 0));
 
-    container.add(this.add.text(x, y + 110, `Финальный счет`, {
+    container.add(this.add.text(x, y + 110, I18n.t('Финальный счет'), {
       fontFamily: 'Arial',
       fontSize: '13px',
       color: '#9aa5bd',
@@ -229,23 +230,23 @@ export default class CareerResultsPanel extends Phaser.Scene {
     }).setOrigin(0, 0));
 
     const timeText = this.formatTime(this.result.careerTimeMs);
-    this.addMetricPill(container, x, y + 138, width, 'Время карьеры', timeText);
-    this.addMetricPill(container, x, y + 184, width, 'Финальная сцена', `Этап ${this.result.finalStage}`);
-    this.addMetricPill(container, x, y + 230, width, 'Бонус этапа', `+${this.formatNumber(this.result.stageBonus)}`);
-    this.addMetricPill(container, x, y + 276, width, 'Бонус финала', `+${this.formatNumber(getEndingBonus(this.result.endingType))}`);
+    this.addMetricPill(container, x, y + 138, width, I18n.t('Время карьеры'), timeText);
+    this.addMetricPill(container, x, y + 184, width, I18n.t('Финальная сцена'), `Этап ${this.result.finalStage}`);
+    this.addMetricPill(container, x, y + 230, width, I18n.t('Бонус этапа'), `+${this.formatNumber(this.result.stageBonus)}`);
+    this.addMetricPill(container, x, y + 276, width, I18n.t('Бонус финала'), `+${this.formatNumber(getEndingBonus(this.result.endingType))}`);
 
     const metricsY = y + 342;
     const colGap = 10;
     const colW = (width - colGap) / 2;
     const rows = [
-      ['Фанаты', this.formatNumber(this.result.fans)],
-      ['Деньги', `$${this.formatNumber(this.result.money)}`],
-      ['Популярность', `${this.result.popularity}%`],
-      ['Релизы', this.formatNumber(this.result.totalReleases)],
-      ['Концерты', this.formatNumber(this.result.totalConcerts)],
-      ['Туры', this.formatNumber(this.result.totalTours)],
-      ['Легендарные моменты', this.formatNumber(this.result.legendaryMoments)],
-      ['Тип финала', this.getEndingTypeLabel(this.result.endingType)],
+      [I18n.t('Фанаты'), this.formatNumber(this.result.fans)],
+      [I18n.t('Деньги'), `$${this.formatNumber(this.result.money)}`],
+      [I18n.t('Популярность'), `${this.result.popularity}%`],
+      [I18n.t('Релизы'), this.formatNumber(this.result.totalReleases)],
+      [I18n.t('Концерты'), this.formatNumber(this.result.totalConcerts)],
+      [I18n.t('Туры'), this.formatNumber(this.result.totalTours)],
+      [I18n.t('Легендарные моменты'), this.formatNumber(this.result.legendaryMoments)],
+      [I18n.t('Тип финала'), this.getEndingTypeLabel(this.result.endingType)],
     ];
 
     rows.forEach((row, index) => {
@@ -258,11 +259,11 @@ export default class CareerResultsPanel extends Phaser.Scene {
   private renderLeaderboardTabs(container: Phaser.GameObjects.Container, x: number, y: number, width: number) {
     const gap = 10;
     const btnW = (width - gap) / 2;
-    this.addSegmentButton(container, x, y, btnW, 42, 'Топ очки', this.selectedBoard === 'career_score', () => {
+    this.addSegmentButton(container, x, y, btnW, 42, I18n.t('Топ очки'), this.selectedBoard === 'career_score', () => {
       this.selectedBoard = 'career_score';
       this.render();
     });
-    this.addSegmentButton(container, x + btnW + gap, y, btnW, 42, 'Топ время', this.selectedBoard === 'career_time', () => {
+    this.addSegmentButton(container, x + btnW + gap, y, btnW, 42, I18n.t('Топ время'), this.selectedBoard === 'career_time', () => {
       this.selectedBoard = 'career_time';
       this.render();
     });
@@ -271,15 +272,15 @@ export default class CareerResultsPanel extends Phaser.Scene {
   private renderMobileTabs(container: Phaser.GameObjects.Container, x: number, y: number, width: number) {
     const gap = 8;
     const btnW = (width - gap * 2) / 3;
-    this.addSegmentButton(container, x, y, btnW, 44, 'Мой итог', this.mobileView === 'result', () => {
+    this.addSegmentButton(container, x, y, btnW, 44, I18n.t('Мой итог'), this.mobileView === 'result', () => {
       this.mobileView = 'result';
       this.render();
     });
-    this.addSegmentButton(container, x + btnW + gap, y, btnW, 44, 'Очки', this.mobileView === 'score', () => {
+    this.addSegmentButton(container, x + btnW + gap, y, btnW, 44, I18n.t('Очки'), this.mobileView === 'score', () => {
       this.mobileView = 'score';
       this.render();
     });
-    this.addSegmentButton(container, x + (btnW + gap) * 2, y, btnW, 44, 'Время', this.mobileView === 'time', () => {
+    this.addSegmentButton(container, x + (btnW + gap) * 2, y, btnW, 44, I18n.t('Время'), this.mobileView === 'time', () => {
       this.mobileView = 'time';
       this.render();
     });
@@ -299,8 +300,8 @@ export default class CareerResultsPanel extends Phaser.Scene {
     const rankText = board.playerEntry?.rank
       ? `Ваше место: #${board.playerEntry.rank}`
       : board.status === 'unauthorized'
-        ? 'Войдите, чтобы сохранить свой результат'
-        : 'Ваше место появится после записи результата';
+        ? I18n.t('Войдите, чтобы сохранить свой результат')
+        : I18n.t('Ваше место появится после записи результата');
 
     container.add(this.add.text(x, y, title, {
       fontFamily: 'Arial',
@@ -317,7 +318,7 @@ export default class CareerResultsPanel extends Phaser.Scene {
     }).setOrigin(0, 0));
 
     if (board.status === 'unauthorized') {
-      this.addTextButton(container, x, y + 54, Math.min(width, 250), 38, 'Войти для сохранения', 0x3f18b8, async () => {
+      this.addTextButton(container, x, y + 54, Math.min(width, 250), 38, I18n.t('Войти для сохранения'), 0x3f18b8, async () => {
         await YandexLeaderboards.openAuthDialog();
         this.refreshLeaderboards();
       });
@@ -506,17 +507,17 @@ export default class CareerResultsPanel extends Phaser.Scene {
     if (isMobile) {
       const w = Math.max(140, (maxW - gap) / 2);
       const x = (W - (w * 2 + gap)) / 2;
-      this.addSceneButton(x, y, w, btnH, 'Играть снова', 0x3f18b8, () => this.playAgain());
-      this.addSceneButton(x + w + gap, y, w, btnH, 'Главное меню', 0x2d3345, () => this.openMainMenu());
-      this.addSceneButton((W - maxW) / 2, y + btnH + gap, maxW, btnH, 'Обновить таблицу', 0x1f6f8b, () => this.refreshLeaderboards());
+      this.addSceneButton(x, y, w, btnH, I18n.t('Играть снова'), 0x3f18b8, () => this.playAgain());
+      this.addSceneButton(x + w + gap, y, w, btnH, I18n.t('Главное меню'), 0x2d3345, () => this.openMainMenu());
+      this.addSceneButton((W - maxW) / 2, y + btnH + gap, maxW, btnH, I18n.t('Обновить таблицу'), 0x1f6f8b, () => this.refreshLeaderboards());
       return;
     }
 
     const w = (maxW - gap * 2) / 3;
     const x = (W - maxW) / 2;
-    this.addSceneButton(x, y, w, btnH, 'Играть снова', 0x3f18b8, () => this.playAgain());
-    this.addSceneButton(x + w + gap, y, w, btnH, 'Главное меню', 0x2d3345, () => this.openMainMenu());
-    this.addSceneButton(x + (w + gap) * 2, y, w, btnH, 'Обновить', 0x1f6f8b, () => this.refreshLeaderboards());
+    this.addSceneButton(x, y, w, btnH, I18n.t('Играть снова'), 0x3f18b8, () => this.playAgain());
+    this.addSceneButton(x + w + gap, y, w, btnH, I18n.t('Главное меню'), 0x2d3345, () => this.openMainMenu());
+    this.addSceneButton(x + (w + gap) * 2, y, w, btnH, I18n.t('Обновить'), 0x1f6f8b, () => this.refreshLeaderboards());
   }
 
   private addSceneButton(
@@ -657,14 +658,14 @@ export default class CareerResultsPanel extends Phaser.Scene {
   private getEndingTypeLabel(type: string): string {
     switch (type) {
       case 'good':
-        return 'хороший';
+        return I18n.t('хороший');
       case 'best':
-        return 'лучший';
+        return I18n.t('лучший');
       case 'elite':
       case 'secret':
-        return 'элитный';
+        return I18n.t('элитный');
       default:
-        return 'обычный';
+        return I18n.t('обычный');
     }
   }
 

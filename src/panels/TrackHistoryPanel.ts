@@ -6,6 +6,7 @@ import { TrackManager } from '../core/TrackManager';
 import type { TrackReleaseResult } from '../data/TrackConfig';
 import { GameStateManager } from '../core/GameStateManager';
 import { RS } from '../ui/ResponsiveScale';
+import { I18n } from '../i18n/I18n';
 
 const GRADE_COLORS: Record<TrackReleaseResult['grade'], string> = {
   S: '#FFD700', A: '#00FF88', B: '#88CCFF', C: '#FFAA00', F: '#FF4444'
@@ -20,7 +21,7 @@ const STATUS_COLORS: Record<TrackReleaseResult['status'], string> = {
 const STATUS_SHORT: Record<TrackReleaseResult['status'], string> = {
   flop: 'ФЛОП',
   norm: 'НОРМ',
-  hit: 'ХИТ',
+  hit: I18n.t(I18n.t('ХИТ')),
 };
 
 export default class TrackHistoryPanel extends Phaser.Scene {
