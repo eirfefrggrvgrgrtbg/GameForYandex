@@ -440,7 +440,7 @@ const leftX  = panelX + Math.round(panelW * 0.04);
       const hintStyle = { fontFamily: 'Arial', fontSize: `${RS.tinyFs(width) - 2}px`, color: '#b5b8d6' };
       this.add.text(journalX, Math.min(panelY + panelH - 2, journalY + iconRadius + 3), I18n.t('Журнал'), hintStyle).setOrigin(0.5, 0).setDepth(21);
       this.add.text(shopX, Math.min(panelY + panelH - 2, shopY + iconRadius + 3), I18n.t('Магазин'), hintStyle).setOrigin(0.5, 0).setDepth(21);
-      this.add.text(settingsX, Math.min(panelY + panelH - 2, settingsY + iconRadius + 3), 'Настр.', hintStyle).setOrigin(0.5, 0).setDepth(21);
+      this.add.text(settingsX, Math.min(panelY + panelH - 2, settingsY + iconRadius + 3), I18n.t('Настр.'), hintStyle).setOrigin(0.5, 0).setDepth(21);
     }
   }
 
@@ -520,55 +520,64 @@ const leftX  = panelX + Math.round(panelW * 0.04);
     const gsm = GameStateManager.getInstance();
     const state = gsm.getState();
     const burnoutActive = gsm.isBurnoutActive(state);
-    const phaseRu = state.phase === 'Morning' ? I18n.t('Утро') : (state.phase === 'Day' ? I18n.t('День') : I18n.t('Вечер'));
     
+    // Using simple translation lookup since those are core tokens
+    const phaseTranslate = {
+      'Morning': I18n.t('Утро'),
+      'Day': I18n.t('День'),
+      'Evening': I18n.t('Вечер')
+    };
+    const phaseStr = phaseTranslate[state.phase] || I18n.t('Утро');
+
     const stageName = isXS
       ? this.getCompactStageName(state.stage)
-      : StageProgression.getStageInfoByLevel(state.stage).nameRu;
+      : I18n.t(StageProgression.getStageInfoByLevel(state.stage).nameRu);
+      
     const topLine = isXS
-      ? `Д${state.day} | ${phaseRu.toUpperCase()} | ${stageName.toUpperCase()}`
-      : `ДЕНЬ ${state.day} | ${phaseRu.toUpperCase()} | ${stageName.toUpperCase()}`;
+      ? `${I18n.t('Д')}${state.day} | ${phaseStr.toUpperCase()} | ${stageName.toUpperCase()}`
+      : `${I18n.t('ДЕНЬ')} ${state.day} | ${phaseStr.toUpperCase()} | ${stageName.toUpperCase()}`;
     this.TopPhaseStageText.setText(topLine);
+
+    const debtPart = state.livingCostDebt > 0 ? ` | ${I18n.t('Долг')} ${state.livingCostDebt}` : '';
+    this.moneyText.setText(isXS ? `💵 ${state.money}${debtPart}` : `💵 ${I18n.t('Деньги:')} ${state.money}${debtPart}`);
+    this.energyText.setText(isXS ? `⚡ ${state.energy}/100` : `⚡ ${I18n.t('Энергия:')} ${state.energy}/100`);
     
-    const debtPart = state.livingCostDebt > 0 ? ` | Долг $${state.livingCostDebt}` : '';
-    this.moneyText.setText(isXS ? `💵 $${state.money}${debtPart}` : `💵 Деньги: $${state.money}${debtPart}`);
-    this.energyText.setText(isXS ? `⚡ ${state.energy}/100` : `⚡ Энергия: ${state.energy}/100`);
     if (state.stage === 1 && state.examsPassed === 0) {
       const daysToControl = getDaysUntilNextStage1Control(state.day);
       const daysToFinal = getDaysUntilStage1Final(state.day);
       const controlLabel = daysToControl === null
-        ? `финал ${daysToFinal}д`
+        ? `${I18n.t('финал')} ${daysToFinal}${I18n.t('д')}`
         : daysToControl === 0
           ? I18n.t('сегодня')
-          : `${daysToControl}д`;
+          : `${daysToControl}${I18n.t('д')}`;
 
       this.studyText.setText(
         isXS
           ? `📚 ${state.studyReadiness}% | 📝 ${controlLabel}`
-          : `📚 Учёба: ${state.studyReadiness}% | Контр.: ${controlLabel}`
+          : `📚 ${I18n.t('Учёба:')} ${state.studyReadiness}% | ${I18n.t('Контр.:')} ${controlLabel}`
       );
     } else {
-      this.studyText.setText(isXS ? '📚 Выпуск: ✔' : '📚 Школа: окончена');
+      this.studyText.setText(isXS ? `📚 ${I18n.t('Выпуск: ✔')}` : `📚 ${I18n.t('Школа: окончена')}`);
     }
 
-    const burnoutSuffix = burnoutActive ? ' | 🔥 ВЫГОРАНИЕ' : '';
+    const burnoutSuffix = burnoutActive ? ` | 🔥 ${I18n.t('ВЫГОРАНИЕ')}` : '';
     this.moodText.setText(
       isXS
         ? `😊 ${state.mood}% 😰 ${state.stress}%`
-        : `😊 Настр.: ${state.mood}% | 😰 Стресс: ${state.stress}%${burnoutSuffix}`
+        : `😊 ${I18n.t('Настр.:')} ${state.mood}% | 😰 ${I18n.t('Стресс:')} ${state.stress}%${burnoutSuffix}`
     );
-    
+
     let fDisplay = state.fans.toString();
     if (state.fans >= 1000000) {
       fDisplay = `${Math.floor(state.fans / 1000000)}M`;
     } else if (state.fans >= 1000) {
       fDisplay = (state.fans / 1000).toFixed(1) + 'K';
     }
-    this.fansText.setText(isXS ? `👥 ${fDisplay}` : `👥 Фанаты: ${fDisplay}`);
-    this.popText.setText(isXS ? `⭐ ${state.popularity}%` : `🌟 Популярность: ${state.popularity}%`);
+    this.fansText.setText(isXS ? `👥 ${fDisplay}` : `👥 ${I18n.t('Фанаты:')} ${fDisplay}`);
+    this.popText.setText(isXS ? `⭐ ${state.popularity}%` : `🌟 ${I18n.t('Популярность:')} ${state.popularity}%`);
 
     if (state.creativeDebtLock && state.livingCostDebt > 0) {
-      this.messageText.setText(`⚠ Оплати жильё ($${state.livingCostDebt}), иначе запись треков заблокирована.`);
+      this.messageText.setText(`⚠ ${I18n.t('Оплати жильё')} (${state.livingCostDebt}), ${I18n.t('иначе запись треков заблокирована.')}`);
     } else if (gsm.getStoryObjectiveText()) {
       this.messageText.setText(gsm.getStoryObjectiveText() || '');
       this.messageText.setColor('#ffd27f');
@@ -893,7 +902,7 @@ const leftX  = panelX + Math.round(panelW * 0.04);
         dividerBg.lineStyle(1, 0x37508a, 0.75);
         dividerBg.strokeRoundedRect(sectionX, yOffset, sectionW, 28, 8);
 
-        const divLbl = this.add.text(sectionX + 10, yOffset + 14, `🎯 Задания · Этап ${state.stage}`, {
+        const divLbl = this.add.text(sectionX + 10, yOffset + 14, `🎯 ${I18n.t('Задания')} · ${I18n.t('Этап')} ${state.stage}`, {
           fontFamily: 'Arial',
           fontSize: `${RS.tinyFs(width)}px`,
           color: '#c6d8ff',
@@ -2092,7 +2101,7 @@ const leftX  = panelX + Math.round(panelW * 0.04);
     bg.strokeRoundedRect(widgetX, widgetY, widgetW, bgH, 8);
     this.questWidgetContainer!.add(bg);
 
-    const titleStr = `🎯 Задания · Этап ${state.stage}`;
+    const titleStr = `🎯 ${I18n.t('Задания')} · ${I18n.t('Этап')} ${state.stage}`;
     const title = this.add.text(widgetX + 10, widgetY + 12, titleStr, {
       fontFamily: 'Arial',
       fontSize: '13px',
