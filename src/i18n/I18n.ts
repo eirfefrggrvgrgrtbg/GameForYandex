@@ -35,6 +35,7 @@ const localeNames: Record<SupportedLocale, string> = {
 export class I18n {
   private static locale: SupportedLocale = 'ru';
   private static missingKeys = new Set<string>();
+  private static fragmentCache: Partial<Record<SupportedLocale, Array<[string, string]>>> = {};
 
   static init(platformLang?: string) {
     const stored = this.readStoredLocale();
@@ -97,26 +98,96 @@ export class I18n {
       return value;
     }
 
-    return this.lookup(value);
+    const exact = this.lookup(value);
+    if (exact !== value) {
+      return exact;
+    }
+
+    if (!this.hasCyrillic(value)) {
+      return value;
+    }
+
+    const byFragments = this.translateByFragments(value);
+    if (byFragments !== value) {
+      return byFragments;
+    }
+
+    this.missingKeys.add(value);
+    return value;
+  }
+
+  private static translateByFragments(value: string): string {
+    const fragments = this.getFragmentPairs(this.locale);
+    if (!fragments.length) return value;
+
+    let translated = value;
+    for (const [source, target] of fragments) {
+      if (!source || source === target) continue;
+      if (!translated.includes(source)) continue;
+      translated = translated.split(source).join(target);
+    }
+
+    return translated;
+  }
+
+  private static getFragmentPairs(locale: SupportedLocale): Array<[string, string]> {
+    if (locale === 'ru') return [];
+
+    const cached = this.fragmentCache[locale];
+    if (cached) return cached;
+
+    const targetDict = dictionaries[locale] || dictionaries.en;
+    const pairMap = new Map<string, string>();
+
+    for (const [source, target] of Object.entries(targetDict)) {
+      if (!source || !target) continue;
+      if (!this.hasCyrillic(source)) continue;
+      if (source === target) continue;
+      pairMap.set(source, target);
+    }
+
+    if (locale !== 'en') {
+      for (const [source, target] of Object.entries(dictionaries.en)) {
+        if (!source || !target) continue;
+        if (!this.hasCyrillic(source)) continue;
+        if (source === target) continue;
+        if (!pairMap.has(source)) {
+          pairMap.set(source, target);
+        }
+      }
+    }
+
+    const pairs = [...pairMap.entries()].sort((a, b) => b[0].length - a[0].length);
+    this.fragmentCache[locale] = pairs;
+    return pairs;
   }
 
   private static lookup(key: string): string {
     const dict = dictionaries[this.locale] || dictionaries.en;
     const ruDict = dictionaries.ru;
 
-    const exact = dict[key] ?? (this.locale === 'ru' ? ruDict[key] : undefined);
-    if (exact) return exact;
+    for (const variant of this.getKeyVariants(key)) {
+      const exact = dict[variant] ?? (this.locale === 'ru' ? ruDict[variant] : undefined);
+      if (exact) return exact;
+    }
 
     const upperMatch = this.lookupUppercaseVariant(dict, key);
     if (upperMatch) return upperMatch;
 
     if (this.locale !== 'en' && this.locale !== 'ru') {
-      const english = dictionaries.en[key] ?? this.lookupUppercaseVariant(dictionaries.en, key);
-      if (english) return english;
+      for (const variant of this.getKeyVariants(key)) {
+        const english = dictionaries.en[variant];
+        if (english) return english;
+      }
+
+      const englishUpper = this.lookupUppercaseVariant(dictionaries.en, key);
+      if (englishUpper) return englishUpper;
     }
 
-    const russian = ruDict[key];
-    if (russian) return russian;
+    for (const variant of this.getKeyVariants(key)) {
+      const russian = ruDict[variant];
+      if (russian) return russian;
+    }
 
     if (this.locale !== 'ru' && this.hasCyrillic(key)) {
       this.missingKeys.add(key);
@@ -136,6 +207,17 @@ export class I18n {
     }
 
     return null;
+  }
+
+  private static getKeyVariants(key: string): string[] {
+    const variants = new Set<string>([key]);
+    if (key.includes('\n')) {
+      variants.add(key.replace(/\n/g, '\\n'));
+    }
+    if (key.includes('\\n')) {
+      variants.add(key.replace(/\\n/g, '\n'));
+    }
+    return [...variants];
   }
 
   private static interpolate(value: string, params?: TranslationParams): string {
