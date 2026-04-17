@@ -1,4 +1,3 @@
-import { I18n } from '../i18n/I18n';
 import { PlayerState } from '../core/PlayerState';
 import { StageProgression } from './StageProgression';
 
@@ -24,100 +23,100 @@ export interface EndingInfo {
 export const ENDING_DEFINITIONS: Record<EndingType, EndingInfo> = {
   factory_failure: {
     id: 'factory_failure',
-    title: I18n.t('Рабочий на заводе'),
-    titleRu: 'Рабочий на заводе',
+    title: 'ending.factory_failure.title',
+    titleRu: 'ending.factory_failure.title',
     category: 'BAD',
-    summary: 'Ты так и не стал рэпером. Мечты остались мечтами.',
+    summary: 'ending.factory_failure.summary',
     narrative: [
-      'Ты провалил финальный экзамен в третий раз. Родители были в ярости.',
-      'Музыкальная карьера так и не взлетела. День за днём ты работаешь на заводе.',
-      'Иногда, идя домой после смены, ты напеваешь старые панчи...',
-      'Что было бы, если бы ты не сдался?'
+      'ending.factory_failure.narrative1',
+      'ending.factory_failure.narrative2',
+      'ending.factory_failure.narrative3',
+      'ending.factory_failure.narrative4',
     ],
     color: '#441111'
   },
   died_nobody: {
     id: 'died_nobody',
-    title: I18n.t('Сгорел дотла'),
-    titleRu: 'Сгорел дотла',
+    title: 'ending.died_nobody.title',
+    titleRu: 'ending.died_nobody.title',
     category: 'BAD',
-    summary: 'Индустрия разжевала тебя и выплюнула.',
+    summary: 'ending.died_nobody.summary',
     narrative: [
-      'Стресс, выгорание, бесконечная гонка... Ты не выдержал.',
-      'Деньги кончились. Фанаты забыли. Здоровье подорвано.',
-      'Ты бросил музыку и исчез из поля зрения.',
-      'Некоторые ещё помнят твои первые треки, но это уже история.'
+      'ending.died_nobody.narrative1',
+      'ending.died_nobody.narrative2',
+      'ending.died_nobody.narrative3',
+      'ending.died_nobody.narrative4',
     ],
     color: '#331111'
   },
   local_nobody: {
     id: 'local_nobody',
-    title: I18n.t('Локальный никто'),
-    titleRu: 'Локальный никто',
+    title: 'ending.local_nobody.title',
+    titleRu: 'ending.local_nobody.title',
     category: 'NEUTRAL',
-    summary: 'Маленькая фан-база, стабильность, но не прорыв.',
+    summary: 'ending.local_nobody.summary',
     narrative: [
-      'Ты выступаешь на локальных площадках. Есть преданные фанаты.',
-      'Иногда задаёшься вопросом: что если бы рискнул больше?',
-      'Но ты доволен. Делаешь музыку, зарабатываешь на жизнь.',
-      'Может, это и есть настоящий успех?'
+      'ending.local_nobody.narrative1',
+      'ending.local_nobody.narrative2',
+      'ending.local_nobody.narrative3',
+      'ending.local_nobody.narrative4',
     ],
     color: '#444422'
   },
   city_star: {
     id: 'city_star',
-    title: I18n.t('Звезда города'),
-    titleRu: 'Звезда города',
+    title: 'ending.city_star.title',
+    titleRu: 'ending.city_star.title',
     category: 'GOOD',
-    summary: 'Уважаемый артист в своём городе. Стабильная карьера.',
+    summary: 'ending.city_star.summary',
     narrative: [
-      'Весь город знает твоё имя. Концерты собирают полные залы.',
-      'Ты зарабатываешь на жизнь любимым делом. Это не мало.',
-      'Может, ты не покорил мир, но ты покорил свой город.',
-      'И это уже большая победа.'
+      'ending.city_star.narrative1',
+      'ending.city_star.narrative2',
+      'ending.city_star.narrative3',
+      'ending.city_star.narrative4',
     ],
     color: '#224422'
   },
   almost_legend: {
     id: 'almost_legend',
-    title: I18n.t('Почти легенда'),
-    titleRu: 'Почти легенда',
+    title: 'ending.almost_legend.title',
+    titleRu: 'ending.almost_legend.title',
     category: 'GREAT',
-    summary: 'Национальное признание, туры, награды, солидное наследие.',
+    summary: 'ending.almost_legend.summary',
     narrative: [
-      'Ты сделал это. Тебя знает вся страна.',
-      'Твои треки крутят на радио. Фанаты по всей стране.',
-      'Ты играешь на больших площадках и живёшь своей мечтой.',
-      'Ты вошёл в историю местного рэпа. Твоё имя не забудут.'
+      'ending.almost_legend.narrative1',
+      'ending.almost_legend.narrative2',
+      'ending.almost_legend.narrative3',
+      'ending.almost_legend.narrative4',
     ],
     color: '#222244'
   },
   top_artist: {
     id: 'top_artist',
-    title: I18n.t('Топ-артист'),
-    titleRu: 'Топ-артист',
+    title: 'ending.top_artist.title',
+    titleRu: 'ending.top_artist.title',
     category: 'EXCELLENT',
-    summary: 'Номер один. Слава и высокий темп. Но какой ценой?',
+    summary: 'ending.top_artist.summary',
     narrative: [
-      'Ты на вершине. Миллионы фанатов. Деньги льются рекой.',
-      'Но стресс, выгорание, бесконечные туры...',
-      'Ты достиг всего, о чём мечтал. Но счастлив ли ты?',
-      'Слава — это яркий, но сложный путь.'
+      'ending.top_artist.narrative1',
+      'ending.top_artist.narrative2',
+      'ending.top_artist.narrative3',
+      'ending.top_artist.narrative4',
     ],
     color: '#442244'
   },
   thailand: {
     id: 'thailand',
-    title: I18n.t('Пауза у океана'),
-    titleRu: 'Пауза у океана',
+    title: 'ending.thailand.title',
+    titleRu: 'ending.thailand.title',
     category: 'IDEAL',
-    summary: 'Покорил мир, заработал состояние, ушёл на пике. Живёшь мечтой.',
+    summary: 'ending.thailand.summary',
     narrative: [
-      'Ты сделал всё. Стал номером один. Заработал миллионы.',
-      'И ты вовремя понял: пора остановиться.',
-      'Теперь ты живёшь на берегу океана и сам выбираешь темп.',
-      'Никакого стресса. Никаких дедлайнов. Просто жизнь.',
-      'Ты красиво завершил карьерный марафон.'
+      'ending.thailand.narrative1',
+      'ending.thailand.narrative2',
+      'ending.thailand.narrative3',
+      'ending.thailand.narrative4',
+      'ending.thailand.narrative5',
     ],
     color: '#114422'
   }

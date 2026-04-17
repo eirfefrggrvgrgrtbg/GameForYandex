@@ -100,7 +100,7 @@ export default class ConcertRunPanel extends Phaser.Scene {
     const blockedReason = this.getBlockedReason(cfg.minStage, cfg.minFans, cfg.energyCost, cfg.entryCost);
 
     if (blockedReason) {
-      UIFactory.createFeedbackToast(this, width / 2, RS.closeBtnY(height) - 40, 'КОНЦЕРТ НЕДОСТУПЕН', blockedReason, true);
+      UIFactory.createFeedbackToast(this, width / 2, RS.closeBtnY(height) - 40, I18n.t('КОНЦЕРТ НЕДОСТУПЕН'), blockedReason, true);
       this.time.delayedCall(300, () => this.cancelToSelection());
       return;
     }
@@ -137,7 +137,7 @@ export default class ConcertRunPanel extends Phaser.Scene {
 
     const pool = getConcertScenariosByTier(this.tier);
     if (pool.length < cfg.questionCount) {
-      UIFactory.createFeedbackToast(this, width / 2, RS.closeBtnY(height) - 40, 'ОШИБКА ДАННЫХ', 'Недостаточно сценариев для этого концерта.', true);
+      UIFactory.createFeedbackToast(this, width / 2, RS.closeBtnY(height) - 40, I18n.t('ОШИБКА ДАННЫХ'), I18n.t('Недостаточно сценариев для этого концерта.'), true);
       this.time.delayedCall(300, () => this.cancelToSelection());
       return;
     }

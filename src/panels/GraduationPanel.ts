@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
+import { I18n } from '../i18n/I18n';
 import { RS } from '../ui/ResponsiveScale';
 
 export default class GraduationPanel extends Phaser.Scene {
@@ -64,7 +65,7 @@ export default class GraduationPanel extends Phaser.Scene {
         color: '#6c5a3e',
         fontStyle: 'bold',
       }).setOrigin(0, 0.5);
-      this.add.text(width / 2 + cardW / 2 - 26, cardY - cardH / 2 + 10, `День ${state.day}`, {
+      this.add.text(width / 2 + cardW / 2 - 26, cardY - cardH / 2 + 10, I18n.t('graduation.letterDay', { day: state.day }), {
         fontFamily: 'Georgia',
         fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.016), 10, 14)}px`,
         color: '#7a6f5a',
@@ -72,7 +73,7 @@ export default class GraduationPanel extends Phaser.Scene {
       this.maxTextWidth = cardW - (isCompact ? 42 : 90);
     }
 
-    this.add.text(width / 2, titleY, this.isSuccess ? 'ПИСЬМО ОТ MUSICLOUD' : 'ШКОЛА ОКОНЧЕНА', {
+    this.add.text(width / 2, titleY, I18n.t(this.isSuccess ? 'graduation.success.title' : 'graduation.incomplete.title'), {
       fontFamily: this.isSuccess ? 'Georgia' : '"Helvetica Neue", Helvetica, Arial, sans-serif',
       fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.036), 20, 34)}px`,
       color: this.isSuccess ? '#f4ddb2' : '#ffcc66',
@@ -81,7 +82,7 @@ export default class GraduationPanel extends Phaser.Scene {
       wordWrap: { width: width - sidePad * 2, useAdvancedWrap: true },
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, subtitleY, this.isSuccess ? 'Официальное уведомление платформы' : 'Переходная фаза после школы', {
+    this.add.text(width / 2, subtitleY, I18n.t(this.isSuccess ? 'graduation.success.subtitle' : 'graduation.incomplete.subtitle'), {
       fontFamily: this.isSuccess ? 'Georgia' : 'Arial',
       fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.018), 12, 17)}px`,
       color: this.isSuccess ? '#b4aa93' : '#8a84a5',
@@ -102,20 +103,20 @@ export default class GraduationPanel extends Phaser.Scene {
 
     if (this.isSuccess) {
       this.fullText = [
-        'Здравствуйте! Команда Musicloud проверила вашу статистику и динамику релизов.',
-        `Вы достигли порога в ${GraduationPanel.MONETIZATION_GOAL_FANS} фанатов и показали стабильный рост.`,
-        'С этого момента вам подключена базовая монетизация аккаунта.',
-        'Продолжайте выпускать музыку: каждое прослушивание теперь работает на ваш доход.',
+        I18n.t('graduation.success.line1'),
+        I18n.t('graduation.success.line2', { fans: GraduationPanel.MONETIZATION_GOAL_FANS }),
+        I18n.t('graduation.success.line3'),
+        I18n.t('graduation.success.line4'),
       ].join('\n\n');
     } else {
       this.fullText = [
-        'С экзаменами покончено. Школа завершена.',
-        'Теперь все зависит только от музыки и твоего темпа.',
-        `Сначала наберите ${GraduationPanel.MONETIZATION_GOAL_FANS} фанатов, чтобы платформа подключила монетизацию.`,
+        I18n.t('graduation.incomplete.line1'),
+        I18n.t('graduation.incomplete.line2'),
+        I18n.t('graduation.incomplete.line3', { fans: GraduationPanel.MONETIZATION_GOAL_FANS }),
       ].join('\n\n');
     }
 
-    this.hintText = this.add.text(width / 2, this.actionButtonY, 'Нажми в любом месте, чтобы ускорить текст', {
+    this.hintText = this.add.text(width / 2, this.actionButtonY, I18n.t('graduation.skipHint'), {
       fontFamily: 'Arial',
       fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.016), 11, 14)}px`,
       color: '#8a84a5',
@@ -134,7 +135,7 @@ export default class GraduationPanel extends Phaser.Scene {
 
     this.startTypewriter(gsm);
 
-    this.add.text(width / 2, height - Math.max(16, Math.round(safeBottom * 0.36)), 'Переход к карьере', {
+    this.add.text(width / 2, height - Math.max(16, Math.round(safeBottom * 0.36)), I18n.t('graduation.footer'), {
       fontFamily: 'Arial',
       fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.014), 10, 13)}px`,
       color: '#8a84a5',
@@ -208,7 +209,7 @@ export default class GraduationPanel extends Phaser.Scene {
       const goalW = Math.min(width - sidePad * 2, 720);
       const goalY = Math.min(Math.round(height * 0.66), this.actionButtonY - this.actionButtonH - 50);
       const goalBg = this.add.rectangle(width / 2, goalY, goalW, 72, 0x232327, 0.95).setOrigin(0.5).setStrokeStyle(1, 0x55555f);
-      const goalText = this.add.text(width / 2, goalY, `ЦЕЛЬ: Наберите ${GraduationPanel.MONETIZATION_GOAL_FANS} фанатов, чтобы Musicloud подключил монетизацию`, {
+      const goalText = this.add.text(width / 2, goalY, I18n.t('graduation.goal', { fans: GraduationPanel.MONETIZATION_GOAL_FANS }), {
         fontFamily: 'Arial',
         fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.022), 12, 18)}px`,
         color: '#ffcc66',
@@ -219,7 +220,7 @@ export default class GraduationPanel extends Phaser.Scene {
       this.goalNodes.push(goalBg, goalText);
     }
 
-    const label = this.isSuccess ? 'ОТКРЫТЬ КАРЬЕРУ' : 'ПОНЯТНО, ПРОДОЛЖАЮ';
+    const label = I18n.t(this.isSuccess ? 'graduation.openCareer' : 'graduation.continue');
     const bgColor = this.isSuccess ? '#6f5a3a' : '#8a5a00';
     this.actionBtn = this.add.text(width / 2, this.actionButtonY, label, {
       fontFamily: 'Arial',

@@ -134,8 +134,8 @@ export class YandexPayments {
       return {
         restored,
         message: restored.length > 0
-          ? 'Покупки восстановлены и применены.'
-          : 'Новых покупок для восстановления нет.',
+          ? I18n.t('Покупки восстановлены и применены.')
+          : I18n.t('Новых покупок для восстановления нет.'),
       };
     } catch (err) {
       console.warn('[YandexPayments] Failed to restore purchases:', err);
@@ -202,8 +202,8 @@ export class YandexPayments {
         ok: false,
         status: cancelled ? 'cancelled' : 'error',
         message: cancelled
-          ? 'Оплата не завершена. Деньги не списаны, товар не выдан.'
-          : 'Покупка не прошла. Проверьте товар в консоли Яндекс Игр и повторите попытку.',
+          ? I18n.t('Оплата не завершена. Деньги не списаны, товар не выдан.')
+          : I18n.t('Покупка не прошла. Проверьте товар в консоли Яндекс Игр и повторите попытку.'),
       };
     }
   }

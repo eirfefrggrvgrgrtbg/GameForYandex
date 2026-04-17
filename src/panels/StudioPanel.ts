@@ -237,7 +237,7 @@ export default class StudioPanel extends BasePanel {
         if (gsm.getState().energy < 30) {
           UIFactory.createFeedbackToast(
             this, width / 2, RS.closeBtnY(height),
-            'НЕДОСТАТОЧНО ЭНЕРГИИ', 'Нужно минимум 30⚡', true,
+            I18n.t('НЕДОСТАТОЧНО ЭНЕРГИИ'), I18n.t('Нужно минимум 30⚡'), true,
           );
           return;
         }
@@ -249,7 +249,7 @@ export default class StudioPanel extends BasePanel {
       cta.on('pointerdown', () => {
         UIFactory.createFeedbackToast(
           this, width / 2, RS.closeBtnY(height),
-          I18n.t('ЗАБЛОКИРОВАНО'), `Погаси долг: $${debt.debt}`, true,
+          I18n.t('ЗАБЛОКИРОВАНО'), I18n.t(`Погаси долг: $${debt.debt}`), true,
         );
       });
     }
@@ -354,17 +354,17 @@ export default class StudioPanel extends BasePanel {
         const adGearCard = UIFactory.createActionCard(
           this, lowerX + 8, adY, adCardW, ADH,
           '📦', 'Рекламный дроп', 'Бесплатный бит или девайс',
-          `[СМОТРЕТЬ РЕКЛАМУ] (${usesLeft}/2)`, false,
+            `[СМОТРЕТЬ РЕКЛАМУ] (${usesLeft}/2)`, false,
           () => {
             if (!gsm.consumeGearAdUse()) {
-              UIFactory.createFeedbackToast(this, width / 2, RS.closeBtnY(height), 'ЛИМИТ', 'Исчерпан на эту фазу', true);
+              UIFactory.createFeedbackToast(this, width / 2, RS.closeBtnY(height), I18n.t('ЛИМИТ'), I18n.t('Исчерпан на эту фазу'), true);
               return;
             }
             const rewardBeat = Math.random() < 0.5;
             if (rewardBeat) gsm.addSkillExp('beatmaking', 35);
             else gsm.addSkillExp('mixing', 35);
             const leftAfter = Math.max(0, 2 - gsm.getState().gearAdsUsedInStage);
-            UIFactory.createFeedbackToast(this, width / 2, RS.closeBtnY(height), 'НАГРАДА', rewardBeat ? `+35 XP биты (${leftAfter}/2)` : `+35 XP mix (${leftAfter}/2)`, false);
+            UIFactory.createFeedbackToast(this, width / 2, RS.closeBtnY(height), I18n.t('НАГРАДА'), rewardBeat ? I18n.t(`+35 XP биты (${leftAfter}/2)`) : `+35 XP mix (${leftAfter}/2)`, false);
             this.time.delayedCall(700, () => this.scene.restart());
           }
         );

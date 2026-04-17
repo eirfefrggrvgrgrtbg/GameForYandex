@@ -564,7 +564,7 @@ export default class FeatPanel extends Phaser.Scene {
       if (!status.canPick && !isSelected) {
         UIFactory.createFeedbackToast(
           this, this.cameras.main.width / 2, 100,
-          'НЕТ ДЕНЕГ', `Не хватает $${Math.max(0, artist.fee + extraFee - money).toLocaleString()}`, true
+          I18n.t('НЕТ ДЕНЕГ'), I18n.t(`Не хватает $${Math.max(0, artist.fee + extraFee - money).toLocaleString()}`), true
         );
         return;
       }

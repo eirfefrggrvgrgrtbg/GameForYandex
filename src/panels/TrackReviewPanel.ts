@@ -26,7 +26,7 @@ export default class TrackReviewPanel extends Phaser.Scene {
     const track = TrackManager.getInstance().getTrackById(this.trackId);
     if (!track || !track.result) {
       this.add.rectangle(0, 0, width, height, 0x05050a, 0.95).setOrigin(0);
-      this.add.text(cx, height / 2 - 20, 'Ревью недоступно', {
+      this.add.text(cx, height / 2 - 20, I18n.t('Ревью недоступно'), {
         font: 'bold 22px Arial', color: '#ffb4b4'
       }).setOrigin(0.5);
       const close = this.add.text(cx, height / 2 + 40, I18n.t('Вернуться'), {
@@ -166,7 +166,7 @@ export default class TrackReviewPanel extends Phaser.Scene {
         const adResult = TrackManager.getInstance().applyReleaseAdBoost(this.trackId);
         UIFactory.createFeedbackToast(
           this, cx, height - safeB - 10,
-          adResult.ok ? 'РЕКЛАМНЫЙ БУСТ ×1.5' : 'РЕКЛАМНЫЙ БУСТ',
+          adResult.ok ? I18n.t('РЕКЛАМНЫЙ БУСТ ×1.5') : I18n.t('РЕКЛАМНЫЙ БУСТ'),
           adResult.message, !adResult.ok,
         );
         if (adResult.ok) {

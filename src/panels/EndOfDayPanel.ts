@@ -6,6 +6,7 @@ import {
   shouldTriggerStage1FinalExam,
   STAGE1_FINAL_EXAM_DAY,
 } from '../data/SchoolTimeline';
+import { I18n } from '../i18n/I18n';
 
 export default class EndOfDayPanel extends Phaser.Scene {
   constructor() {
@@ -22,21 +23,21 @@ export default class EndOfDayPanel extends Phaser.Scene {
 
     const state = GameStateManager.getInstance().getState();
 
-    this.add.text(width / 2, height * 0.15, 'ИТОГИ ДНЯ', {
+    this.add.text(width / 2, height * 0.15, I18n.t('endOfDay.title'), {
       font: `${Phaser.Math.Clamp(Math.round(width * 0.058), 20, 28)}px Arial`, color: '#ffffff'
     }).setOrigin(0.5);
 
-    let info = `День ${state.day} завершен.\n\n`;
+    let info = `${I18n.t('endOfDay.dayFinished', { day: state.day })}\n\n`;
     if (state.dayEndReason === 'energy') {
-      info += 'Энергия на нуле. День завершился, все активности остановлены до утра.\n\n';
+      info += `${I18n.t('endOfDay.energyEnded')}\n\n`;
     }
-    info += 'Сон восстанавливает энергию.\nОчки стресса и настроения падают.\n';
+    info += `${I18n.t('endOfDay.sleepSummary')}\n`;
     const schoolFinished = state.examsPassed > 0;
     if (state.stage === 1) {
       if (schoolFinished) {
-        info += 'Школа: окончена. Цель: 250 фанатов для письма Musicloud.\n';
+        info += `${I18n.t('endOfDay.schoolFinishedGoal')}\n`;
       } else {
-        info += 'Готовность к учебе: -20\n';
+        info += `${I18n.t('endOfDay.studyReadinessDelta')}\n`;
       }
     }
     info += '\n';
@@ -46,38 +47,38 @@ export default class EndOfDayPanel extends Phaser.Scene {
     if (isControlDay) {
       // Show preview but don't apply yet
       if (state.studyReadiness >= 50) {
-        info += `ШКОЛА: Контрольная сдана!\nСтресс: -20, Настроение: +10\n`;
+        info += `${I18n.t('endOfDay.controlPassed')}\n`;
       } else {
         const failCount = state.controlFailsStage1 + 1;
-        info += `ШКОЛА: Контрольная не сдана.\nРодители сильно недовольны.\nСтресс: +30, Настроение: -40\nВаша подготовка сброшена.\n`;
+        info += `${I18n.t('endOfDay.controlFailed')}\n`;
         if (failCount >= 2) {
-          info += '⚠ Родители предупреждают: нужно срочно подтянуть учебу.\n';
+          info += `${I18n.t('endOfDay.parentsWarning')}\n`;
         }
         if (failCount >= 3) {
-          info += '❗ Часть накоплений ушла на дополнительные занятия из-за проблем с учебой.\n';
+          info += `${I18n.t('endOfDay.tutoringPenalty')}\n`;
         }
       }
     }
 
     if (state.stage === 1 && !schoolFinished && shouldTriggerStage1FinalExam(state.day + 1)) {
-      info += `\nИтоговый экзамен открывается на ${STAGE1_FINAL_EXAM_DAY}-й день.`;
+      info += `\n${I18n.t('endOfDay.finalExamOpens', { day: STAGE1_FINAL_EXAM_DAY })}`;
     }
 
     // Show active post-release tracks
     const activeTracks = TrackManager.getInstance().getActivePostReleaseTracks();
     if (activeTracks.length > 0) {
-      info += '\n📈 Активные треки:\n';
+      info += `\n${I18n.t('endOfDay.activeTracksHeader')}\n`;
       activeTracks.forEach(t => {
         const dayNum = t.postReleaseDay + 1;
-        info += `  • "${t.name}" — день ${dayNum}/4\n`;
+        info += `${I18n.t('endOfDay.activeTrackLine', { name: t.name, day: dayNum })}\n`;
       });
     }
 
     const completedTracks = TrackManager.getInstance().getPendingPayoutTracks();
     if (completedTracks.length > 0) {
-      info += '\n💰 Ожидают выплаты:\n';
+      info += `\n${I18n.t('endOfDay.pendingPayoutsHeader')}\n`;
       completedTracks.forEach(t => {
-        info += `  • "${t.name}" — $${t.accruedRevenue}\n`;
+        info += `${I18n.t('endOfDay.pendingPayoutLine', { name: t.name, amount: t.accruedRevenue })}\n`;
       });
     }
 
@@ -115,7 +116,7 @@ export default class EndOfDayPanel extends Phaser.Scene {
       });
     }
 
-    const nextBtn = this.add.text(width / 2, btnY, 'СЛЕДУЮЩИЙ ДЕНЬ', {
+    const nextBtn = this.add.text(width / 2, btnY, I18n.t('endOfDay.nextButton'), {
       font: `${Phaser.Math.Clamp(Math.round(width * 0.046), 16, 20)}px Arial`,
       color: '#0f0', backgroundColor: '#333', padding: { x: 20, y: 10 }
     }).setOrigin(0.5).setInteractive();

@@ -455,8 +455,8 @@ export default class SkillsPanel extends Phaser.Scene {
                   this,
                   this.cameras.main.width / 2,
                   this.cameras.main.height - 92,
-                  'РЕКЛАМНЫЙ БУСТ',
-                  `x3 обучение: +${levelsGained} уровня за тренировку`,
+                  I18n.t('РЕКЛАМНЫЙ БУСТ'),
+                  I18n.t('x3 обучение: +{levelsGained} уровня за тренировку', { levelsGained }),
                   false,
                 );
               }
@@ -475,7 +475,7 @@ export default class SkillsPanel extends Phaser.Scene {
             this.cameras.main.width / 2,
             this.cameras.main.height - Math.max(92, Math.round(this.cameras.main.height * 0.13)),
             I18n.t('СЛАБЫЙ РЕЗУЛЬТАТ'),
-            'За оценку C/F уровень не повышен, но энергия потрачена.',
+            I18n.t('За оценку C/F уровень не повышен, но энергия потрачена.'),
             true,
           );
 
@@ -504,11 +504,11 @@ export default class SkillsPanel extends Phaser.Scene {
       this.scene.launch('ResultRewardModal', {
         title: I18n.t('Итоги тренировки'),
         baseRewardLines: [
-          `Основная награда уже получена: +1 уровень ${label}`,
-          'Доходы в тренировке не удваиваются.',
+          I18n.t('Основная награда уже получена: +1 уровень {label}', { label }),
+          I18n.t('Доходы в тренировке не удваиваются.'),
         ],
-        adDescription: 'Это необязательная реклама после результата тренировки.',
-        adButtonText: `Смотреть рекламу: получить дополнительный тренировочный бонус +1 уровень ${label}`,
+        adDescription: I18n.t('Это необязательная реклама после результата тренировки.'),
+        adButtonText: I18n.t('Смотреть рекламу: получить дополнительный тренировочный бонус +1 уровень {label}', { label }),
         continueText: I18n.t('Продолжить без рекламы'),
         onReward: () => {
           if (adClaimed) {
@@ -536,19 +536,19 @@ export default class SkillsPanel extends Phaser.Scene {
     const panel = this.add.rectangle(width / 2, adPanelCenterY, panelW, adPanelH, 0x111325, 0.98)
       .setStrokeStyle(2, 0x3f3f66, 0.9);
 
-    const title = this.add.text(width / 2, adPanelCenterY - adPanelH / 2 + 18, 'ПРЕДЛОЖЕНИЕ РЕКЛАМЫ', {
+    const title = this.add.text(width / 2, adPanelCenterY - adPanelH / 2 + 18, I18n.t('ПРЕДЛОЖЕНИЕ РЕКЛАМЫ'), {
       font: 'bold 18px Arial', color: '#ffd166'
     }).setOrigin(0.5);
 
-    const body = this.add.text(width / 2, adPanelCenterY - adPanelH / 2 + 42, 'Посмотри рекламу и получи x3 очка навыка за эту тренировку!', {
+    const body = this.add.text(width / 2, adPanelCenterY - adPanelH / 2 + 42, I18n.t('Посмотри рекламу и получи x3 очка навыка за эту тренировку!'), {
       font: '13px Arial', color: '#d6d8ef', align: 'center', wordWrap: { width: panelW - 24 }
     }).setOrigin(0.5);
 
-    const adBtn = this.add.text(width / 2 - 112, adPanelCenterY + adPanelH / 2 - 24, '[СМОТРЕТЬ РЕКЛАМУ]', {
+    const adBtn = this.add.text(width / 2 - 112, adPanelCenterY + adPanelH / 2 - 24, I18n.t('[СМОТРЕТЬ РЕКЛАМУ]'), {
       font: 'bold 13px Arial', color: '#0b0b0b', backgroundColor: '#ffd166', padding: { x: 12, y: 9 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
-    const skipBtn = this.add.text(width / 2 + 112, adPanelCenterY + adPanelH / 2 - 24, 'Без буста', {
+    const skipBtn = this.add.text(width / 2 + 112, adPanelCenterY + adPanelH / 2 - 24, I18n.t('Без буста'), {
       font: '13px Arial', color: '#f0f1f8', backgroundColor: '#2a2d44', padding: { x: 12, y: 9 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 

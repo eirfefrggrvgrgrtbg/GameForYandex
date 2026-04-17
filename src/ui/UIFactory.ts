@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { RS } from './ResponsiveScale';
+import { I18n } from '../i18n/I18n';
 
 export class UIFactory {
 
@@ -36,7 +37,7 @@ export class UIFactory {
     return scene.add.text(width / 2, RS.panelHeaderY(height), title.toUpperCase(), style).setOrigin(0.5);
   }
 
-  static createCloseButton(scene: Phaser.Scene, width: number, height: number, label: string = 'ЗАКРЫТЬ', onClick: () => void) {
+  static createCloseButton(scene: Phaser.Scene, width: number, height: number, label: string = I18n.t('ЗАКРЫТЬ'), onClick: () => void) {
     const fontSize = RS.buttonFs(width);
     const buttonPaddingY = Phaser.Math.Clamp(Math.round(height * 0.016), 10, 16);
     const buttonPaddingX = Phaser.Math.Clamp(Math.round(width * 0.06), 24, 56);
@@ -135,6 +136,7 @@ export class UIFactory {
   }
   
   static createToast(scene: Phaser.Scene, x: number, y: number, message: string, isError: boolean = false) {
+    const displayMessage = I18n.translateText(message);
     const color = isError ? '#ff5555' : '#00ff88';
     const bg = isError ? 0x440000 : 0x004422;
     const scW = scene.cameras.main.width;
@@ -143,7 +145,7 @@ export class UIFactory {
     const container = scene.add.container(x, y);
     
     const textConfig = { fontFamily: '"Helvetica Neue", Helvetica, sans-serif', fontSize: `${fs}px`, fontStyle: 'bold', color: color };
-    const textObj = scene.add.text(0, 0, message, textConfig).setOrigin(0.5);
+    const textObj = scene.add.text(0, 0, displayMessage, textConfig).setOrigin(0.5);
     
     const bgRect = scene.add.graphics();
     bgRect.fillStyle(bg, 0.9);
@@ -164,6 +166,8 @@ export class UIFactory {
   }
 
   static createFeedbackToast(scene: Phaser.Scene, x: number, y: number, mainText: string, subText: string, isError: boolean = false) {
+    const displayMainText = I18n.translateText(mainText);
+    const displaySubText = I18n.translateText(subText);
     const color = isError ? '#ff4081' : '#00e676';
     const bg = isError ? 0x330011 : 0x051a1a;
     const subColor = isError ? '#ff80ab' : '#b2dfdb';
@@ -174,12 +178,12 @@ export class UIFactory {
     
     const container = scene.add.container(x, y);
     
-    const mainTx = scene.add.text(0, -10, mainText.toUpperCase(), {
+    const mainTx = scene.add.text(0, -10, displayMainText.toUpperCase(), {
       fontFamily: '"Helvetica Neue", Helvetica, sans-serif', fontSize: `${mainFs}px`, fontStyle: 'bold', color: color,
       wordWrap: { width: maxW }, align: 'center',
     }).setOrigin(0.5);
     
-    const subTx = scene.add.text(0, mainTx.height, subText, {
+    const subTx = scene.add.text(0, mainTx.height, displaySubText, {
       fontFamily: 'Arial', fontSize: `${subFs}px`, fontStyle: 'italic', color: subColor,
       wordWrap: { width: maxW, useAdvancedWrap: true }, align: 'center'
     }).setOrigin(0.5);

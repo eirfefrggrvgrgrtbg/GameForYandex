@@ -184,8 +184,8 @@ export default class TrackBuilderPanel extends Phaser.Scene {
         this,
         this.cameras.main.width / 2,
         RS.closeBtnY(this.cameras.main.height),
-        'ТВОРЧЕСТВО ЗАБЛОКИРОВАНО',
-        `Погаси долг за жильё: $${debt.debt}.`,
+        I18n.t('ТВОРЧЕСТВО ЗАБЛОКИРОВАНО'),
+        I18n.t(`Погаси долг за жильё: $${debt.debt}.`),
         true,
       );
       this.time.delayedCall(800, () => this.closeToStudio());
@@ -581,8 +581,8 @@ export default class TrackBuilderPanel extends Phaser.Scene {
         this,
         width / 2,
         RS.closeBtnY(height),
-        'НЕДОСТАТОЧНО ДЕНЕГ',
-        `Слишком много трат! У вас $${gsm.getState().money}, а на текущий момент счет составляет $${totalTrackCost}. Отредактируйте параметры!`,
+        I18n.t('НЕДОСТАТОЧНО ДЕНЕГ'),
+        I18n.t(`Слишком много трат! У вас $${gsm.getState().money}, а на текущий момент счет составляет $${totalTrackCost}. Отредактируйте параметры!`),
         true
       );
       // Allow user to go back and adjust feat conditions or change artist.

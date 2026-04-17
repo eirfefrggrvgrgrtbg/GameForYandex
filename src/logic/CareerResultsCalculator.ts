@@ -1,5 +1,6 @@
 import type { PlayerState } from '../core/PlayerState';
 import { EndingInfo, EndingResolver } from './EndingResolver';
+import { I18n } from '../i18n/I18n';
 
 export type CareerEndingBonusType = 'normal' | 'good' | 'best' | 'elite' | 'secret';
 
@@ -139,6 +140,6 @@ export function buildCareerResultPayload(
     stageBonus,
     endingType,
     endingBonus,
-    endingTitle: ending.titleRu || ending.title,
+    endingTitle: I18n.t(ending.titleRu || ending.title),
   };
 }

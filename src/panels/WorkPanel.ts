@@ -59,12 +59,12 @@ export default class WorkPanel extends BasePanel {
 
     const infoY1 = Math.round(height * 0.088);
     const infoY2 = Math.round(height * 0.112);
-    this.add.text(width / 2, infoY1, `Еженедельные расходы: $${weeklyCost}${state.livingCostDebt > 0 ? ` | Долг: $${state.livingCostDebt}` : ''}`, {
+    this.add.text(width / 2, infoY1, I18n.t(`Еженедельные расходы: $${weeklyCost}${state.livingCostDebt > 0 ? ` | Долг: $${state.livingCostDebt}` : ''}`), {
       fontFamily: 'Arial', fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.028), 10, 13)}px`, color: state.livingCostDebt > 0 ? '#ff8fab' : '#9ad1ff', align: 'center'
     }).setOrigin(0.5);
 
     if (gsm.isBurnoutActive(state)) {
-      this.add.text(width / 2, infoY2, '🔥 Выгорание активно: эффективность работы -30%', {
+      this.add.text(width / 2, infoY2, I18n.t('🔥 Выгорание активно: эффективность работы -30%'), {
         fontFamily: 'Arial', fontSize: `${Phaser.Math.Clamp(Math.round(width * 0.028), 10, 13)}px`, color: '#ff9f6e', align: 'center', fontStyle: 'bold'
       }).setOrigin(0.5);
     }
@@ -105,7 +105,7 @@ export default class WorkPanel extends BasePanel {
       this.cardsContainer.add(card);
 
       if (isLocked) {
-        const errorTx = this.add.text(cx + cw - 12, yOffset + cardH - 20, `Нужно ${tuned.energy}⚡`, {
+        const errorTx = this.add.text(cx + cw - 12, yOffset + cardH - 20, I18n.t(`Нужно ${tuned.energy}⚡`), {
           fontFamily: 'Arial', fontSize: '10px', color: '#ff7a8f'
         }).setOrigin(1, 0.5);
         this.cardsContainer.add(errorTx);
@@ -117,7 +117,7 @@ export default class WorkPanel extends BasePanel {
     const contentHeight = Math.max(0, yOffset - cardGap);
 
     if (availableJobs.length === 0) {
-      this.add.text(width / 2, startY + 80, 'Нет доступных подработок', {
+      this.add.text(width / 2, startY + 80, I18n.t('Нет доступных подработок'), {
         fontFamily: 'Arial', fontSize: '14px', color: '#777'
       }).setOrigin(0.5);
     }
@@ -272,8 +272,8 @@ export default class WorkPanel extends BasePanel {
         this,
         this.cameras.main.width / 2,
         this.cameras.main.height - 95,
-        'СМЕНА НЕДОСТУПНА',
-        `Нужно ${tuned.energy}⚡, сейчас только ${state.energy}⚡.`,
+        I18n.t('СМЕНА НЕДОСТУПНА'),
+        I18n.t(`Нужно ${tuned.energy}⚡, сейчас только ${state.energy}⚡.`),
         true,
       );
       return;
@@ -299,7 +299,7 @@ export default class WorkPanel extends BasePanel {
         this,
         this.cameras.main.width / 2,
         this.cameras.main.height - 100,
-        `Смена закрыта: +$${tuned.money}`,
+        I18n.t(`Смена закрыта: +$${tuned.money}`),
         report,
       );
 
@@ -337,7 +337,7 @@ export default class WorkPanel extends BasePanel {
       fontFamily: 'Arial', fontSize: '16px', color: '#ffffff', fontStyle: 'bold'
     }).setOrigin(0.5).setDepth(62);
 
-    const status = this.add.text(width / 2, height / 2 - 8, `Смена ~${shiftHours}ч началась...`, {
+    const status = this.add.text(width / 2, height / 2 - 8, I18n.t(`Смена ~${shiftHours}ч началась...`), {
       fontFamily: 'Arial', fontSize: '12px', color: '#9ad1ff', align: 'center'
     }).setOrigin(0.5).setDepth(62);
 
@@ -365,9 +365,9 @@ export default class WorkPanel extends BasePanel {
       onUpdate: () => {
         const p = Phaser.Math.Clamp(progressFill.width / 220, 0, 1);
         if (p > 0.38 && p < 0.72) {
-          status.setText('Пик нагрузки... держишь темп.');
+          status.setText(I18n.t('Пик нагрузки... держишь темп.'));
         } else if (p >= 0.72) {
-          status.setText('Смена завершается, касса закрывается...');
+          status.setText(I18n.t('Смена завершается, касса закрывается...'));
         }
       },
       onComplete: () => {
@@ -382,11 +382,17 @@ export default class WorkPanel extends BasePanel {
   }
 
   private buildShiftReport(tuned: { money: number; energy: number; stress: number; mood: number }): string {
-    const strain = tuned.stress >= 16 ? 'Сильно вымотался.' : tuned.stress >= 10 ? 'Нагрузка ощутимая.' : 'Смена прошла ровно.';
-    const emotion = tuned.mood <= -16 ? 'Настроение просело.' : tuned.mood <= -10 ? 'Эмоционально тяжеловато.' : 'Настроение под контролем.';
+    const strain = tuned.stress >= 16 ? I18n.t('Сильно вымотался.') : tuned.stress >= 10 ? I18n.t('Нагрузка ощутимая.') : I18n.t('Смена прошла ровно.');
+    const emotion = tuned.mood <= -16 ? I18n.t('Настроение просело.') : tuned.mood <= -10 ? I18n.t('Эмоционально тяжеловато.') : I18n.t('Настроение под контролем.');
     const burnoutHint = GameStateManager.getInstance().isBurnoutActive()
-      ? ' Выгорание режет доход на 30%.'
+      ? ` ${I18n.t('Выгорание режет доход на 30%.')}`
       : '';
-    return `${strain} ${emotion} Итог: +$${tuned.money}, -${tuned.energy}⚡.${burnoutHint}`;
+    return I18n.t('{strain} {emotion} Итог: +${money}, -{energy}⚡.{burnoutHint}', {
+      strain,
+      emotion,
+      money: tuned.money,
+      energy: tuned.energy,
+      burnoutHint,
+    });
   }
 }

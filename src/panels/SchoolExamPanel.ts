@@ -28,17 +28,21 @@ export default class SchoolExamPanel extends Phaser.Scene {
       return;
     }
 
-    this.add.text(width / 2, height * 0.15, 'ИТОГОВЫЙ ЭКЗАМЕН!', {
+    this.add.text(width / 2, height * 0.15, I18n.t('schoolExam.title'), {
       font: '28px Arial', color: '#ffffff'
     }).setOrigin(0.5);
 
-    const info = `День ${Math.max(state.day, STAGE1_FINAL_EXAM_DAY)}. Это решающий момент.\nОсталось попыток: ${state.examAttemptsLeft}.\n\nТекущая готовность: ${state.studyReadiness}%\nНеобходимо: 70%\n`;
+    const info = I18n.t('schoolExam.info', {
+      day: Math.max(state.day, STAGE1_FINAL_EXAM_DAY),
+      attempts: state.examAttemptsLeft,
+      readiness: state.studyReadiness,
+    });
 
     this.add.text(width / 2, height * 0.45, info, {
       font: '18px Arial', color: '#fff', align: 'center', wordWrap: { width: width * 0.8 }
     }).setOrigin(0.5);
 
-    const attemptBtn = this.add.text(width / 2, height * 0.7, 'СДАТЬ ЭКЗАМЕН', {
+    const attemptBtn = this.add.text(width / 2, height * 0.7, I18n.t('schoolExam.attemptButton'), {
       font: '20px Arial', color: '#fff', backgroundColor: '#0055ff', padding: { x: 20, y: 10 }
     }).setOrigin(0.5).setInteractive();
 
@@ -61,7 +65,7 @@ export default class SchoolExamPanel extends Phaser.Scene {
         } else {
           // Need to study more today
           this.scene.stop();
-          this.scene.launch('HubScene', { toast: { title: I18n.t('Провал!'), message: I18n.t('Осталось попыток: ') + liveState.examAttemptsLeft } }); // give them the day to study
+          this.scene.launch('HubScene', { toast: { title: I18n.t('schoolExam.failTitle'), message: I18n.t('schoolExam.attemptsLeft', { attempts: liveState.examAttemptsLeft }) } }); // give them the day to study
         }
       }
     });

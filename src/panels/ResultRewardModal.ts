@@ -27,7 +27,14 @@ export default class ResultRewardModal extends Phaser.Scene {
   }
 
   init(data: ResultRewardModalData) {
-    this.dataRef = data;
+    this.dataRef = {
+      ...data,
+      title: I18n.translateText(data.title),
+      baseRewardLines: I18n.translateText(data.baseRewardLines),
+      adButtonText: data.adButtonText ? I18n.translateText(data.adButtonText) : undefined,
+      adDescription: data.adDescription ? I18n.translateText(data.adDescription) : undefined,
+      continueText: data.continueText ? I18n.translateText(data.continueText) : undefined,
+    };
     this.rewardGranted = false;
     this.adAttempted = false;
     this.closed = false;

@@ -803,7 +803,7 @@ export class GameStateManager {
     const message = this.state.pendingAdminMessage;
     this.state.pendingAdminMessage = null;
     this.save();
-    return message;
+    return message ? I18n.translateText(message) : null;
   }
 
   public canUseSkillAd(): boolean {
@@ -969,7 +969,7 @@ export class GameStateManager {
   }
 
   private queuePremiumNotification(message: string) {
-    this.state.premiumNotifications.push(message);
+    this.state.premiumNotifications.push(I18n.translateText(message));
     if (this.state.premiumNotifications.length > 12) {
       this.state.premiumNotifications.splice(0, this.state.premiumNotifications.length - 12);
     }
@@ -1080,7 +1080,7 @@ export class GameStateManager {
 
     if (this.state.stage >= 2 && this.state.examsPassed > 0) {
       this.state.monetizationUnlocked = true;
-      this.state.pendingAdminMessage = 'Привет!\n\nМы внимательно следили за вашими релизами. Ваши треки уверенно набирают аудиторию, и мы видим в вас реальный потенциал.\n\nПлатформа принимает решение подключить вам базовую монетизацию. Продолжайте выпускать музыку — теперь ваш рост начнет приносить доход.\n\nС уважением, поддержка Musicloud.';
+      this.state.pendingAdminMessage = 'cutscene.admin.monetization.body';
     }
   }
 }

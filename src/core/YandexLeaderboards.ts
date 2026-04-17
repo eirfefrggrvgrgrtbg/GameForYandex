@@ -91,8 +91,8 @@ export class YandexLeaderboards {
       submittedScore,
       submittedTime,
       message: submittedScore || submittedTime
-        ? 'Результат отправлен в таблицы лидеров.'
-        : 'Результат уже отправлялся для этого финала.',
+        ? I18n.t('Результат отправлен в таблицы лидеров.')
+        : I18n.t('Результат уже отправлялся для этого финала.'),
     };
   }
 
@@ -146,8 +146,8 @@ export class YandexLeaderboards {
         playerEntry,
         status: playerInfo.authorized ? 'ok' : 'unauthorized',
         message: playerInfo.authorized
-          ? 'Таблица лидеров обновлена.'
-          : 'Войдите в аккаунт Яндекса, чтобы сохранить свой результат.',
+          ? I18n.t('Таблица лидеров обновлена.')
+          : I18n.t('Войдите в аккаунт Яндекса, чтобы сохранить свой результат.'),
       };
     } catch (error: any) {
       console.warn(`[YandexLeaderboards] ${leaderboardName} load failed`, error);
@@ -157,8 +157,8 @@ export class YandexLeaderboards {
         playerEntry: null,
         status: 'error',
         message: isMissingLeaderboard
-          ? 'Эта таблица лидеров еще не создана в консоли Яндекс Игр.'
-          : 'Не удалось загрузить таблицу лидеров. Попробуйте позже.',
+          ? I18n.t('Эта таблица лидеров еще не создана в консоли Яндекс Игр.')
+          : I18n.t('Не удалось загрузить таблицу лидеров. Попробуйте позже.'),
       };
     }
   }

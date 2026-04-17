@@ -587,26 +587,26 @@ const leftX  = panelX + Math.round(panelW * 0.04);
       const schoolDone = state.examsPassed > 0;
 
       if (!schoolDone && daysToControl === 0) {
-        this.messageText.setText('⚠ СЕГОДНЯ КОНТРОЛЬНАЯ! Нужно 50% знаний.');
+        this.messageText.setText(I18n.t('hub.school.controlToday'));
         this.messageText.setColor('#ff4444');
       } else if (!schoolDone && daysToControl === 1) {
-        this.messageText.setText('⚠ ЗАВТРА КОНТРОЛЬНАЯ! Готовься до 50%!');
+        this.messageText.setText(I18n.t('hub.school.controlTomorrow'));
         this.messageText.setColor('#ffbb44');
       } else if (!schoolDone && daysToFinal === 0) {
-        this.messageText.setText('⚠ СЕГОДНЯ ИТОГОВЫЙ ЭКЗАМЕН! Нужно 70% знаний.');
+        this.messageText.setText(I18n.t('hub.school.finalToday'));
         this.messageText.setColor('#ff4444');
       } else if (!schoolDone && daysToFinal === 1) {
-        this.messageText.setText('⚠ ЗАВТРА ФИНАЛ! Нужно 70% знаний.');
+        this.messageText.setText(I18n.t('hub.school.finalTomorrow'));
         this.messageText.setColor('#ffbb44');
       } else if (burnoutActive) {
-        this.messageText.setText('🔥 Выгорание: работа -30%, музыка -20%, остальные действия ослаблены.');
+        this.messageText.setText(I18n.t('hub.burnout.penaltyActive'));
         this.messageText.setColor('#ff8f6a');
       } else {
         this.messageText.setText('');
       }
     } else {
       if (burnoutActive) {
-        this.messageText.setText('🔥 Выгорание: эффективность снижена. Отдохни, чтобы вернуться в норму.');
+        this.messageText.setText(I18n.t('hub.burnout.reducedEfficiency'));
         this.messageText.setColor('#ff8f6a');
       } else {
         this.messageText.setText('');
@@ -745,8 +745,8 @@ const leftX  = panelX + Math.round(panelW * 0.04);
           current.burnout = Math.max(0, current.burnout - 2); // Cures burnout!
           gsm.save();
           this.messageText.setText(inBurnout
-            ? '😴 Глубокий отдых: стресс заметно снижен, выгорание отступает.'
-            : '😴 Ты отдохнул. Энергия, стресс и выгорание в норме.');
+            ? I18n.t('hub.rest.deepRecovery')
+            : I18n.t('hub.rest.normalRecovery'));
           const dayEnded = gsm.advancePhase();
           if (!dayEnded) {
             this.updateAll();
@@ -759,30 +759,30 @@ const leftX  = panelX + Math.round(panelW * 0.04);
       cards.push({
         title: I18n.t('Записать Музыку'),
         sub: burnoutActive
-          ? 'Главный вход в студию: запись, продакшн и релиз. 🔥 Выгорание: качество -20%.'
-          : 'Главный вход в студию: запись, продакшн и релиз',
+          ? I18n.t('hub.card.recordMusic.burnoutSub')
+          : I18n.t('hub.card.recordMusic.sub'),
         icon: '🎙️',
         allowedPhases: ['Day', 'Evening'], // Usually studio stuff isn't done right before school
-        disabledReason: debt.blocked ? `Погаси долг за жильё: $${debt.debt}.` : undefined,
+        disabledReason: debt.blocked ? I18n.t('hub.card.recordMusic.debtReason', { debt: debt.debt }) : undefined,
         action: () => {
           this.launchPanel('StudioPanel');
         }
       });
       cards.push({
-        title: I18n.t('Релизы'), sub: 'Список всех треков и текущих результатов', icon: '📋',
+        title: I18n.t('Релизы'), sub: I18n.t('hub.card.releases.sub'), icon: '📋',
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => this.launchPanel('TrackHistoryPanel')
       });
       if (stageLevel >= 3) {
         cards.push({
-          title: I18n.t('Концерты'), sub: 'Выступления в клубах и рост живой аудитории', icon: '🎤',
+          title: I18n.t('Концерты'), sub: I18n.t('hub.card.concerts.sub'), icon: '🎤',
           allowedPhases: ['Evening'],
           action: () => this.launchPanel('ConcertPanel')
         });
       }
       if (stageLevel >= 3) {
         cards.push({
-          title: I18n.t('Клипы'), sub: 'Снять клип и усилить охват трека', icon: '🎬',
+          title: I18n.t('Клипы'), sub: I18n.t('hub.card.clips.sub'), icon: '🎬',
           allowedPhases: ['Day'], // Best lighting!
           action: () => this.launchPanel('ClipPanel')
         });
@@ -792,14 +792,14 @@ const leftX  = panelX + Math.round(panelW * 0.04);
       cards.push({
         title: I18n.t('Работа'),
         sub: burnoutActive
-          ? 'Смены для заработка на жизнь и биты. 🔥 Выгорание: доход -30%.'
-          : 'Смены для заработка на жизнь и биты',
+          ? I18n.t('hub.card.work.burnoutSub')
+          : I18n.t('hub.card.work.sub'),
         icon: '🍔',
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => this.launchPanel('WorkPanel')
       });
       cards.push({
-        title: I18n.t('Магазин'), sub: 'Покупка микрофонов, звуковых карт и ПК', icon: '🛒',
+        title: I18n.t('Магазин'), sub: I18n.t('hub.card.shop.sub'), icon: '🛒',
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => this.launchPanel('EquipmentShopPanel')
       });
@@ -807,7 +807,7 @@ const leftX  = panelX + Math.round(panelW * 0.04);
     else if (this.currentTab === 'career') {
       if (stageLevel >= 4) {
         cards.push({
-          title: I18n.t('Туры'), sub: 'Гастроли по всей стране', icon: '🚐',
+          title: I18n.t('Туры'), sub: I18n.t('hub.card.tours.sub'), icon: '🚐',
           allowedPhases: ['Morning', 'Day', 'Evening'],
           action: () => this.launchPanel('TourPanel')
         });
@@ -816,21 +816,21 @@ const leftX  = panelX + Math.round(panelW * 0.04);
     else if (this.currentTab === 'skills') {
       cards.push({
         title: I18n.t('Текст +1'),
-        sub: 'Тап-ритм на скорость. Награда за S/A/B.',
+        sub: I18n.t('hub.card.skill.textSub'),
         icon: '📝',
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => this.launchSkillMinigame('text', 'TapGame', I18n.t('Текст')),
       });
       cards.push({
         title: I18n.t('Биты +1'),
-        sub: 'Тайминг-попадания в зону.',
+        sub: I18n.t('hub.card.skill.beatsSub'),
         icon: '🎹',
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => this.launchSkillMinigame('beatmaking', 'TimingGame', I18n.t('Биты')),
       });
       cards.push({
         title: I18n.t('Флоу +1'),
-        sub: 'Держи такт и набирай точность.',
+        sub: I18n.t('hub.card.skill.flowSub'),
         icon: '🎤',
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => this.launchSkillMinigame('flow', 'TimingGame', I18n.t('Флоу'), {
@@ -840,28 +840,28 @@ const leftX  = panelX + Math.round(panelW * 0.04);
       });
       cards.push({
         title: I18n.t('Сведение +1'),
-        sub: 'Тайминг-сессия для чистого микса.',
+        sub: I18n.t('hub.card.skill.mixingSub'),
         icon: '🎚️',
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => this.launchSkillMinigame('mixing', 'TimingGame', I18n.t('Сведение')),
       });
       cards.push({
         title: I18n.t('Визуал +1'),
-        sub: 'Удержание в зоне и контроль.',
+        sub: I18n.t('hub.card.skill.visualSub'),
         icon: '🎬',
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => this.launchSkillMinigame('visual', 'HoldZoneGame', I18n.t('Визуал')),
       });
       cards.push({
         title: I18n.t('Харизма +1'),
-        sub: 'Контроль подачи и энергии.',
+        sub: I18n.t('hub.card.skill.charismaSub'),
         icon: '🔥',
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => this.launchSkillMinigame('performance', 'HoldZoneGame', I18n.t('Харизма')),
       });
       cards.push({
         title: I18n.t('Промо +1'),
-        sub: 'Тап-режим для буста охвата.',
+        sub: I18n.t('hub.card.skill.promoSub'),
         icon: '📣',
         allowedPhases: ['Morning', 'Day', 'Evening'],
         action: () => this.launchSkillMinigame('promotion', 'TapGame', I18n.t('Промо')),
@@ -871,11 +871,11 @@ const leftX  = panelX + Math.round(panelW * 0.04);
     const visibleCards = cards;
 
     const emptyMessages: Record<TabKey, string> = {
-      home: 'Сейчас на этой вкладке\nнет доступных действий.',
-      music: 'Музыкальные активности\nоткроются позже.',
-      work: 'Сейчас нет доступных\nподработок.',
-      career: 'Карьера откроется\nна следующей фазе развития.',
-      skills: 'Сейчас на этой вкладке\nнет доступных действий.',
+      home: I18n.t('hub.empty.home'),
+      music: I18n.t('hub.empty.music'),
+      work: I18n.t('hub.empty.work'),
+      career: I18n.t('hub.empty.career'),
+      skills: I18n.t('hub.empty.skills'),
     };
 
     let yOffset = 0;
@@ -950,7 +950,7 @@ const leftX  = panelX + Math.round(panelW * 0.04);
 
           questsData.forEach(({ quest, progress }) => {
             const canClaim = progress.completed && !progress.rewardClaimed;
-            const instruction = quest.description?.trim() || 'Выполни условия задания.';
+      const instruction = quest.description?.trim() || I18n.t('hub.quest.defaultInstruction');
 
             // ── Measure description height so card grows with text
             const _mDesc = this.add.text(-9999, -9999, instruction, {
@@ -1315,12 +1315,13 @@ const leftX  = panelX + Math.round(panelW * 0.04);
     }
 
     const labels: Record<string, string> = {
-      Morning: 'утром',
-      Day: 'днём',
-      Evening: 'вечером',
+      Morning: I18n.t('phase.atMorning'),
+      Day: I18n.t('phase.atDay'),
+      Evening: I18n.t('phase.atEvening'),
     };
+    const phases = allowedPhases.map((phase) => labels[phase] ?? phase).join(I18n.t('list.or'));
 
-    return `Доступно ${allowedPhases.map((phase) => labels[phase] ?? phase).join(' или ')}`;
+    return I18n.t('action.availablePhases', { phases });
   }
 
   private getActionUnavailableReason(actionId: string, state: ReturnType<typeof GameStateManager.prototype.getState>): string | undefined {
@@ -1334,16 +1335,16 @@ const leftX  = panelX + Math.round(panelW * 0.04);
     }
 
     if (state.stage < action.minStage) {
-      return `Откроется на этапе ${action.minStage}.`;
+      return I18n.t('action.requiredStage', { stage: action.minStage });
     }
 
     if (state.energy < action.energyCost) {
-      return `Нужно ${action.energyCost} энергии.`;
+      return I18n.t('action.requiredEnergy', { energy: action.energyCost });
     }
 
     const requiredMoney = action.minMoney ?? Math.max(0, -(action.effect.money ?? 0));
     if (requiredMoney > 0 && state.money < requiredMoney) {
-      return `Нужно $${requiredMoney}.`;
+      return I18n.t('action.requiredMoney', { money: requiredMoney });
     }
 
     return undefined;
@@ -1417,9 +1418,19 @@ const leftX  = panelX + Math.round(panelW * 0.04);
 
     this.scene.pause();
 
+    const translatedMessage = message.startsWith('cutscene.')
+      ? I18n.t(message)
+      : /[\u0400-\u04FF]/u.test(message) && message.includes('Musicloud')
+        ? I18n.t('cutscene.admin.monetization.body')
+        : I18n.translateText(message);
+    const pages = translatedMessage
+      .split(/\n{2,}/)
+      .map((page) => page.trim())
+      .filter(Boolean);
+
     CutsceneManager.playOverlay(this, {
-      title: I18n.t('АДМИНИСТРАЦИЯ MUSICLOUD'),
-      lines: [message],
+      title: I18n.t('cutscene.admin.title'),
+      lines: pages.length ? pages : [I18n.t('cutscene.fallback.line')],
       resumeScene: 'HubScene',
     });
     return true;
@@ -1435,8 +1446,8 @@ const leftX  = panelX + Math.round(panelW * 0.04);
       this,
       this.cameras.main.width / 2,
       Math.max(130, this.cameras.main.height * 0.24),
-      'ОБЗОР КРИТИКОВ ГОТОВ',
-      `Критики оценили: "${reviewedTrack.name}"`,
+      I18n.t('ОБЗОР КРИТИКОВ ГОТОВ'),
+      I18n.t(`Критики оценили: "${reviewedTrack.name}"`),
       false,
     );
 
@@ -1470,7 +1481,7 @@ const leftX  = panelX + Math.round(panelW * 0.04);
           this,
           this.cameras.main.width / 2,
           Math.max(120, this.cameras.main.height * 0.2),
-          'ПРЕМИУМ АКТИВЕН',
+          I18n.t('ПРЕМИУМ АКТИВЕН'),
           messages[i],
           false,
         );
@@ -1495,7 +1506,7 @@ const leftX  = panelX + Math.round(panelW * 0.04);
     }
     
     if (action.energyCost > 0 && state.energy < action.energyCost) {
-      const reason = `Нужно ${action.energyCost} энергии.`;
+      const reason = I18n.t(`Нужно ${action.energyCost} энергии.`);
       this.messageText.setText(reason);
       UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.getHubToastY(), I18n.t('ДЕЙСТВИЕ НЕДОСТУПНО'), reason, true);
       return;
@@ -1503,13 +1514,13 @@ const leftX  = panelX + Math.round(panelW * 0.04);
 
     const requiredMoney = action.minMoney ?? Math.max(0, -(action.effect.money ?? 0));
     if (requiredMoney > 0 && state.money < requiredMoney) {
-      const reason = `Нужно $${requiredMoney}.`;
+      const reason = I18n.t(`Нужно $${requiredMoney}.`);
       this.messageText.setText(reason);
       UIFactory.createFeedbackToast(this, this.cameras.main.width / 2, this.getHubToastY(), I18n.t('ДЕЙСТВИЕ НЕДОСТУПНО'), reason, true);
       return;
     }
 
-    this.messageText.setText(`✅ Выполнено: ${action.name}`);
+    this.messageText.setText(I18n.t(`✅ Выполнено: ${action.name}`));
     const context = action.panel === 'StudioPanel' ? 'music' : 'general';
     const dayEnded = gsm.applyActionEffects(action.energyCost, action.effect, { context });
 
@@ -1576,12 +1587,15 @@ const leftX  = panelX + Math.round(panelW * 0.04);
           gsm.addSkillLevel(skillKey, 1);
               // Store quality bonus for next track release
               if (result.qualityBonus > 0) gsm.addTrackQualityBonus(result.qualityBonus);
+              const qualityBonusText = result.qualityBonus > 0
+                ? I18n.t(' | Бонус трека: +{qualityBonus}%', { qualityBonus: result.qualityBonus })
+                : '';
               UIFactory.createFeedbackToast(
                 this,
                 this.cameras.main.width / 2,
                 this.getHubToastY(),
                 I18n.t('ТРЕНИРОВКА'),
-                `${label}: +1 уровень${result.qualityBonus > 0 ? `  |  Бонус трека: +${result.qualityBonus}%` : ''}`,
+                I18n.t('{label}: +1 уровень{qualityBonusText}', { label, qualityBonusText }),
                 false,
               );
               
@@ -1614,8 +1628,8 @@ const leftX  = panelX + Math.round(panelW * 0.04);
     qualityBonus: number,
   ) {
     let adClaimed = false;
-    const qualityLine = qualityBonus > 0 ? ` и +${qualityBonus}% бонуса трека` : '';
-    const rewardLine = `+1 уровень ${label}${qualityLine}`;
+    const qualityLine = qualityBonus > 0 ? I18n.t(' и +{qualityBonus}% бонуса трека', { qualityBonus }) : '';
+    const rewardLine = I18n.t('+1 уровень {label}{qualityLine}', { label, qualityLine });
 
     this.time.delayedCall(160, () => {
       if (!this.scene.isActive('HubScene') || this.scene.isActive('ResultRewardModal')) {
@@ -1625,11 +1639,11 @@ const leftX  = panelX + Math.round(panelW * 0.04);
       this.scene.launch('ResultRewardModal', {
         title: I18n.t('Итоги тренировки'),
         baseRewardLines: [
-          `Основная награда уже получена: +1 уровень ${label}`,
-          qualityBonus > 0 ? `Бонус следующего трека: +${qualityBonus}%` : I18n.t('Бонус трека: без изменений'),
+          I18n.t('Основная награда уже получена: +1 уровень {label}', { label }),
+          qualityBonus > 0 ? I18n.t('Бонус следующего трека: +{qualityBonus}%', { qualityBonus }) : I18n.t('Бонус трека: без изменений'),
         ],
-        adDescription: 'Это необязательная реклама после тренировки. Доходы здесь не удваиваются.',
-        adButtonText: `Смотреть рекламу: получить дополнительный тренировочный бонус ${rewardLine}`,
+        adDescription: I18n.t('Это необязательная реклама после тренировки. Доходы здесь не удваиваются.'),
+        adButtonText: I18n.t('Смотреть рекламу: получить дополнительный тренировочный бонус {rewardLine}', { rewardLine }),
         continueText: I18n.t('Продолжить без рекламы'),
         onReward: () => {
           if (adClaimed) {
@@ -1730,7 +1744,7 @@ const leftX  = panelX + Math.round(panelW * 0.04);
       }
       // Show all gains (views / fans / revenue) — all 3 if present
       const gainStr = gainParts.join('  ');
-      const statusTx = this.add.text(cx, cy + lineGap, `Д${dayNum}/${POST_RELEASE_DAYS}${gainStr ? '  ' + gainStr : ''}`, {
+      const statusTx = this.add.text(cx, cy + lineGap, I18n.t('trackCarousel.status.dayShort', { day: dayNum, total: POST_RELEASE_DAYS, gains: gainStr ? `  ${gainStr}` : '' }), {
         fontFamily: 'Arial',
         fontSize: `${carStatFs}px`,
         color: '#7fc8a8',
@@ -1834,8 +1848,8 @@ const leftX  = panelX + Math.round(panelW * 0.04);
     // Toggle button (collapse/expand)
     const toggleY = widgetY;
     const toggleLabel = this.trackWidgetCollapsed
-      ? `📈 Треки (${activeTracks.length}) ▸`
-      : `📈 Треки (${activeTracks.length}) ▾`;
+      ? I18n.t('trackWidget.toggle.collapsed', { count: activeTracks.length })
+      : I18n.t('trackWidget.toggle.expanded', { count: activeTracks.length });
 
     const toggleBtn = this.add.text(width - RS.sidePad(width), toggleY, toggleLabel, {
       fontFamily: 'Arial', fontSize: `${RS.tinyFs(width)}px`,
@@ -1894,9 +1908,14 @@ const leftX  = panelX + Math.round(panelW * 0.04);
 
     // Status line
     const dayNum = track.postReleaseDay + 1;
-    const statusTexts = ['набирает обороты', 'на подъёме', 'пик интереса', 'затухает'];
+    const statusTexts = [
+      I18n.t('trackWidget.status.building'),
+      I18n.t('trackWidget.status.rising'),
+      I18n.t('trackWidget.status.peak'),
+      I18n.t('trackWidget.status.fading'),
+    ];
     const statusIdx = Math.min(track.postReleaseDay, statusTexts.length - 1);
-    const status = `День ${dayNum}/${POST_RELEASE_DAYS} · ${statusTexts[statusIdx]}`;
+    const status = I18n.t('trackWidget.status.day', { day: dayNum, total: POST_RELEASE_DAYS, status: statusTexts[statusIdx] });
     
     this.trackWidgetContainer.add(
       this.add.text(textX, y + 20, status, {
@@ -2011,8 +2030,8 @@ const leftX  = panelX + Math.round(panelW * 0.04);
       this,
       this.cameras.main.width / 2,
       Math.max(130, this.cameras.main.height * 0.24),
-      '📊 ЦИКЛ ТРЕКА ЗАВЕРШЁН',
-      `"${track.name}" — итоговая сводка готова`,
+      I18n.t('📊 ЦИКЛ ТРЕКА ЗАВЕРШЁН'),
+      I18n.t(`"${track.name}" — итоговая сводка готова`),
       false,
     );
 
@@ -2031,8 +2050,8 @@ const leftX  = panelX + Math.round(panelW * 0.04);
       this,
       this.cameras.main.width / 2,
       Math.max(130, this.cameras.main.height * 0.24),
-      '📊 ЦИКЛ ТРЕКА ЗАВЕРШЁН',
-      `"${payoutTrack.name}" — итоговая сводка готова`,
+      I18n.t('📊 ЦИКЛ ТРЕКА ЗАВЕРШЁН'),
+      I18n.t(`"${payoutTrack.name}" — итоговая сводка готова`),
       false,
     );
 
@@ -2217,7 +2236,7 @@ const leftX  = panelX + Math.round(panelW * 0.04);
         this, 
         this.cameras.main.width / 2, 
         this.cameras.main.height / 2, 
-        `Выполнено!\n${res.quest.rewardLabel}`
+        I18n.t(`Выполнено!\n${res.quest.rewardLabel}`)
       );
       this.updateAll();
     }

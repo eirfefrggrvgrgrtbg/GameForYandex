@@ -1,0 +1,6 @@
+[
+  {
+    "type": "pageerror",
+    "text": "Uncaught (in promise) Error: No parent to post message"
+  }
+]

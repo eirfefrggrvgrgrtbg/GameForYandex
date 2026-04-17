@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
 import { EndingResolver, EndingInfo } from '../logic/EndingResolver';
 import { CareerScoreCalculator, ScoreBreakdown, CareerStats } from '../logic/CareerScoreCalculator';
+import { I18n } from '../i18n/I18n';
 
 export default class EndingScene extends Phaser.Scene {
   private ending!: EndingInfo;
@@ -20,6 +21,9 @@ export default class EndingScene extends Phaser.Scene {
     this.ending = EndingResolver.resolveEnding(state);
     this.stats = CareerScoreCalculator.calculateCareerStats(state);
     this.score = CareerScoreCalculator.calculateScore(state, this.stats);
+    const endingTitle = I18n.t(this.ending.titleRu || this.ending.title);
+    const endingSummary = I18n.t(this.ending.summary);
+    const endingNarrative = this.ending.narrative.map((line) => I18n.t(line));
 
     // ── BACKGROUND ─────────────────────────────────────────────────────────
     const bg = this.add.image(W / 2, H / 2, 'air_bg');
@@ -79,7 +83,7 @@ export default class EndingScene extends Phaser.Scene {
     const badgeLabel = this.getCategoryLabel(this.ending.category);
     const badgeColor = this.getAccentCss(this.ending.category);
     
-    const badgeFs = Phaser.Math.Clamp(Math.round(W * 0.025), 10, 16);
+    const badgeFs = Phaser.Math.Clamp(Math.round(W * 0.025), 9, 16);
     const badgePadX = Math.round(W * 0.03);
     const badgePadY = Math.round(H * 0.015);
     const badgeYOffset = H * 0.06;
@@ -89,8 +93,10 @@ export default class EndingScene extends Phaser.Scene {
       fontSize: `${badgeFs}px`,
       fontStyle: 'bold',
       color: badgeColor,
-      letterSpacing: 4,
+      letterSpacing: W < 520 ? 1 : 4,
       padding: { x: badgePadX, y: badgePadY },
+      align: 'center',
+      wordWrap: { width: W * 0.86 },
     }).setOrigin(0.5).setAlpha(0);
 
     // badge border box
@@ -109,7 +115,7 @@ export default class EndingScene extends Phaser.Scene {
     const titleFs = Phaser.Math.Clamp(Math.round(W * 0.075), 22, 50);
     const titleY = H * 0.16;
     
-    const title = this.add.text(W / 2, titleY, this.ending.titleRu, {
+    const title = this.add.text(W / 2, titleY, endingTitle, {
       fontFamily: 'Georgia, serif',
       fontSize: `${titleFs}px`,
       fontStyle: 'bold',
@@ -127,7 +133,7 @@ export default class EndingScene extends Phaser.Scene {
     const sumFs = Phaser.Math.Clamp(Math.round(W * 0.035), 12, 22);
     const summaryY = titleY + H * 0.08;
     
-    const summary = this.add.text(W / 2, summaryY, this.ending.summary, {
+    const summary = this.add.text(W / 2, summaryY, endingSummary, {
       fontFamily: 'Arial',
       fontSize: `${sumFs}px`,
       color: '#b0b8cc',
@@ -148,40 +154,61 @@ export default class EndingScene extends Phaser.Scene {
 
     // ── NARRATIVE LINES ──────────────────────────────────────────────────────
     const narrativeStartY = divY + H * 0.03;
-    const lineSpacing = Phaser.Math.Clamp(Math.round(H * 0.06), 30, 60);
-    const totalDelay = this.ending.narrative.length * 550 + 1800;
+    const availableNarrativeH = Math.max(150, H * 0.42);
+    const narrativeFs = Phaser.Math.Clamp(
+      Math.round(Math.min(W * 0.033, availableNarrativeH / Math.max(9, endingNarrative.length * 2.1))),
+      W < 520 ? 11 : 12,
+      22,
+    );
+    const narrativeGap = Phaser.Math.Clamp(Math.round(narrativeFs * 0.65), 7, 14);
+    const totalDelay = endingNarrative.length * 550 + 1800;
+    const narrativeTextX = W * 0.13;
+    const narrativeWrapWidth = W * 0.78;
+    let nextNarrativeY = narrativeStartY;
+    const narrativeLayout = endingNarrative.map((line) => {
+      const measure = this.add.text(-1000, -1000, line, {
+        fontFamily: 'Arial',
+        fontSize: `${narrativeFs}px`,
+        fontStyle: 'normal',
+        wordWrap: { width: narrativeWrapWidth },
+        lineSpacing: Math.round(H * 0.005),
+      }).setVisible(false);
+      const layout = { line, y: nextNarrativeY, height: measure.height };
+      nextNarrativeY += measure.height + narrativeGap;
+      measure.destroy();
+      return layout;
+    });
 
-    this.ending.narrative.forEach((line, i) => {
-      const lineY = narrativeStartY + i * lineSpacing;
+    narrativeLayout.forEach(({ line, y: lineY, height: lineH }, i) => {
       // small left accent dash
       const dash = this.add.graphics();
       dash.fillStyle(accentColor, 0.7);
-      dash.fillRect(W * 0.08, lineY + lineSpacing * 0.15, W * 0.03, Math.max(2, H * 0.003));
+      dash.fillRect(W * 0.08, lineY + Math.max(5, lineH * 0.35), W * 0.03, Math.max(2, H * 0.003));
       dash.setAlpha(0);
       this.tweens.add({ targets: dash, alpha: 1, duration: 400, delay: 1300 + i * 550 });
 
-      const lineText = this.add.text(W * 0.13, lineY, line, {
+      const lineText = this.add.text(narrativeTextX, lineY, line, {
         fontFamily: 'Arial',
-        fontSize: `${Phaser.Math.Clamp(Math.round(W * 0.035), 12, 22)}px`,
-        color: i === this.ending.narrative.length - 1 ? '#e8e0d0' : '#c8d0dc',
-        fontStyle: i === this.ending.narrative.length - 1 ? 'italic' : 'normal',
-        wordWrap: { width: W * 0.78 },
+        fontSize: `${narrativeFs}px`,
+        color: i === endingNarrative.length - 1 ? '#e8e0d0' : '#c8d0dc',
+        fontStyle: i === endingNarrative.length - 1 ? 'italic' : 'normal',
+        wordWrap: { width: narrativeWrapWidth },
         lineSpacing: Math.round(H * 0.005),
       }).setOrigin(0, 0).setAlpha(0);
 
       this.tweens.add({
         targets: lineText,
         alpha: 1,
-        x: W * 0.13 + W * 0.02,
+        x: narrativeTextX + W * 0.02,
         duration: 500,
         delay: 1300 + i * 550,
         ease: 'Power2',
-        onStart: () => { lineText.setPosition(W * 0.13 - W * 0.01, lineY); },
+        onStart: () => { lineText.setPosition(narrativeTextX - W * 0.01, lineY); },
       });
 
       this.tweens.add({
         targets: lineText,
-        x: W * 0.13,
+        x: narrativeTextX,
         duration: 500,
         delay: 1300 + i * 550,
         ease: 'Power2',
@@ -189,7 +216,7 @@ export default class EndingScene extends Phaser.Scene {
     });
 
     // ── SCORE BLOCK ──────────────────────────────────────────────────────────
-    const scoreY = narrativeStartY + this.ending.narrative.length * lineSpacing + H * 0.05;
+    const scoreY = nextNarrativeY + H * 0.04;
     const scoreH = H * 0.1;
 
     // score background pill
@@ -202,7 +229,7 @@ export default class EndingScene extends Phaser.Scene {
     this.tweens.add({ targets: scorePill, alpha: 1, duration: 600, delay: totalDelay - 300 });
 
     const slFs = Phaser.Math.Clamp(Math.round(W * 0.02), 10, 16);
-    const scoreLabel = this.add.text(W * 0.2, scoreY - scoreH * 0.15, 'ФИНАЛЬНЫЙ СЧЁТ', {
+    const scoreLabel = this.add.text(W * 0.2, scoreY - scoreH * 0.15, I18n.t('ending.scoreLabel'), {
       fontFamily: 'Arial',
       fontSize: `${slFs}px`,
       fontStyle: 'bold',
@@ -262,12 +289,14 @@ export default class EndingScene extends Phaser.Scene {
     );
 
     const btnLabelFs = Phaser.Math.Clamp(Math.round(W * 0.035), 12, 22);
-    const btnLabel = this.add.text(W / 2, btnY, 'ПОДРОБНАЯ СТАТИСТИКА', {
+    const btnLabel = this.add.text(W / 2, btnY, I18n.t('ending.detailsButton'), {
       fontFamily: 'Arial',
       fontSize: `${btnLabelFs}px`,
       fontStyle: 'bold',
       color: '#ffffff',
-      letterSpacing: 2,
+      letterSpacing: W < 520 ? 0 : 2,
+      align: 'center',
+      wordWrap: { width: btnW - 18 },
     }).setOrigin(0.5).setAlpha(0);
 
     this.tweens.add({ targets: [btnBg, btnLabel], alpha: 1, duration: 600, delay: totalDelay + 700 });
@@ -344,12 +373,12 @@ export default class EndingScene extends Phaser.Scene {
 
   private getCategoryLabel(category: string): string {
     switch (category) {
-      case 'BAD': return 'ПЛОХАЯ КОНЦОВКА';
-      case 'NEUTRAL': return 'НЕЙТРАЛЬНАЯ КОНЦОВКА';
-      case 'GOOD': return 'ХОРОШАЯ КОНЦОВКА';
-      case 'GREAT': return 'ОТЛИЧНАЯ КОНЦОВКА';
-      case 'EXCELLENT': return 'ВЫДАЮЩАЯСЯ КОНЦОВКА';
-      case 'IDEAL': return 'ИДЕАЛЬНАЯ КОНЦОВКА';
+      case 'BAD': return I18n.t('ending.category.bad');
+      case 'NEUTRAL': return I18n.t('ending.category.neutral');
+      case 'GOOD': return I18n.t('ending.category.good');
+      case 'GREAT': return I18n.t('ending.category.great');
+      case 'EXCELLENT': return I18n.t('ending.category.excellent');
+      case 'IDEAL': return I18n.t('ending.category.ideal');
       default: return category;
     }
   }

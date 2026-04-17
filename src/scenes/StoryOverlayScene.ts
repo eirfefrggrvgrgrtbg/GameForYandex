@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GameStateManager } from '../core/GameStateManager';
+import { I18n } from '../i18n/I18n';
 
 interface StoryOverlayData {
   title: string;
@@ -27,17 +28,25 @@ export default class StoryOverlayScene extends Phaser.Scene {
   private bodyText?: Phaser.GameObjects.Text;
   private completeButton?: Phaser.GameObjects.Text;
   private completeButtonVisible = false;
+  private bodyBaseFontSize = 18;
+  private bodyMinFontSize = 13;
 
   constructor() {
     super('StoryOverlayScene');
   }
 
   init(data: StoryOverlayData) {
-    this.title = data.title;
-    this.lines = data.lines;
+    const title = data.title ? I18n.translateText(data.title) : I18n.t('cutscene.fallback.title');
+    const lines = data.lines?.length ? I18n.translateText(data.lines) : [I18n.t('cutscene.fallback.line')];
+
+    this.title = title.trim() || I18n.t('cutscene.fallback.title');
+    this.lines = lines.map((line) => line.trim()).filter(Boolean);
+    if (this.lines.length === 0) {
+      this.lines = [I18n.t('cutscene.fallback.line')];
+    }
     this.nextScene = data.nextScene;
     this.resumeScene = data.resumeScene;
-    this.completeButtonText = data.completeButtonText;
+    this.completeButtonText = data.completeButtonText ? I18n.translateText(data.completeButtonText) : undefined;
     this.onCompleteAction = data.onCompleteAction;
     this.lineIndex = 0;
     this.isTyping = false;
@@ -67,6 +76,8 @@ export default class StoryOverlayScene extends Phaser.Scene {
     // Вычисляем размеры шрифтов через clamp для читаемости, но на базе процентов
     const titleFontSize = Phaser.Math.Clamp(Math.round(width * 0.05), 18, 42);
     const bodyFontSize = Phaser.Math.Clamp(Math.round(width * 0.04), 14, 28);
+    this.bodyBaseFontSize = bodyFontSize;
+    this.bodyMinFontSize = Phaser.Math.Clamp(Math.round(width * 0.032), 12, 16);
     const hintFontSize = Phaser.Math.Clamp(Math.round(width * 0.03), 12, 22);
 
     const titleY = topSafe + usableHeight * 0.1;
@@ -90,8 +101,8 @@ export default class StoryOverlayScene extends Phaser.Scene {
     }).setOrigin(0.5, 0);
 
     const hintText = this.completeButtonText
-      ? 'Нажми в любом месте, чтобы листать реплики'
-      : 'Нажми в любом месте, чтобы продолжить';
+      ? I18n.t('cutscene.hint.page')
+      : I18n.t('cutscene.hint.continue');
 
     const hintY = height - bottomSafe;
     this.add.text(width / 2, hintY, hintText, {
@@ -140,6 +151,7 @@ export default class StoryOverlayScene extends Phaser.Scene {
 
     this.fullLine = this.lines[this.lineIndex] || '';
     this.currentTyped = '';
+    this.bodyText.setFontSize(this.getBodyFontSize(this.fullLine));
     this.bodyText.setText('');
     this.isTyping = true;
 
@@ -208,5 +220,14 @@ export default class StoryOverlayScene extends Phaser.Scene {
     const resumeTarget = this.resumeScene || 'HubScene';
     this.scene.stop();
     this.scene.resume(resumeTarget);
+  }
+
+  private getBodyFontSize(line: string): number {
+    const width = this.cameras.main.width;
+    const height = this.cameras.main.height;
+    const lengthPressure = Math.max(0, line.length - 120);
+    const mobilePressure = width < 520 || height < 640 ? 2 : 0;
+    const reduction = Math.min(5, Math.ceil(lengthPressure / 80) + mobilePressure);
+    return Math.max(this.bodyMinFontSize, this.bodyBaseFontSize - reduction);
   }
 }
