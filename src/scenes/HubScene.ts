@@ -421,7 +421,7 @@ const leftX  = panelX + Math.round(panelW * 0.04);
     const settingsBg = this.add.circle(settingsX, settingsY, iconRadius, 0x1f2937, 0.95).setStrokeStyle(1.2, 0x8b5cf6, 0.8).setDepth(20).setInteractive({ useHandCursor: true });
 
     // Icons
-    const fontStr = '"Segoe UI Emoji", Arial, sans-serif';
+    const fontStr = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", Arial, sans-serif';
     const iconStyle = { fontSize: `${Phaser.Math.Clamp(iconRadius * 1.2, 16, Math.min(width, height) * 0.05)}px`, fontFamily: fontStr };
     const journalIcon = this.add.text(journalX, journalY, '📜', iconStyle).setOrigin(0.5).setPadding(0, 3, 0, 0).setDepth(21).setInteractive({ useHandCursor: true });
     const shopIcon = this.add.text(shopX, shopY, '🛒', iconStyle).setOrigin(0.5).setPadding(0, 3, 0, 0).setDepth(21).setInteractive({ useHandCursor: true });

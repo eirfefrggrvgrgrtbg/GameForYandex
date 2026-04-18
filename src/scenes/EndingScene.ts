@@ -8,14 +8,28 @@ export default class EndingScene extends Phaser.Scene {
   private ending!: EndingInfo;
   private stats!: CareerStats;
   private score!: ScoreBreakdown;
+  private resizeBound = false;
 
   constructor() {
     super('EndingScene');
   }
 
+  init() {
+    this.resizeBound = false;
+  }
+
   create() {
     const W = this.cameras.main.width;
     const H = this.cameras.main.height;
+
+    if (!this.resizeBound) {
+      this.resizeBound = true;
+      this.scale.on('resize', this.handleResize, this);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+        this.scale.off('resize', this.handleResize, this);
+        this.resizeBound = false;
+      });
+    }
     const state = GameStateManager.getInstance().getState();
 
     this.ending = EndingResolver.resolveEnding(state);
@@ -345,6 +359,10 @@ export default class EndingScene extends Phaser.Scene {
         });
       }
     });
+  }
+
+  private handleResize() {
+    this.scene.restart();
   }
 
   private getAccentHex(category: string): number {

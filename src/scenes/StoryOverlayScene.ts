@@ -30,6 +30,7 @@ export default class StoryOverlayScene extends Phaser.Scene {
   private completeButtonVisible = false;
   private bodyBaseFontSize = 18;
   private bodyMinFontSize = 13;
+  private resizeBound = false;
 
   constructor() {
     super('StoryOverlayScene');
@@ -48,7 +49,11 @@ export default class StoryOverlayScene extends Phaser.Scene {
     this.resumeScene = data.resumeScene;
     this.completeButtonText = data.completeButtonText ? I18n.translateText(data.completeButtonText) : undefined;
     this.onCompleteAction = data.onCompleteAction;
-    this.lineIndex = 0;
+    
+    // We preserve lineIndex if we already had it (for resize), otherwise reset
+    if (this.lineIndex === undefined || data.title) { 
+        this.lineIndex = 0; 
+    }
     this.isTyping = false;
     this.fullLine = '';
     this.currentTyped = '';
@@ -56,11 +61,17 @@ export default class StoryOverlayScene extends Phaser.Scene {
     this.completeButton = undefined;
     this.typingEvent?.remove(false);
     this.typingEvent = undefined;
+    this.resizeBound = false;
   }
 
   create() {
     this.scene.bringToTop();
     const { width, height } = this.cameras.main;
+
+    if (!this.resizeBound) {
+      this.resizeBound = true;
+      this.scale.on('resize', this.handleResize, this);
+    }
 
     // Фон 100% width/height
     const bg = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.98)
@@ -138,12 +149,18 @@ export default class StoryOverlayScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-SPACE', this.onAdvance, this);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off('resize', this.handleResize, this);
+      this.resizeBound = false;
       this.typingEvent?.remove(false);
       this.input.off('pointerdown', this.onAdvance, this);
       this.input.keyboard?.off('keydown-SPACE', this.onAdvance, this);
     });
 
     this.typeCurrentLine();
+  }
+
+  private handleResize() {
+     this.scene.restart();
   }
 
   private typeCurrentLine() {

@@ -4,6 +4,7 @@ import { I18n, SupportedLocale } from '../i18n/I18n';
 export default class SettingsPanel extends BasePanel {
   constructor() {
     super('SettingsPanel', I18n.t('settings.title'));
+    this.isActionsAutoRendered = false;
   }
 
   create() {
@@ -96,10 +97,10 @@ export default class SettingsPanel extends BasePanel {
   }
 
   private applyLocaleChange() {
-    import('../core/GameStateManager').then(m => {
-      const gsm = m.GameStateManager.getInstance();
-      if (gsm && typeof gsm.save === 'function') {
-         gsm.save();
+    const gsm = import('../core/GameStateManager').then(m => {
+      const gsmInst = m.GameStateManager.getInstance();
+      if (gsmInst && typeof gsmInst.save === 'function') {
+         gsmInst.save();
       }
       setTimeout(() => {
         window.location.reload();

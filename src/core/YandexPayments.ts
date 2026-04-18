@@ -118,6 +118,12 @@ export class YandexPayments {
       for (const purchase of purchases) {
         const config = this.getConfigByProductId(purchase.productID);
         if (!config) {
+          // Если неизвестный или удаленный тестовый товар случайно завис, очищаем его, чтобы пройти модерацию (п. 1.13.1)
+          if (purchase.purchaseToken) {
+            try {
+              await this.payments.consumePurchase(purchase.purchaseToken);
+            } catch (ignore) {}
+          }
           continue;
         }
 

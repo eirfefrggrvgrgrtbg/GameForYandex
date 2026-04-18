@@ -188,7 +188,7 @@ export default class StudioPanel extends BasePanel {
           });
         }
       } else {
-        this.add.text(leftX, colY + infoFs + 12, '📱', { fontFamily: 'Segoe UI Emoji', fontSize: '44px' });
+        this.add.text(leftX, colY + infoFs + 12, '📱', { fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif', fontSize: '44px' });
         this.add.text(leftX, colY + infoFs + 64, 'Пока ничего', { fontFamily: 'Arial', fontSize: `${subInfoFs}px`, color: '#6a6a7e' });
       }
 
@@ -204,7 +204,7 @@ export default class StudioPanel extends BasePanel {
           fontFamily: 'Arial', fontSize: `${subInfoFs}px`, color: '#9a9aae',
         }).setOrigin(1, 0);
       } else {
-        this.add.text(rightX, colY + infoFs + 12, '🎵', { fontFamily: 'Segoe UI Emoji', fontSize: '44px' }).setOrigin(1, 0);
+        this.add.text(rightX, colY + infoFs + 12, '🎵', { fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif', fontSize: '44px' }).setOrigin(1, 0);
         this.add.text(rightX, colY + infoFs + 64, 'Нет релизов', { fontFamily: 'Arial', fontSize: `${listFs}px`, color: '#6a6a7e' }).setOrigin(1, 0);
       }
     }

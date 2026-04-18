@@ -8,6 +8,7 @@ import { I18n } from '../i18n/I18n';
 export default class MainMenuScene extends Phaser.Scene {
   private resizeBound = false;
   private isOverlayActive = false;
+  private domOverlayElement?: HTMLElement;
 
   constructor() {
     super('MainMenuScene');
@@ -16,6 +17,7 @@ export default class MainMenuScene extends Phaser.Scene {
   init() {
     this.resizeBound = false;
     this.isOverlayActive = false;
+    this.domOverlayElement = undefined;
   }
 
   create() {
@@ -41,7 +43,7 @@ export default class MainMenuScene extends Phaser.Scene {
 
     // Settings
     const settingsBtn = this.add.text(width - Math.max(16, Math.round(width * 0.03)), Math.max(16, Math.round(height * 0.03)), '⚙️', {
-      fontFamily: '"Segoe UI Emoji", Arial, sans-serif',
+      fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", Arial, sans-serif',
       fontSize: `${Math.max(22, Math.round(Math.min(width, height) * 0.05))}px`
     }).setOrigin(1, 0).setDepth(100).setInteractive({ useHandCursor: true });
     
@@ -179,13 +181,15 @@ export default class MainMenuScene extends Phaser.Scene {
 
     const container = document.getElementById('game-container') || document.body;
     container.appendChild(domOverlay);
+    this.domOverlayElement = domOverlay;
 
     setTimeout(() => htmlInput.focus(), 100);
 
     const cleanup = () => {
-      if (domOverlay && domOverlay.parentNode) {
-        domOverlay.remove();
+      if (this.domOverlayElement && this.domOverlayElement.parentNode) {
+        this.domOverlayElement.remove();
       }
+      this.domOverlayElement = undefined;
       if (promptText && promptText.scene) promptText.destroy();
       if (panelBox && panelBox.scene) panelBox.destroy();
       if (darkBg && darkBg.scene) darkBg.destroy();
@@ -206,6 +210,20 @@ export default class MainMenuScene extends Phaser.Scene {
   private handleResize() {
     if (!this.isOverlayActive) {
       this.scene.restart();
+    } else {
+      // Mute restart, but adjust the DOM overlay position
+      if (this.domOverlayElement) {
+        const { width, height } = this.cameras.main;
+        const panelW = Math.min(width - 40, 400);
+        const panelH = Math.min(height - 40, 260);
+        this.domOverlayElement.style.top = `${height / 2 - panelH / 2}px`;
+        this.domOverlayElement.style.left = `${width / 2 - panelW / 2}px`;
+        this.domOverlayElement.style.width = `${panelW}px`;
+        this.domOverlayElement.style.height = `${panelH}px`;
+        // Background and other scene elements will stay top-left aligned due to lack of restart,
+        // but normally mobile keyboards just compress height. For full desktop resize, it's better to
+        // just let it be or redraw elements. We'll leave it as is to keep focus on input.
+      }
     }
   }
 

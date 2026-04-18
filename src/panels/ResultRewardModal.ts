@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { YandexAds } from '../core/YandexAds';
 import { RS } from '../ui/ResponsiveScale';
 import { I18n } from '../i18n/I18n';
+import { UIFactory } from '../ui/UIFactory';
 
 export type ResultRewardModalData = {
   title: string;
@@ -21,6 +22,7 @@ export default class ResultRewardModal extends Phaser.Scene {
   private rewardGranted = false;
   private adAttempted = false;
   private closed = false;
+  private resizeBound = false;
 
   constructor() {
     super('ResultRewardModal');
@@ -38,11 +40,21 @@ export default class ResultRewardModal extends Phaser.Scene {
     this.rewardGranted = false;
     this.adAttempted = false;
     this.closed = false;
+    this.resizeBound = false;
   }
 
   create() {
     const width = this.cameras.main.width;
     const height = this.cameras.main.height;
+
+    if (!this.resizeBound) {
+      this.resizeBound = true;
+      this.scale.on('resize', this.handleResize, this);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+        this.scale.off('resize', this.handleResize, this);
+        this.resizeBound = false;
+      });
+    }
     const isCompact = width < 520 || height < 620;
     const safePad = Math.max(12, RS.sidePad(width));
     const modalW = Math.min(width - safePad * 2, 620);
@@ -183,8 +195,25 @@ export default class ResultRewardModal extends Phaser.Scene {
         rewardedBySdk = true;
         this.rewardGranted = true;
         this.dataRef.onReward?.();
-        this.setAdButtonState(I18n.t('Награда получена'), 0x10b981, false);
-        this.setStatus(I18n.t('Дополнительная награда начислена один раз.'), '#b9fbc0');
+        
+        // Find the active background scene to show translation (usually HubScene, ClipPanel etc.)
+        const activeScenes = this.scene.manager.getScenes(true);
+        const parentScene = activeScenes.find(s => s.scene.key !== 'ResultRewardModal') || this.scene.manager.getScene('HubScene');
+        if (parentScene) {
+          const w = parentScene.cameras.main.width;
+          const h = parentScene.cameras.main.height;
+          UIFactory.createFeedbackToast(
+            parentScene,
+            w / 2,
+            RS.closeBtnY(h) - 40,
+            I18n.t('Награда получена'),
+            I18n.t('Бонус успешно начислен. Обновлено!'),
+            false
+          );
+        }
+        
+        // Автоматически закрываем окно сразу после рекламы
+        this.closeModal();
       },
       () => {
         if (this.closed) {
@@ -227,5 +256,9 @@ export default class ResultRewardModal extends Phaser.Scene {
     this.closed = true;
     this.dataRef.onContinue?.();
     this.scene.stop();
+  }
+
+  private handleResize() {
+    this.scene.restart();
   }
 }
