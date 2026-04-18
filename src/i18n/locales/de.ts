@@ -2124,7 +2124,6 @@ export const de = {
   'вечером': 'am Abend',
   ' или ': ' oder ',
   'Откроется на этапе ${action.minStage}.': 'Öffnet Schritt ${action.minStage}.',
-  'Доступно ${allowedPhases.map((phase) => labels[phase] ?? phase).join(\' или \')}': 'Verfügbar: ${allowedPhases.map((phase) => labels[phase] ?? phase).join(\' oder \')}',
   'ОБЗОР КРИТИКОВ ГОТОВ': 'KRITIKERREZENSION IST FERTIG',
   'Нужно $${requiredMoney}.': 'Du brauchst $${requiredMoney}.',
   'Нужно ${action.energyCost} энергии.': 'Du musst Energie ${action.energyCost}.',

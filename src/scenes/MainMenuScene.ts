@@ -41,8 +41,8 @@ export default class MainMenuScene extends Phaser.Scene {
 
     // Settings
     const settingsBtn = this.add.text(width - Math.max(16, Math.round(width * 0.03)), Math.max(16, Math.round(height * 0.03)), '⚙️', {
-      fontFamily: 'Arial',
-      fontSize: `${Math.max(22, Math.round(width * 0.05))}px`
+      fontFamily: '"Segoe UI Emoji", Arial, sans-serif',
+      fontSize: `${Math.max(22, Math.round(Math.min(width, height) * 0.05))}px`
     }).setOrigin(1, 0).setDepth(100).setInteractive({ useHandCursor: true });
     
     settingsBtn.on('pointerover', () => {
@@ -108,11 +108,12 @@ export default class MainMenuScene extends Phaser.Scene {
     const darkBg = this.add.rectangle(0, 0, width, height, 0x000000, 0.85).setOrigin(0).setInteractive();
     
     const panelW = Math.min(width - 40, 400);
-    const panelH = Math.min(220, Math.round(height * 0.3));
+    const panelH = Math.min(height - 40, 260); // Достаточно места для инпута и кнопки
     const panelBox = this.add.rectangle(width / 2, height / 2, panelW, panelH, 0x1f1f33).setStrokeStyle(2, 0x4a4a6a);
     
-    const promptText = this.add.text(width / 2, height / 2 - 70, I18n.t('ВВЕДИ СВОЙ НИК:'), {
-      font: 'bold 20px Arial', color: '#ffffff'
+    // Центрируем заголовок относительно верхнего края панели
+    const promptText = this.add.text(width / 2, height / 2 - (panelH / 2) + 30, I18n.t('ВВЕДИ СВОЙ НИК:'), {
+      font: 'bold 20px Arial', color: '#ffffff', align: 'center', wordWrap: { width: panelW - 40 }
     }).setOrigin(0.5);
 
     let currentName = gsm.getPlayerName();
@@ -122,25 +123,26 @@ export default class MainMenuScene extends Phaser.Scene {
     // This correctly bypasses iOS/Android mobile keyboard bugs where invisible inputs ignore focuses
     const domOverlay = document.createElement('div');
     domOverlay.style.position = 'absolute';
-    domOverlay.style.top = '0';
-    domOverlay.style.left = '0';
-    domOverlay.style.width = '100%';
-    domOverlay.style.height = '100%';
+    domOverlay.style.top = `${height / 2 - panelH / 2}px`;
+    domOverlay.style.left = `${width / 2 - panelW / 2}px`;
+    domOverlay.style.width = `${panelW}px`;
+    domOverlay.style.height = `${panelH}px`;
     domOverlay.style.display = 'flex';
     domOverlay.style.flexDirection = 'column';
     domOverlay.style.justifyContent = 'center';
     domOverlay.style.alignItems = 'center';
     domOverlay.style.zIndex = '1000'; // Make sure it's above Phaser canvas
     domOverlay.style.pointerEvents = 'auto'; 
-    
+    domOverlay.style.paddingTop = '30px'; // Отступ от заголовка
+
     const inputStyle = `
       width: ${panelW - 60}px;
-      height: 50px;
-      margin-top: -20px;
+      height: 45px;
+      margin-bottom: 20px;
       background: #0a0a1a;
       border: 1px solid #9d4edd;
       color: #ffffff;
-      font-size: 22px;
+      font-size: 20px;
       text-align: center;
       outline: none;
       font-family: Arial;
@@ -155,8 +157,7 @@ export default class MainMenuScene extends Phaser.Scene {
 
     const btnStyle = `
       width: ${Math.min(panelW - 40, 240)}px;
-      height: ${Math.max(44, Math.round(height * 0.058))}px;
-      margin-top: ${Math.round(panelH * 0.28) + 10}px;
+      height: ${Math.max(44, Math.round(panelH * 0.2))}px;
       background: rgba(26, 21, 37, 0.8);
       border: 2px solid rgba(157, 78, 221, 0.8);
       border-radius: 12px;

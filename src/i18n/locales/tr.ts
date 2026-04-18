@@ -2124,7 +2124,6 @@ export const tr = {
   'днём': 'Gündüz',
   'вечером': 'akşam',
   ' или ': ' veya ',
-  'Доступно ${allowedPhases.map((phase) => labels[phase] ?? phase).join(\' или \')}': 'Uygun zaman: ${allowedPhases.map((phase) => labels[phase] ?? phase).join(\' veya \')}',
   'Нужно ${action.energyCost} энергии.': 'Enerjinizi ${action.energyCost} ihtiyacınız var.',
   'Откроется на этапе ${action.minStage}.': '${action.minStage}. adımda açılıyor.',
   'ОБЗОР КРИТИКОВ ГОТОВ': 'ELEŞTIRMENLERİN DEĞERLENDIRMESI HAZIR',

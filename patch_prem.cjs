@@ -1,1 +1,0 @@
-const fs = require('fs'); const file = 'C:/Users/grozo/OneDrive/Desktop/ск репчик/GameForYandex/src/panels/PremiumShopPanel.ts'; let t = fs.readFileSync(file, 'utf8'); t = t.replace(/color: '#ffffff',\s*fontStyle: 'bold',/g, \color: '#ffffff', fontStyle: 'bold', wordWrap: { width: Math.max(120, textAreaW) },\); fs.writeFileSync(file, t);

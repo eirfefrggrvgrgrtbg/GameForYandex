@@ -14,15 +14,17 @@ export default class SettingsPanel extends BasePanel {
     const height = this.cameras.main.height;
     const centerX = width / 2;
     const panelW = Math.min(width - 36, 560);
-    const startY = Math.max(140, height * 0.26);
+    const startY = Math.max(80, height * 0.20);
+    const step1 = Math.max(50, height * 0.12);
+    const step2 = Math.max(40, height * 0.08);
 
     const isMuted = this.sound.mute;
     const toggleBtn = this.add.text(centerX, startY, isMuted ? I18n.t('settings.sound.on') : I18n.t('settings.sound.off'), {
       fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-      fontSize: `${Math.max(15, Math.min(19, Math.round(width * 0.04)))}px`,
+      fontSize: `${Math.max(14, Math.min(18, Math.round(width * 0.04)))}px`,
       color: '#ffffff',
       backgroundColor: isMuted ? '#8b5cf6' : '#9d4edd',
-      padding: { x: 20, y: 12 },
+      padding: { x: 20, y: 10 },
       wordWrap: { width: panelW - 40 },
       align: 'center',
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
@@ -34,9 +36,9 @@ export default class SettingsPanel extends BasePanel {
       toggleBtn.setBackgroundColor(muted ? '#8b5cf6' : '#9d4edd');
     });
 
-    this.add.text(centerX, startY + 82, I18n.t('settings.language'), {
+    this.add.text(centerX, startY + step1, I18n.t('settings.language'), {
       fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-      fontSize: `${Math.max(17, Math.min(22, Math.round(width * 0.05)))}px`,
+      fontSize: `${Math.max(16, Math.min(22, Math.round(width * 0.05)))}px`,
       color: '#e0aaff',
       fontStyle: 'bold',
       align: 'center',
@@ -46,10 +48,10 @@ export default class SettingsPanel extends BasePanel {
     const gap = 8;
     const cols = width < 520 ? 2 : 4;
     const btnW = Math.floor((panelW - gap * (cols - 1)) / cols);
-    const btnH = 46;
+    const btnH = Math.max(38, Math.round(height * 0.065));
     const gridW = btnW * cols + gap * (cols - 1);
     const gridX = centerX - gridW / 2;
-    const gridY = startY + 122;
+    const gridY = startY + step1 + step2;
 
     locales.forEach((locale, index) => {
       const col = index % cols;

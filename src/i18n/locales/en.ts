@@ -2130,7 +2130,6 @@ export const en = {
   'Критики оценили: "${reviewedTrack.name}"': 'Critics rated: "${reviewedTrack.name}"',
   'ПРЕМИУМ АКТИВЕН': 'PREMIUM ACTIVE',
   '✅ Выполнено: ${action.name}': '✅ Done by: ${action.name}',
-  'Доступно ${allowedPhases.map((phase) => labels[phase] ?? phase).join(\' или \')}': 'Available ${allowedPhases.map((phase) => labels[phase] ?? phase).join(\' or \')}',
   'Нужно $${requiredMoney}.': 'Need $${requiredMoney}.',
   '${label}: +1 уровень${result.qualityBonus > 0 ? `  |  Бонус трека: +${result.qualityBonus}%` : \'\'}': '?? Graduation: ?',
   ' и +${qualityBonus}% бонуса трека': 'and +${qualityBonus}% track bonus',
